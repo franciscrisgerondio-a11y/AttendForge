@@ -2876,3 +2876,9 @@ dialog:has(.searchPanel) {
 .sessionBar > div { min-width:0; overflow-wrap:anywhere; }
 .sessionBar strong { display:block; margin-top:3px; font-size:1.1em; }
 .sessionBar button { min-height:44px; }
+.track .attendanceSummary { display:grid; gap:12px; min-width:0; }
+.track :is(.attendanceSummary h2,.trendTitle) { font-size:1.1rem; margin:0; letter-spacing:-.02em; }
+.track .attendanceSummary .metric { float:right; margin:0; }
+.track .attendanceSummary strong { font-size:clamp(24px,2.3vw,36px); line-height:1.2; }
+.track .targetKey { display:flex; align-items:center; gap:6px; }
+.targetKey::before { content:""; width:22px; border-top:2px dashed currentColor; }
