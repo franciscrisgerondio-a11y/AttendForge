@@ -2207,3 +2207,4 @@ body:has(.editor11) {
 .afProjects[data-view=grid] .projectTile .removeProject {margin-left:auto}
 .afProjects[data-view=grid] .projectTile .afIcon {display:inline-flex}
 .afProjects .projectTile:focus-within {border-color:var(--accent)}
+@media(max-width:390px){.libraryBar b{flex-basis:100%}.libraryBar select{margin-right:auto}}
