@@ -36,6 +36,7 @@ export function CameraBox({
   auto = false,
   feedback,
 }) {
+  const [blocked, block] = useState(false)
   const [ready, setReady] = useState(false),
     [torch, light] = useState(false),
     [lit, setLit] = useState(false),
@@ -190,12 +191,14 @@ export function CameraBox({
         // Keep the stream alive while saving. A card seen during a pending
         // write must not be marked as handled before it can be submitted.
         async function deliver(hit) {
+          const began = performance.now()
           processing.current = true
           try {
             await cb.current(hit.value, hit.barcode ? 'Barcode' : 'QR', true)
           } catch (error) {
             if (!stop) report.current(error?.message || 'Could not save this scan. Try again.')
           } finally {
+            scanTiming('ready', began)
             processing.current = false
           }
         }
@@ -203,7 +206,7 @@ export function CameraBox({
         function scanFrame() {
           // Watch for removal even during a slow save. Only submit when the writer is free.
           const saving = processing.current || busy.current?.()
-          if (saving && !held.current) return
+
           if (v.paused && !document.hidden && v.srcObject === stream) {
             v.play().catch(() => {})
             return
@@ -214,7 +217,9 @@ export function CameraBox({
               lastMode = selected.current
               previousHint = visibleHint = ''
             }
+            const started = performance.now()
             const hit = decode(v, v.videoWidth, v.videoHeight)
+            if (hit.value) scanTiming('decode', started)
             failedFrames = 0
             if (!hit.value) {
               guidance(hit.hint)
@@ -228,7 +233,9 @@ export function CameraBox({
             absentSince = null
             guidance('', true)
             const key = (hit.barcode ? 'id:' : 'qr:') + hit.value
+            if (saving && key !== held.current) block(true)
             if (!saving && key !== held.current) {
+              block(false)
               held.current = key
               void deliver(hit)
             }
@@ -243,7 +250,8 @@ export function CameraBox({
           if (stop) return
           const began = performance.now()
           scanFrame()
-          const interval = barcodes && selected.current !== 'qr' ? (held.current ? 65 : 40) : 100
+          // Poll at camera cadence when moving between cards. Slow decodes never queue.
+          const interval = document.hidden ? 250 : processing.current ? 55 : 35
           if (!stop) timer = setTimeout(next, Math.max(12, interval - (performance.now() - began)))
         }
         next()
@@ -326,6 +334,11 @@ export function CameraBox({
         </div>
       )}
       {feedback}
+      {blocked && (
+        <div role="alert" className="note">
+          {tr('Scanner busy. Hold or rescan the next pass.')}
+        </div>
+      )}
       {scanBadges && (!quick || active) && (
         <small>
           {tr(
@@ -438,6 +451,11 @@ export function CameraBox({
                 } finally {
                   pic.close?.()
                 }
+                if (processing.current || busy.current?.()) {
+                  block(true)
+                  return
+                }
+                block(false)
                 if (c.value) cb.current(c.value, c.barcode ? 'Barcode' : 'Image')
                 else if (c.hint) notify(tr('Barcode cut off. Retake the photo with both ends visible.'))
                 else
@@ -460,6 +478,11 @@ export function CameraBox({
           className="row captureReader"
           onSubmit={(e) => {
             e.preventDefault()
+            if (processing.current || busy.current?.()) {
+              block(true)
+              return
+            }
+            block(false)
             if (code.trim())
               cb.current(
                 code.trim(),
