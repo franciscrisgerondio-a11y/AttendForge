@@ -3281,6 +3281,7 @@ dialog:has(.searchPanel) {
       gap: var(--gap);
     }
     [data-bento='1'] .afDash > .stats,
+    [data-bento='1'] .afDash > .attendanceSummary,
     [data-bento='1'] .afDash > .card:has(.chart),
     [data-bento='1'] .afDash > details,
     [data-bento='1'] .afDash > .card:only-child {
@@ -3819,6 +3820,18 @@ dialog:has(.searchPanel) {
   }
 }
 [data-skin][data-bg-still='yes']::before { animation: none !important; }
+
+/* Change selected foreground and background in the same frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .track .navStrip nav button,
+  .track > nav button,
+  .afDrawer > section button {
+    transition-property: transform, scale, box-shadow, border-color;
+  }
+}
+.track[data-skin='neo'] .attendanceSummary .card > small {
+  color: inherit;
+}
 @media screen {
   :is(.entry, .track)[data-skin][data-reduce='yes'],
   :is(.entry, .track)[data-skin][data-reduce='yes'] *,
@@ -13444,6 +13457,7 @@ dialog:has(.searchPanel) {
       gap: var(--gap);
     }
     [data-bento='1'] .afDash > .stats,
+    [data-bento='1'] .afDash > .attendanceSummary,
     [data-bento='1'] .afDash > .card:has(.chart),
     [data-bento='1'] .afDash > details,
     [data-bento='1'] .afDash > .card:only-child {
@@ -13982,6 +13996,18 @@ dialog:has(.searchPanel) {
   }
 }
 [data-skin][data-bg-still='yes']::before { animation: none !important; }
+
+/* Change selected foreground and background in the same frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .track .navStrip nav button,
+  .track > nav button,
+  .afDrawer > section button {
+    transition-property: transform, scale, box-shadow, border-color;
+  }
+}
+.track[data-skin='neo'] .attendanceSummary .card > small {
+  color: inherit;
+}
 @media screen {
   :is(.entry, .track)[data-skin][data-reduce='yes'],
   :is(.entry, .track)[data-skin][data-reduce='yes'] *,
@@ -18922,6 +18948,7 @@ export function Jump({ notify, reveal }) {
       gap: var(--gap);
     }
     [data-bento='1'] .afDash > .stats,
+    [data-bento='1'] .afDash > .attendanceSummary,
     [data-bento='1'] .afDash > .card:has(.chart),
     [data-bento='1'] .afDash > details,
     [data-bento='1'] .afDash > .card:only-child {
@@ -19460,6 +19487,18 @@ export function Jump({ notify, reveal }) {
   }
 }
 [data-skin][data-bg-still='yes']::before { animation: none !important; }
+
+/* Change selected foreground and background in the same frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .track .navStrip nav button,
+  .track > nav button,
+  .afDrawer > section button {
+    transition-property: transform, scale, box-shadow, border-color;
+  }
+}
+.track[data-skin='neo'] .attendanceSummary .card > small {
+  color: inherit;
+}
 `,"source/src/appearance.js":`import { bindMotion } from './motion-engine.js'
 import { useRef } from 'react'
 import { useEffect, useState } from 'react'
@@ -51387,7 +51426,7 @@ export async function access(origin, browser) {
   assert.ok(cards.length > 20000)
   await button(page, 'Close').click()
   await button(page, 'Reports').click()
-  await page.getByText('140 records').waitFor()
+  await page.locator('.reportSummary > div').filter({ hasText: /Records\\s*140$/ }).waitFor()
   const report = await page.pdf({ format: 'A4', printBackground: true })
   if (process.env.PDF_CHECKS) {
     for (const [pdf, mode] of [
@@ -51713,7 +51752,7 @@ try {
       if (sections.includes(view)) {
         await navigate(p, view)
         await p.locator('.track[data-area="' + view + '"]').waitFor()
-        if (view === 'Reports') await p.getByText('140 records').waitFor()
+        if (view === 'Reports') await p.locator('.reportSummary > div').filter({ hasText: /Records\\s*140$/ }).waitFor()
       } else {
         await p.evaluate((v) => window.renderView(0, v), view)
         await p.locator('.entry[data-area="' + view + '"]').waitFor()
@@ -53849,7 +53888,7 @@ export async function responsive(origin, chrome, engine) {
     }
     for (const section of sections) {
       await open(section)
-      if (section === 'Reports') await p.getByText('140 records').waitFor()
+      if (section === 'Reports') await p.locator('.reportSummary > div').filter({ hasText: /Records\\s*140$/ }).waitFor()
       await p.locator('main details').evaluateAll((list) => list.forEach((d) => (d.open = true)))
       await inspect('tracker ' + section)
       if (['Students', 'Sessions', 'Team', 'Reports'].includes(section)) {
@@ -53891,7 +53930,7 @@ export async function responsive(origin, chrome, engine) {
     await open('Settings')
     await axe('dark settings')
     await open('Reports')
-    await p.getByText('140 records').waitFor()
+    await p.locator('.reportSummary > div').filter({ hasText: /Records\\s*140$/ }).waitFor()
     await button(p, 'Next').click()
     await p.getByText('2 of 2').waitFor()
     await button(p, 'Previous').click()
@@ -70025,6 +70064,7 @@ dialog:has(.searchPanel) {
       gap: var(--gap);
     }
     [data-bento='1'] .afDash > .stats,
+    [data-bento='1'] .afDash > .attendanceSummary,
     [data-bento='1'] .afDash > .card:has(.chart),
     [data-bento='1'] .afDash > details,
     [data-bento='1'] .afDash > .card:only-child {
@@ -70563,6 +70603,18 @@ dialog:has(.searchPanel) {
   }
 }
 [data-skin][data-bg-still='yes']::before { animation: none !important; }
+
+/* Change selected foreground and background in the same frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .track .navStrip nav button,
+  .track > nav button,
+  .afDrawer > section button {
+    transition-property: transform, scale, box-shadow, border-color;
+  }
+}
+.track[data-skin='neo'] .attendanceSummary .card > small {
+  color: inherit;
+}
 @media screen {
   :is(.entry, .track)[data-skin][data-reduce='yes'],
   :is(.entry, .track)[data-skin][data-reduce='yes'] *,
