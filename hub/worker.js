@@ -821,6 +821,7 @@ export class Hub extends DurableObject {
       one = this.one
     let accounted = false
     const beforeWrites = this.writes
+    const measurement = this.totals?.day === day() ? this.totals.writes : null
     const result = protect(() =>
       this.ctx.storage.transactionSync(() => {
         const p = this.get('configuration')
@@ -870,8 +871,7 @@ export class Hub extends DurableObject {
             q(
               'CREATE TABLE IF NOT EXISTS outbox_receipts(k TEXT PRIMARY KEY,uid TEXT,action TEXT,t INTEGER,result TEXT) WITHOUT ROWID',
             )
-            const seen =
-              this.replay(op.key, false) || one('SELECT * FROM outbox_receipts WHERE k=?', op.key)
+            const seen = this.replay(op.key, false) || one('SELECT * FROM outbox_receipts WHERE k=?', op.key)
             if (seen) {
               check(seen.uid === u.uid && seen.action === a, 'Change already used.')
               return { data: JSON.parse(seen.result) }
@@ -928,13 +928,9 @@ export class Hub extends DurableObject {
               : b.rows.length
             // Budget the whole CSV before the first chunk. A fresh 1,000-person
             // roster also reserves space for a daily session and both directions.
-            const per =
-              (this.compact ? 5 : 7) + (p.fields?.length || p.qrDays ? (this.compact ? 1 : 2) : 0)
+            const per = (this.compact ? 5 : 7) + (p.fields?.length || p.qrDays ? (this.compact ? 1 : 2) : 0)
             const cost = remaining * (per + 2) + Math.ceil(remaining / 100) * 8
-            check(
-              cost <= spare,
-              'Not enough capacity for this import. No rows in this batch were added.',
-            )
+            check(cost <= spare, 'Not enough capacity for this import. No rows in this batch were added.')
             requireWrites(Math.min(caps.writes, total.writes + cost + remaining * (p.checkout ? 10 : 6)))
           }
           if (a === 'open' && owner) {
@@ -990,12 +986,7 @@ export class Hub extends DurableObject {
           }
           if (['addGroup', 'renameGroup', 'deleteGroup'].includes(a)) {
             check(owner, 'Owner access required.')
-            const { next, removing, editing, old, name } = changeGroups(
-              q,
-              p,
-              b,
-              this.get('year') ?? p.year,
-            )
+            const { next, removing, editing, old, name } = changeGroups(q, p, b, this.get('year') ?? p.year)
             if (editing && this.get('defaultGroup') === old) this.set('defaultGroup', name)
             validate(next)
             check(
@@ -1031,10 +1022,7 @@ export class Hub extends DurableObject {
             const design = importDesign(b.theme, p)
             const updated = { ...p, ...design }
             validate(updated)
-            check(
-              new TextEncoder().encode(JSON.stringify(updated)).length <= 1600000,
-              'Reduce your images.',
-            )
+            check(new TextEncoder().encode(JSON.stringify(updated)).length <= 1600000, 'Reduce your images.')
             const version = op?.key || id()
             this.saveDesign(updated)
             this.set('designVersion', version)
@@ -1078,8 +1066,7 @@ export class Hub extends DurableObject {
               const target = one('SELECT * FROM devices WHERE ref=?', b.ref)
               check(target && target.device !== u.device, 'Choose a different device.')
               q('UPDATE devices SET revoked=? WHERE ref=?', a === 'revoke' ? 1 : 0, b.ref)
-              if (a === 'revoke')
-                q('INSERT OR REPLACE INTO revocations VALUES(?,?)', target.uid, Date.now())
+              if (a === 'revoke') q('INSERT OR REPLACE INTO revocations VALUES(?,?)', target.uid, Date.now())
             } else {
               this.set('paused', a === 'pause')
               if (a === 'pause') {
@@ -1229,13 +1216,33 @@ export class Hub extends DurableObject {
     }
     if (b.action !== 'usage' && result.data && (result.data.deleted || before !== this.get('revision')))
       this.notify(
-        ['deleteTracker', 'pause', 'remove', 'revoke', 'roles', 'assign', 'takeOwnership'].includes(
-          b.action,
-        ),
+        ['deleteTracker', 'pause', 'remove', 'revoke', 'roles', 'assign', 'takeOwnership'].includes(b.action),
         b.action === 'scan',
       )
     if (!result.data?.deleted) {
       const usage = accounted ? this.current() : this.usage(1, b.action === 'usage')
+      if (usage.day !== this.sampleDay) {
+        this.sampleDay = usage.day
+        this.costs = []
+      }
+      if (
+        measurement !== null &&
+        result.data &&
+        changes.log &&
+        ['scan', 'manual'].includes(b.action) &&
+        usage.writes > measurement &&
+        !result.data.review
+      ) {
+        this.costs.push(usage.writes - measurement)
+        if (this.costs.length > 100) this.costs.shift()
+      }
+      if (b.action === 'usage' && result.data) {
+        // Include this authorized summary's own SQL reads and tracker operation.
+        result.data.current = this.display(usage)
+        result.data.caps = caps
+        result.data.maintenance = this.maintenanceCost?.day === usage.day ? this.maintenanceCost : null
+        result.data.scanSample = { count: this.costs.length, writes: this.costs.reduce((a, b) => a + b, 0) }
+      }
       if (b.action !== 'usage' && usage.bytes >= bytes - 5000000) result.near = usage.bytes
     }
     return result
