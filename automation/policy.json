@@ -1,5 +1,5 @@
 {
-  "previous": "4.4.3",
+  "previous": "4.4.4",
   "oldest": "1.0.0",
   "fixtures": {
     "4.2.0": {
@@ -9,8 +9,8 @@
         "portal"
       ]
     },
-    "4.4.3": {
-      "sha256": "97741dc5a87be7ae8268f4eb5a67ba1d8e329b626a5161f34b3a7ee1fdbb2f25",
+    "4.4.4": {
+      "sha256": "9c84191284ef06a1e2716bc5b2d637c66fc35e8cba543144cb79c8a85bec1384",
       "capabilities": [
         "contacts",
         "portal"
@@ -64,6 +64,10 @@
     "4.4.4": {
       "site/app.css": "7a4c8c4df53090faefcac14960df9bdc031652f3b4ae2673e8fab54930a36a39",
       "worker.mjs": "a548902e9b0ce226691ff3b8069cb80d1de1bd34a23d49ba9269b8f7301269af"
+    },
+    "4.4.5": {
+      "worker.mjs": "3a9b9564f3a7c7231ef80c9fff46c859fcd4dc904b8e21db886ef73074666dd8",
+      "site/app.css": "7a4c8c4df53090faefcac14960df9bdc031652f3b4ae2673e8fab54930a36a39"
     }
   }
 }
