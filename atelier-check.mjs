@@ -54,7 +54,7 @@ try {
       await p.locator('.catalogLaunch').click()
       await p.waitForTimeout(200)
       await p.screenshot({ path: '../Releases/QA/' + v + '/Gallery' + width + '.png' })
-      await p.locator('.catalogPreview').first().click()
+      await p.locator('.previewChoice').first().click()
       await p.getByText('Compare current', { exact: true }).click()
       assert.equal(await p.locator('.comparePane').count(), 2)
       await p.getByRole('button', { name: 'Use template', exact: true }).click()
