@@ -435,10 +435,21 @@ export function Tracker({
     [to, T] = useState(today)
   const can = (k) => state?.role?.perm.includes(k)
   const main = useRef(null)
+  const [more, showMore] = useState(false)
+  const [finished, setFinished] = useState('')
+  const setupKey = 'af-setup/' + JSON.stringify([p.id, state?.uid])
+  function finishSetup() {
+    setFinished(setupKey)
+    try {
+      localStorage.setItem(setupKey, 'done')
+    } catch {}
+  }
   const [filtersOpen, setFiltersOpen] = useState(false)
   const invalidDates = !from || !to || from > to
   const filterId = React.useId()
   const change = (page) => {
+    if (!state || !available(state.role).includes(page)) return
+    showMore(false)
     setFiltersOpen(false)
     const inbox = main.current?.querySelector('.toolInbox')
     if (inbox) inbox.open = false
@@ -508,7 +519,10 @@ export function Tracker({
       D(null)
       resultType(r.warning ? 'error' : 'success')
       M(r.message || 'Saved')
-      if (['scan', 'manual'].includes(action)) scanCue(p, !!r.warning)
+      if (['scan', 'manual'].includes(action)) {
+        scanCue(p, !!r.warning)
+        if (!r.warning && !preview && state.role.id === 'owner') finishSetup()
+      }
       if (after) await after(r)
       if (action === 'roles') dirty.current = false
       if (action !== 'scan') reload()
@@ -721,6 +735,51 @@ export function Tracker({
     defaultGroup = groups.includes(state.defaultGroup) ? state.defaultGroup : groups[0],
     grouped = groups.some((g) => g !== 'Everyone'),
     gopt = groups.map((g) => (g === 'Everyone' ? { label: 'No group', value: g } : g))
+  const primary = nav.filter((n) =>
+    ['Overview', 'Scanner', 'Students', 'Sessions', 'Reports', role.home].includes(n),
+  )
+  const secondary = nav.filter((n) => !primary.includes(n))
+  if (!primary.length || secondary.length === 1) primary.push(...secondary.splice(0))
+  function visit(n) {
+    if (!nav.includes(n)) return
+    change(n)
+    onNavigate?.(n)
+  }
+  function navButton(n) {
+    const Icon = symbols[sections.indexOf(n)]
+    return (
+      <button
+        key={n}
+        aria-label={tr(n)}
+        title={tr(n)}
+        aria-current={n === page ? 'page' : undefined}
+        className={n === page ? 'current' : ''}
+        onClick={() => visit(n)}
+      >
+        <Icon />
+        <span>{tr(n)}</span>
+      </button>
+    )
+  }
+  let dismissed = finished === setupKey
+  try {
+    dismissed ||= !!localStorage.getItem(setupKey)
+  } catch {}
+  const enrolled = owner && !dismissed && !state.hasAttendance ? students.filter((x) => x.active) : []
+  const enrolledGroups = new Set(enrolled.map((member) => member.g))
+  const readySession = s && enrolledGroups.has(s.g) ? s : active.find((x) => enrolledGroups.has(x.g))
+  const nextStep = !enrolled.length ? 'Students' : !readySession ? 'Sessions' : 'Scanner'
+  const onboarding =
+    owner &&
+    !preview &&
+    !dismissed &&
+    !state.hasAttendance &&
+    !sessions.some((x) => x.closed) &&
+    ['Overview', 'Students', 'Sessions', 'Scanner'].includes(page) &&
+    nav.includes(nextStep) &&
+    can('edit') &&
+    can('sessions') &&
+    can('scan')
   const showGroup = grouped || rows.some((x) => x.g && x.g !== 'Everyone')
   const visibleCols = op.cols.filter((k) => showGroup || k !== 'g')
   const pick = (
@@ -837,7 +896,7 @@ export function Tracker({
   const content = {
     Overview: () => (
       <>
-        {sessionPage && (
+        {sessionPage && !onboarding && (
           <section className="card sessionBar noprint" aria-label="Session shortcuts">
             <div>
               <small>
@@ -1290,9 +1349,12 @@ export function Tracker({
           </>
         ) : (
           <p>
-            {p.shared
-              ? 'Add participants under Members or import a CSV to begin.'
-              : 'Open a session under Sessions or ask your coordinator.'}
+            {!onboarding &&
+              tr(
+                can('sessions')
+                  ? 'Open a session under Sessions.'
+                  : 'Ask your coordinator to open a session.',
+              )}
           </p>
         )}
         {!preview && <button onClick={() => L(true)}>Open offline scanner</button>}
@@ -2111,25 +2173,20 @@ export function Tracker({
       <aside>
         <Logo p={p} />
         <Navigation label="Tracker navigation" selected={page} layout={shellClass(p)}>
-          {nav.map((n) => {
-            const Icon = symbols[sections.indexOf(n)]
-            return (
-              <button
-                key={n}
-                aria-label={tr(n)}
-                title={tr(n)}
-                aria-current={n === page ? 'page' : undefined}
-                className={n === page ? 'current' : ''}
-                onClick={() => {
-                  change(n)
-                  onNavigate?.(n)
-                }}
-              >
-                <Icon />
-                <span>{tr(n)}</span>
-              </button>
-            )
-          })}
+          {primary.map(navButton)}
+          {!!secondary.length && (
+            <button
+              title={tr('More')}
+              aria-label={tr('More')}
+              className={secondary.includes(page) ? 'current' : ''}
+              aria-haspopup="dialog"
+              aria-expanded={more}
+              onClick={() => showMore(true)}
+            >
+              <Ellipsis />
+              <span>{tr('More')}</span>
+            </button>
+          )}
         </Navigation>
         {p.appearance?.whiteLabel === false && <small className="powered">AttendForge</small>}
         <button onClick={logout} title={preview ? 'Exit preview' : 'Sign out'}>
@@ -2137,6 +2194,11 @@ export function Tracker({
           {preview ? 'Exit preview' : 'Sign out'}
         </button>
       </aside>
+      {more && secondary.length > 0 && (
+        <Modal title={tr('More')} close={() => showMore(false)}>
+          <div className="stack navExtra">{secondary.map(navButton)}</div>
+        </Modal>
+      )}
       <main ref={main}>
         {navigationMode(p) === 'Bottom' && (
           <div className="mobileBrand">
@@ -2152,25 +2214,16 @@ export function Tracker({
         </div>
         <div className="row between trackerHeading" {...heading(p, page)}>
           <Drawer mode={p.mode} label="Menu" title={p.title}>
-            {nav.map((n) => {
-              const Icon = symbols[sections.indexOf(n)]
-              return (
-                <button
-                  key={n}
-                  aria-label={tr(n)}
-                  title={tr(n)}
-                  aria-current={n === page ? 'page' : undefined}
-                  className={n === page ? 'current' : ''}
-                  onClick={() => {
-                    change(n)
-                    onNavigate?.(n)
-                  }}
-                >
-                  <Icon />
-                  <span>{tr(n)}</span>
-                </button>
-              )
-            })}
+            {primary.map(navButton)}
+            {!!secondary.length && (
+              <details className="navExtra" open={secondary.includes(page)}>
+                <summary>
+                  <Ellipsis />
+                  {tr('More')}
+                </summary>
+                {secondary.map(navButton)}
+              </details>
+            )}
             <button onClick={logout}>
               <LogOut />
               {preview ? 'Exit preview' : 'Sign out'}
@@ -2223,6 +2276,73 @@ export function Tracker({
           />
           <Inbox state={state} connection={connection} message={msg} tr={tr} go={jump} />
         </div>
+        {onboarding && (
+          <section aria-label={tr('First check-in')} className="card noprint afOnboard">
+            <div className="row between">
+              <strong>{tr('First check-in')}</strong>
+              <button
+                aria-label={tr('Dismiss checklist')}
+                title={tr('Dismiss checklist')}
+                onClick={finishSetup}
+              >
+                <X />
+              </button>
+            </div>
+            <ol aria-live="polite">
+              {['Create tracker', 'Add members', 'Open session', 'Start scanning'].map(
+                (label, index) => {
+                  const current = !enrolled.length ? 1 : !readySession ? 2 : 3
+                  const done =
+                    index === 0 || (index === 1 && !!enrolled.length) || (index === 2 && !!readySession)
+                  return (
+                    <li
+                      key={label}
+                      data-done={done}
+                      aria-current={index === current ? 'step' : undefined}
+                    >
+                      <b aria-label={done ? tr('Complete') : undefined}>
+                        {done ? <Check aria-hidden="true" /> : index + 1}
+                      </b>
+                      {tr(label)}
+                    </li>
+                  )
+                },
+              )}
+            </ol>
+            <div className="row wrap between">
+              <span>
+                {tr(
+                  nextStep === 'Students'
+                    ? 'Add a member or import a CSV file.'
+                    : nextStep === 'Sessions'
+                      ? 'Open a session for a group with members.'
+                      : 'Scan a member pass to record attendance.',
+                )}
+              </span>
+              {!(page === 'Scanner' && nextStep === 'Scanner' && readySession.id === sid) && (
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    visit(nextStep)
+                    if (nextStep === 'Sessions') open('New session', { g: enrolled[0].g, name: p.type })
+                    if (nextStep === 'Scanner') I(readySession.id)
+                    if (nextStep === 'Students' && page === 'Students')
+                      open('Add member', { g: defaultGroup })
+                  }}
+                >
+                  {tr(
+                    nextStep === 'Students'
+                      ? 'Add members'
+                      : nextStep === 'Sessions'
+                        ? 'Open session'
+                        : 'Start scanning',
+                  )}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
         <RefreshNotice
           blocked={busy || page === 'Scanner' || !!connection?.count || !!connection?.offline || !!modal}
         />
