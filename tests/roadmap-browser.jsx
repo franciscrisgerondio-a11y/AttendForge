@@ -252,40 +252,95 @@ export async function Sheets() {
 }
 import { Agenda as WAgenda } from '../src/Agenda.jsx'
 export async function Agenda() {
-  let v
-  const f = window.fetch
-  window.afHosted = { grant: async () => 'token' }
-  window.fetch = async (u, o) => {
-    v = JSON.parse(o.body)
-    return Response.json({})
-  }
-  render(<WAgenda sessions={[{ id: '123', name: 'A', day: '2026-12-31' }]} />)
-  document.querySelector('form').requestSubmit()
-  await new Promise((r) => setTimeout(r, 30))
-  window.fetch = f
-  delete window.afHosted
-  expect(v.end.date === '2027-01-01')
-}
-import { EmailReport as WE } from '../src/EmailReport.jsx'
-export async function EmailReport() {
-  const f = window.fetch
-  let raw
-  window.afHosted = { grant: async () => 'token' }
-  window.fetch = async (u, o) => {
-    raw = JSON.parse(o.body).raw
-    return Response.json({})
-  }
+  const link = () => new URL(document.querySelector('a').href)
+  render(<WAgenda sessions={[{ id: '1', day: '2026-12-31', name: 'Class & guests #1' }]} />)
+  expect(link().searchParams.get('dates') === '20261231/20270101')
+  expect(link().searchParams.get('text') === 'Class & guests #1')
   render(
-    <WE
-      members={[{ student: '3', account: 'guardian@example.org' }]}
-      load={async (id) => (id === '3' ? [{ name: 'Ana' }] : [])}
+    <WAgenda
+      sessions={[{ id: '2', day: '2026-06-02', name: 'Class', start: '08:30', finish: '10:15' }]}
+      zone="Asia/Manila"
     />,
   )
-  document.querySelector('form').requestSubmit()
-  await new Promise((r) => setTimeout(r, 30))
-  window.fetch = f
-  delete window.afHosted
-  expect(atob(raw.replaceAll('-', '+').replaceAll('_', '/')).includes('To: guardian@example.org'))
+  expect(link().searchParams.get('dates') === '20260602T083000/20260602T101500')
+  expect(link().searchParams.get('ctz') === 'Asia/Manila')
+  expect(link().origin === 'https://calendar.google.com')
+}
+import { ShareReport } from '../src/ShareReport.jsx'
+export async function Sharing() {
+  const tick = () => new Promise((r) => setTimeout(r, 40))
+  const button = (name) =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === name)
+  let resolve, shared
+  const choose = async (value) => {
+    const select = document.querySelector('dialog select')
+    select.value = value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await tick()
+  }
+  const rows = [
+    { student: '1', day: '2026-12-01', status: 'Private 1' },
+    {
+      student: '2',
+      day: '2026-12-02',
+      status: 'Present',
+      qr: 'Never share',
+      account: 'private@example.org',
+    },
+  ]
+  const load = (id) => (id === '1' ? new Promise((r) => (resolve = r)) : id === '2' ? rows : [])
+  const view = (
+    <ShareReport
+      members={[
+        { id: '1', name: 'Ana' },
+        { id: '2', name: 'Zoë' },
+        { id: '3', name: 'Joe' },
+      ]}
+      title="School"
+      from="2026-12-01"
+      to="2026-12-02"
+      load={load}
+    />
+  )
+  Object.defineProperty(navigator, 'share', {
+    configurable: true,
+    value: async (data) => {
+      shared = data
+    },
+  })
+  try {
+    render(view)
+    button('Share report').click()
+    await tick()
+    await choose('1')
+    await choose('2')
+    resolve(rows)
+    await tick()
+    button('Choose app').click()
+    await tick()
+    expect(
+      shared.text.includes('Zoë') &&
+        shared.text.includes('Present') &&
+        !/Private 1|Never share|private@example/.test(shared.text),
+    )
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async () => {
+        throw new DOMException('Cancel', 'AbortError')
+      },
+    })
+    button('Choose app').click()
+    await tick()
+    expect(document.body.textContent.includes('Sharing canceled'))
+    await choose('3')
+    expect(!button('Choose app') && !button('Download report'))
+    delete navigator.share
+    await choose('2')
+    expect(!button('Choose app') && button('Download report'))
+  } finally {
+    delete navigator.share
+    render(null)
+  }
 }
 import { Layers as WL, Ordered } from '../src/Layers.jsx'
 import { initial } from '../src/model.js'
