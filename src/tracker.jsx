@@ -1,3 +1,4 @@
+import { GroupAssignment } from './GroupAssignment.jsx'
 import { Inbox } from './Inbox.jsx'
 import { useLanguage } from './Language.jsx'
 import { Ordered } from './Layers.jsx'
@@ -345,9 +346,9 @@ function Analytics({ rows, p, role }) {
       )}
       {show('students') && (
         <div className="card">
-          <h3>Students below target</h3>
+          <h3>Members below target</h3>
           <Table
-            headers={['Student', ...h.slice(1)]}
+            headers={['Member', ...h.slice(1)]}
             rows={tab(
               Object.entries(students)
                 .filter(([, v]) => {
@@ -363,7 +364,7 @@ function Analytics({ rows, p, role }) {
         <details className="card">
           <summary>Individual attendance details</summary>
           <Table
-            headers={['Student', 'Rate', 'Latest absence streak', 'Mean arrival', 'Offline scans']}
+            headers={['Member', 'Rate', 'Latest absence streak', 'Mean arrival', 'Offline scans']}
             rows={studentStats}
           />
         </details>
@@ -456,7 +457,9 @@ export function Tracker({
     if (data?.section) {
       requestAnimationFrame(() => {
         const match = [...(main.current?.querySelectorAll('details>summary') || [])].find((x) =>
-          x.textContent.trim().startsWith(data.section),
+          data.section === 'Manage groups'
+            ? x.closest('.groupTools')
+            : x.textContent.trim().startsWith(data.section),
         )
         if (match) {
           for (let d = match.parentElement; d; d = d.parentElement?.closest('details')) d.open = true
@@ -602,12 +605,12 @@ export function Tracker({
           C([])
           M('Cards changed. Reopen them to print the current codes.')
         } else if (
-          open.modal === 'Edit student' &&
+          open.modal === 'Edit member' &&
           JSON.stringify(state?.students?.find((x) => x.id === open.form.id)) !==
             JSON.stringify(s.students?.find((x) => x.id === open.form.id))
         ) {
           D(null)
-          M('Another user updated this student. Reopen the record to review the changes.')
+          M('Another user updated this member. Reopen the record to review the changes.')
         }
         S(s)
         if (s.locked) return
@@ -616,7 +619,9 @@ export function Tracker({
         I((v) =>
           s.sessions?.find((x) => x.id === v && !x.closed)
             ? v
-            : s.sessions?.find((x) => !x.closed)?.id || '',
+            : s.sessions?.find((x) => !x.closed && x.g === s.defaultGroup)?.id ||
+              s.sessions?.find((x) => !x.closed)?.id ||
+              '',
         )
         if (!dirty.current) V(s.roles)
       })
@@ -719,6 +724,7 @@ export function Tracker({
   const active = sessions.filter((s) => !s.closed),
     s = active.find((s) => s.id === sid),
     owner = role.id === 'owner',
+    defaultGroup = groups.includes(state.defaultGroup) ? state.defaultGroup : groups[0],
     grouped = groups.some((g) => g !== 'Everyone'),
     gopt = groups.map((g) => (g === 'Everyone' ? { label: 'No group', value: g } : g))
   const showGroup = grouped || rows.some((x) => x.g && x.g !== 'Everyone')
@@ -789,7 +795,7 @@ export function Tracker({
   )
   const printCards = (list) =>
     task(async () => {
-      check(list.length, 'No active students selected.')
+      check(list.length, 'No active members selected.')
       const out = []
       for (const x of list) {
         if (out.length && out.length % 16 === 0) await new Promise((ok) => setTimeout(ok, 0))
@@ -803,7 +809,7 @@ export function Tracker({
   const search = (
     <input
       aria-label="Search"
-      aria-description="Search by name or student ID"
+      aria-description="Search by name or member ID"
       placeholder="Name or ID"
       type="search"
       value={q}
@@ -870,11 +876,20 @@ export function Tracker({
               />
             </label>
           )}
-          {owner && p.hosted && !preview && (
+          {owner && (
             <details className="groupTools">
               <summary>{grouped ? 'Manage groups' : 'Groups (optional)'}</summary>
               <div className="stack">
                 <button onClick={() => open('Add group', { name: '' })}>Add group</button>
+                {grouped && (
+                  <Field
+                    label="Default group"
+                    options={gopt}
+                    value={defaultGroup}
+                    onChange={(g) => send('setDefaultGroup', { g })}
+                    help="Applies to new members, CSV rows without a group and new sessions. Existing assignments stay unchanged."
+                  />
+                )}
                 {groups
                   .filter((g) => g !== 'Everyone')
                   .map((g) => (
@@ -905,9 +920,29 @@ export function Tracker({
           )}
           {can('edit') && (
             <>
-              <button className="primary" onClick={() => open('Add student', { g: groups[0] })}>
-                <UserRoundPlus /> {tr('Add student')}
+              <button className="primary" onClick={() => open('Add member', { g: defaultGroup })}>
+                <UserRoundPlus /> {tr('Add member')}
               </button>
+              {grouped && (
+                <GroupAssignment
+                  groups={groups}
+                  none="Everyone"
+                  busy={busy}
+                  people={students.filter((x) => x.active)}
+                  limit={100}
+                  save={(items, group) =>
+                    send(
+                      'bulkRoster',
+                      {
+                        kind: 'edit',
+                        group,
+                        items: items.map(({ id, name, g, active }) => ({ id, name, g, active })),
+                      },
+                      () => pickRows({}),
+                    )
+                  }
+                />
+              )}
               <label className="btn">
                 {tr('Import CSV')}
                 <input
@@ -927,11 +962,17 @@ export function Tracker({
                             const k = h.trim().toLowerCase()
                             return (
                               new Map([
+                                ['member id', 'id'],
+                                ['member number', 'id'],
+                                ['member name', 'name'],
                                 ['student id', 'id'],
                                 ['student number', 'id'],
                                 ['lrn', 'id'],
                                 ['student name', 'name'],
                                 ['section', 'group'],
+                                ['team', 'group'],
+                                ['class', 'group'],
+                                ['department', 'group'],
                               ]).get(k) || k
                             )
                           },
@@ -943,7 +984,7 @@ export function Tracker({
                         const rows = parsed.data.map((x) => ({
                             id: x.id?.trim() || id().slice(0, 12),
                             name: x.name?.trim() || x['full name']?.trim() || x.id?.trim(),
-                            g: x.group?.trim() || groups[0],
+                            g: x.group?.trim() || defaultGroup,
                             extra: details(
                               state.fields,
                               Object.fromEntries(
@@ -964,7 +1005,11 @@ export function Tracker({
                           )
                           seen.add(x.id)
                         }
-                        open('Import students', { rows })
+                        open('Import members', {
+                          rows,
+                          missing: parsed.data.flatMap((x, i) => (x.group?.trim() ? [] : [i])),
+                          fallback: defaultGroup,
+                        })
                       })
                   }}
                 />
@@ -972,11 +1017,11 @@ export function Tracker({
               <button
                 onClick={() =>
                   save(
-                    'Students.csv',
+                    'Members.csv',
                     Papa.unparse([
                       {
                         id: 'S-101',
-                        name: 'Sample Student',
+                        name: 'Sample Member',
                         ...(grouped
                           ? { group: csvSafe(groups[0] === 'Everyone' ? '' : groups[0]) }
                           : {}),
@@ -997,6 +1042,11 @@ export function Tracker({
             </button>
           )}
         </div>
+        {!grouped && owner && (
+          <small>
+            Groups are optional. Open Groups above to create one and assign members after import.
+          </small>
+        )}
         {search}
         {(can('edit') || can('archive')) && (
           <details open={bulk} onToggle={(e) => Bulk(e.currentTarget.open)}>
@@ -1038,11 +1088,13 @@ export function Tracker({
                 ))}
               {can('edit') && (
                 <label>
-                  Transfer to
+                  Assign to group
                   <select value={destination} onChange={(e) => moveTo(e.target.value)}>
                     <option value="">Keep groups</option>
                     {groups.map((g) => (
-                      <option key={g}>{g}</option>
+                      <option key={g} value={g}>
+                        {g === 'Everyone' ? 'No group' : g}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -1063,7 +1115,7 @@ export function Tracker({
                             kind +
                             ' to ' +
                             items.length +
-                            ' students?' +
+                            ' members?' +
                             (kind === 'edit' ? '' : ' QR credentials will change.'),
                         )
                       )
@@ -1097,7 +1149,7 @@ export function Tracker({
                   className="danger"
                   onClick={async () =>
                     (await askUser.confirm(
-                      'Permanently de-identify this archived student and remove linked personal data? Prior backups are separate.',
+                      'Permanently de-identify this archived member and remove linked personal data? Prior backups are separate.',
                     )) && send('anonymize', { id: x.id })
                   }
                 >
@@ -1112,7 +1164,7 @@ export function Tracker({
                 </small>
               )}
               {!!x.active && can('qr') && <button onClick={() => printCards([x])}>QR</button>}
-              {can('edit') && <button onClick={() => open('Edit student', x)}>Edit</button>}
+              {can('edit') && <button onClick={() => open('Edit member', x)}>Edit</button>}
               {can('archive') && (
                 <button
                   onClick={async () => {
@@ -1142,7 +1194,7 @@ export function Tracker({
             <TapPass accept={(value) => send('scan', { value, sid, out, event: id() })} />
             {!can('manual') && (
               <small>
-                QR only. Ask the owner for Record manually access to scan student ID barcodes.
+                QR only. Ask the owner for Record manually access to scan member ID barcodes.
               </small>
             )}
             {p.hosted && owner && !preview && (
@@ -1171,7 +1223,7 @@ export function Tracker({
         ) : (
           <p>
             {p.shared
-              ? 'Add participants under Students or import a CSV to begin.'
+              ? 'Add participants under Members or import a CSV to begin.'
               : 'Open a session under Sessions or ask your coordinator.'}
           </p>
         )}
@@ -1205,7 +1257,9 @@ export function Tracker({
               </label>
               <select aria-label="Event roster" name="g" hidden={!grouped}>
                 {groups.map((g) => (
-                  <option key={g}>{g}</option>
+                  <option key={g} value={g}>
+                    {g === 'Everyone' ? 'No group' : g}
+                  </option>
                 ))}
               </select>
               <label>
@@ -1220,7 +1274,7 @@ export function Tracker({
           <div className="row wrap">
             <button
               className="primary"
-              onClick={() => open('New session', { g: groups[0], name: p.type })}
+              onClick={() => open('New session', { g: defaultGroup, name: p.type })}
             >
               + Open session
             </button>
@@ -1258,7 +1312,7 @@ export function Tracker({
                 onClick={async () => {
                   if (
                     await askUser.confirm(
-                      'Finalize this session? All pending students will be marked absent. Sync offline devices first.',
+                      'Finalize this session? All pending members will be marked absent. Sync offline devices first.',
                     )
                   )
                     send('close', { sid: x.id })
@@ -1349,7 +1403,7 @@ export function Tracker({
                     })
                   }
                 >
-                  {key === 'student' ? 'Student' : columns[key]} totals CSV
+                  {key === 'student' ? 'Member' : columns[key]} totals CSV
                 </button>
               ))}
               <button
@@ -1399,6 +1453,9 @@ export function Tracker({
                       return (
                         new Map([
                           ['date', 'day'],
+                          ['member id', 'id'],
+                          ['member number', 'id'],
+                          ['member name', 'name'],
                           ['student id', 'id'],
                           ['student', 'id'],
                           ['time in', 'arrival'],
@@ -1811,7 +1868,7 @@ export function Tracker({
             Recycle Bin · {(state.bin?.length || 0) + students.filter((x) => !x.active).length}
           </summary>
           <p>
-            Archived students receive a new QR credential when restored. Restoring a record in a removed
+            Archived members receive a new QR credential when restored. Restoring a record in a removed
             session also requires restoring that session.
           </p>
           {students
@@ -1819,7 +1876,7 @@ export function Tracker({
             .map((x) => (
               <div key={x.id} className="row wrap">
                 {x.name}
-                <button onClick={() => send('archive', { id: x.id })}>Restore student</button>
+                <button onClick={() => send('archive', { id: x.id })}>Restore member</button>
               </div>
             ))}
           {state.bin?.map((x) => (
@@ -1866,7 +1923,7 @@ export function Tracker({
                     await askUser.confirm(
                       'Restore ' +
                         data.students.length +
-                        ' students and ' +
+                        ' members and ' +
                         data.marks.length +
                         ' attendance records?',
                     )
@@ -2144,7 +2201,7 @@ export function Tracker({
                         onClick={() =>
                           task(async () => {
                             await save(
-                              'Student.png',
+                              'Member.png',
                               Uint8Array.from(atob(cards[0].url.split(',')[1]), (x) => x.charCodeAt(0)),
                               'image/png',
                             )
@@ -2196,17 +2253,17 @@ export function Tracker({
               </>
             ) : (
               <>
-                {['Add student', 'Edit student'].includes(modal) && (
+                {['Add member', 'Edit member'].includes(modal) && (
                   <>
-                    {modal === 'Add student' && (
+                    {modal === 'Add member' && (
                       <>
                         <small>Enter a name or ID. Blank IDs are generated automatically.</small>
-                        {f('id', 'Student ID')}
+                        {f('id', 'Member ID')}
                       </>
                     )}
-                    {f('name', 'Student name')}
+                    {f('name', 'Member name')}
                     {(groups.length > 1 || groups[0] !== 'Everyone') && f('g', 'Group', gopt)}
-                    {(modal === 'Add student' || can('attributes')) &&
+                    {(modal === 'Add member' || can('attributes')) &&
                       state.fields.map((x) => (
                         <Field
                           key={x.name}
@@ -2219,13 +2276,28 @@ export function Tracker({
                       ))}
                   </>
                 )}
-                {modal === 'Import students' && (
-                  <small>
-                    Review {form.rows.length} students. Each batch of 100 saves separately. If
-                    interrupted, check saved rows before retrying.
-                  </small>
+                {modal === 'Import members' && (
+                  <>
+                    {grouped && form.missing?.length > 0 && (
+                      <Field
+                        label="Group for rows without one"
+                        value={form.fallback}
+                        options={gopt}
+                        onChange={(g) =>
+                          fields({
+                            fallback: g,
+                            rows: form.rows.map((x, i) => (form.missing.includes(i) ? { ...x, g } : x)),
+                          })
+                        }
+                      />
+                    )}
+                    <small>
+                      Review {form.rows.length} members. Each batch of 100 saves separately. If
+                      interrupted, check saved rows before retrying.
+                    </small>
+                  </>
                 )}
-                {modal === 'Import students' && (
+                {modal === 'Import members' && (
                   <Table
                     headers={['ID', 'Name', ...(grouped ? ['Group'] : [])]}
                     rows={form.rows.map((x) => [
@@ -2247,7 +2319,7 @@ export function Tracker({
                   <>
                     {f(
                       'value',
-                      'Student',
+                      'Member',
                       students
                         .filter((x) => x.active && x.g === s?.g)
                         .map((x) => ({ label: x.name + ' · ' + x.id, value: x.id })),
@@ -2297,7 +2369,7 @@ export function Tracker({
                   disabled={busy}
                   onClick={() => {
                     switch (modal) {
-                      case 'Add student':
+                      case 'Add member':
                         send('import', {
                           rows: [
                             {
@@ -2308,7 +2380,7 @@ export function Tracker({
                           ],
                         })
                         break
-                      case 'Import students':
+                      case 'Import members':
                         task(async () => {
                           let done = 0
                           try {
@@ -2316,19 +2388,22 @@ export function Tracker({
                               const rows = form.rows.slice(done, done + 100)
                               await api({ action: 'import', rows })
                               done += rows.length
-                              M(done + ' of ' + form.rows.length + ' students added')
+                              M(done + ' of ' + form.rows.length + ' members added')
                             }
                             D(null)
-                            M('Imported ' + done + ' students')
+                            M('Imported ' + done + ' members')
                           } catch (e) {
-                            fields({ rows: form.rows.slice(done) })
-                            throw Error(done + ' students imported. Check remaining rows. ' + e.message)
+                            fields({
+                              rows: form.rows.slice(done),
+                              missing: form.missing?.filter((i) => i >= done).map((i) => i - done),
+                            })
+                            throw Error(done + ' members imported. Check remaining rows. ' + e.message)
                           } finally {
                             reload()
                           }
                         })
                         break
-                      case 'Edit student':
+                      case 'Edit member':
                         send('edit', form)
                         break
                       case 'Rename group':
