@@ -15,22 +15,22 @@ try {
   const p = await browser.newPage({ offline: true })
   await p.addScriptTag({ content: bundle.outputFiles[0].text })
   await p.evaluate(
-    async ({ src, expected }) => {
+    async ({ src, expected, portrait }) => {
       window.im = new Image()
       im.src = src
       await im.decode()
       window.make = (s, a, b, x = 640, y = 360) => {
         let c = document.createElement('canvas')
-        c.width = 1280
-        c.height = 720
+        c.width = portrait ? Math.ceil((a === 90 ? im.height : im.width) * s) : 1280
+        c.height = portrait ? Math.ceil((a === 90 ? im.width : im.height) * s) : 720
         let g = c.getContext('2d', { willReadFrequently: true })
         g.fillStyle = '#eee'
-        g.fillRect(0, 0, 1280, 720)
-        g.translate(x, y)
+        g.fillRect(0, 0, c.width, c.height)
+        g.translate(portrait ? c.width / 2 : x, portrait ? c.height / 2 : y)
         g.rotate((a * Math.PI) / 180)
         g.filter = 'blur(' + b + 'px)'
         g.drawImage(im, (-im.width * s) / 2, (-im.height * s) / 2, im.width * s, im.height * s)
-        return g.getImageData(0, 0, 1280, 720)
+        return g.getImageData(0, 0, c.width, c.height)
       }
       window.answer = expected || af.readBadge(make(1, 0, 0))
       if (!answer) throw Error('missing')
@@ -38,44 +38,54 @@ try {
     {
       src: 'data:image/webp;base64,' + fs.readFileSync(source).toString('base64'),
       expected: process.env.EXPECTED_BADGE,
+      portrait: process.argv.includes('--portrait'),
     },
   )
-  const results = await p.evaluate((challenge) => {
-    let correct = 0,
-      wrong = 0,
-      ms = [],
-      miss = [],
-      tot = 0
-    for (let s of challenge
-      ? [0.66, 0.69, 0.71, 0.73, 0.76, 0.81, 0.88, 1.08, 1.4]
-      : [0.7, 0.8, 0.9, 1, 1.25, 1.6, 2])
-      for (let b of challenge ? [0.92, 1.1] : [0, 0.6, 1])
-        for (let a of challenge ? [-9, -6, -3, 1, 3, 6, 9, 86, 177, 270] : [0, 5, -5, 7, 90, 180])
-          for (let off of [false, true]) {
-            const f = off ? make(s, a, b, 390, 242) : make(s, a, b)
-            let t = performance.now(),
-              v = af.readBadge(f)
-            ms.push(performance.now() - t)
-            tot++
-            if (v === answer) correct++
-            else {
-              if (v) wrong++
-              miss.push([s, a, b, +off].join('/'))
+  const results = await p.evaluate(
+    ({ challenge, portrait }) => {
+      let correct = 0,
+        wrong = 0,
+        ms = [],
+        miss = [],
+        tot = 0
+      for (let s of portrait
+        ? [1, 0.75, 0.5, 0.4, 0.3, 0.25, 0.2]
+        : challenge
+          ? [0.66, 0.69, 0.71, 0.73, 0.76, 0.81, 0.88, 1.08, 1.4]
+          : [0.7, 0.8, 0.9, 1, 1.25, 1.6, 2])
+        for (let b of challenge ? [0.92, 1.1] : [0, 0.6, 1])
+          for (let a of portrait
+            ? [0, 5, -5, 8, 90, 180]
+            : challenge
+              ? [-9, -6, -3, 1, 3, 6, 9, 86, 177, 270]
+              : [0, 5, -5, 7, 90, 180])
+            for (let off of portrait ? [false] : [false, true]) {
+              const f = off ? make(s, a, b, 390, 242) : make(s, a, b)
+              let t = performance.now(),
+                v = af.readBadge(f)
+              ms.push(performance.now() - t)
+              tot++
+              if (v === answer) correct++
+              else {
+                if (v) wrong++
+                miss.push([s, a, b, +off].join('/'))
+              }
             }
-          }
-    ms.sort((a, b) => a - b)
-    return {
-      tot,
-      correct,
-      wrong,
-      median: ms[tot >> 1],
-      avg: ms.reduce((a, b) => a + b) / tot,
-      p95: ms[Math.floor(0.95 * tot)],
-      miss: miss.slice(0, 18),
-    }
-  }, process.argv.includes('--challenge'))
+      ms.sort((a, b) => a - b)
+      return {
+        tot,
+        correct,
+        wrong,
+        median: ms[tot >> 1],
+        avg: ms.reduce((a, b) => a + b) / tot,
+        p95: ms[Math.floor(0.95 * tot)],
+        miss: miss.slice(0, 18),
+      }
+    },
+    { challenge: process.argv.includes('--challenge'), portrait: process.argv.includes('--portrait') },
+  )
   console.log(results)
-  if (results.wrong) process.exitCode = 1
+  if (results.wrong || results.miss.includes('1/0/0/0')) process.exitCode = 1
 } finally {
   await browser.close()
 }
