@@ -1,0 +1,1 @@
+window.AF_CONFIGURATION={"projectId": "localtest", "apiKey": "test", "appId": "test", "authDomain": "localtest.firebaseapp.com"}
