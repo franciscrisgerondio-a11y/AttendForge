@@ -135,7 +135,19 @@ export async function responsive(origin, chrome, engine) {
     await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
     await p.getByText('Attendance trend').waitFor()
     await frames(p)
-    await arrows('.steps .navStrip')
+    const drawer = async (name) => {
+      await button(p, name).click()
+      const panel = p.locator('dialog.afDrawer[open]')
+      await panel.waitFor()
+      return panel
+    }
+    const setupMenu = await drawer('Setup menu')
+    assert.equal(await setupMenu.locator('section button').count(), 6)
+    await button(setupMenu, 'Close menu').click()
+    await size(sizes[5])
+    await frames(p)
+    if (await p.locator('.steps .stripArrow').last().isVisible()) await arrows('.steps .navStrip')
+    await size(sizes[0])
     const steps = p.locator('.steps nav')
     for (const name of [
       'Project setup',
@@ -145,7 +157,7 @@ export async function responsive(origin, chrome, engine) {
       'Maintenance',
       'Review & export',
     ]) {
-      await button(steps, name).click()
+      await button((await steps.isVisible()) ? steps : await drawer('Setup menu'), name).click()
       if (name === 'Project setup') {
         await p
           .getByLabel('Institution', { exact: true })
@@ -200,10 +212,19 @@ export async function responsive(origin, chrome, engine) {
     await p.getByText('Attendance trend').waitFor()
     await size(sizes[0])
     await frames(p)
-    await arrows('.track .navStrip')
+    const menu = await drawer('Menu')
+    assert.ok((await menu.locator('section button').count()) >= sections.length)
+    await button(menu, 'Close menu').click()
+    await p.evaluate(() => window.layout('Academy', 'Light', { nav: 'Top' }))
+    await size(sizes[5])
+    await frames(p)
+    if (await p.locator('.track .stripArrow').last().isVisible()) await arrows('.track .navStrip')
+    await p.evaluate(() => window.layout('Academy', 'Light'))
+    await size(sizes[0])
     const open = async (n) => {
-      if (n==='Students') n='Members'
-      await button(p.locator('.track nav'), n).click()
+      if (n === 'Students') n = 'Members'
+      const nav = p.locator('.track nav')
+      await button((await nav.isVisible()) ? nav : await drawer('Menu'), n).click()
       await p.getByRole('heading', { name: n, exact: true }).first().waitFor()
     }
     for (const section of sections) {
