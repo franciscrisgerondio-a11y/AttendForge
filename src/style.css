@@ -2922,3 +2922,6 @@ dialog:has(.searchPanel) {
 .directory :is(td,.row), .batchMember label { overflow-wrap:anywhere; }
 .track .directory h2 { font-size:1.16rem; margin:0; }
 .track .directory h2:not(:first-child) { padding-top:18px; border-top:1px solid var(--line); }
+.batchMember label { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:44px; flex:1; min-width:0; }
+.batchMember input[type=checkbox] { flex:none; accent-color:var(--accent); }
+.batchMember:has(:checked) { background:color-mix(in srgb,var(--accent) 9%, transparent); }
