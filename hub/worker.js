@@ -713,7 +713,7 @@ export class Hub extends DurableObject {
     if (!entry || entry.until < Date.now() || this.get('paused') || this.get('deleted'))
       return fail('Reconnect.')
     try {
-      this.authorize(entry.u)
+      this.authorize(entry.u, true)
     } catch {
       return fail('Reconnect.')
     }
