@@ -204,7 +204,7 @@ export function rowsFor(q, where, args, b, c) {
   for (const r of rows) delete r.cursor
   return { rows, cursor }
 }
-const tables = [
+export const tables = [
   'students',
   'sessions',
   'marks',
