@@ -90,6 +90,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
     location.hash = 'local'
   }
   const unavailable = account?.full || account?.used >= account?.limit || !account?.allowed
+  const starter = account && !projects.length && !unavailable
   return (
     <div className={'afSpace ' + mode} data-motion={user && !prefs.still ? 'on' : 'off'}>
       <header>
@@ -182,93 +183,124 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
               {...{ user, account, projects, prefs, pins, recent, online, tr }}
               update={changePrefs}
               open={openTracker}
+              starter={starter}
+              create={create}
+              busy={busy}
             />
             <section className="afLibraryHead">
               <div>
-                <h2>{tr('My trackers')}</h2>
-                {account && (
-                  <div className="libraryCounts">
-                    <span>{projects.filter((x) => x.owner).length} owned</span>
-                    <span>{projects.filter((x) => !x.owner).length} joined</span>
-                    <span>{projects.filter((x) => pins.includes(x.tid)).length} pinned</span>
-                  </div>
+                <h2>{tr(account && !projects.length ? 'No shared trackers yet' : 'My trackers')}</h2>
+                {!!projects.length && (
+                  <small>
+                    {projects.length} {tr(projects.length === 1 ? 'tracker' : 'trackers')}
+                  </small>
                 )}
               </div>
-              <button
-                className="afMain"
-                disabled={!online || !account || busy || unavailable}
-                onClick={create}
-              >
-                <Plus />
-                {tr('Create tracker')}
-              </button>
+              <div className="row wrap">
+                {!!projects.length && !unavailable && (
+                  <button disabled={!online || busy} onClick={create}>
+                    <Plus />
+                    {tr('Create tracker')}
+                  </button>
+                )}
+                <button
+                  aria-label={tr('Refresh trackers')}
+                  title={tr('Refresh trackers')}
+                  onClick={refresh}
+                  disabled={busy || !online}
+                >
+                  <RefreshCw />
+                </button>
+              </div>
             </section>
-            {account && (
-              <div className="afMeter">
-                <span>
-                  {!account.allowed
-                    ? 'This service accepts approved organizers only. You can still join with an invitation.'
+            {account && unavailable && (
+              <p className="afCapacity">
+                {tr(
+                  !account.allowed
+                    ? 'Open the invitation link from your organizer to join a tracker.'
                     : account.full
                       ? 'This service is full. You can still use local attendance.'
-                      : account.used >= account.limit
-                        ? 'All your publishing slots are in use.'
-                        : account.used + ' of ' + account.limit + ' publishing slots used'}
-                </span>
-                {account.allowed && (
-                  <progress aria-label="Publishing slots" value={account.used} max={account.limit} />
+                      : 'All your publishing slots are in use.',
                 )}
-              </div>
+              </p>
             )}
-            <div className="afTools">
-              <div className="afFilter" role="group" aria-label="Filter trackers">
-                {['All', 'Owned', 'Joined'].map((k) => (
-                  <button key={k} aria-pressed={filter === k} onClick={() => F(k)}>
-                    {tr(k)}
-                  </button>
-                ))}
-              </div>
-              <label>
-                <Search />
-                <input
-                  type="search"
-                  aria-label="Find tracker"
-                  placeholder={tr('Search trackers')}
-                  value={search}
-                  onChange={(e) => S(e.target.value)}
-                />
-              </label>
-              <button aria-label="Refresh trackers" onClick={refresh} disabled={busy || !online}>
-                <RefreshCw />
-              </button>
-            </div>
             {!!projects.length && (
-              <div className="libraryBar">
-                <b role="status">
-                  {items.length} {items.length === 1 ? 'tracker' : 'trackers'}
-                </b>
-                <select
-                  aria-label="Sort trackers"
-                  value={prefs.sort || 'Recent'}
-                  onChange={(e) => changePrefs({ sort: e.target.value })}
-                >
-                  <option value="Recent">Recent first</option>
-                  <option value="Name">Name A–Z</option>
-                </select>
-                <button
-                  aria-label="Grid view"
-                  aria-pressed={!prefs.list}
-                  onClick={() => changePrefs({ list: false })}
-                >
-                  <LayoutGrid />
-                </button>
-                <button
-                  aria-label="List view"
-                  aria-pressed={!!prefs.list}
-                  onClick={() => changePrefs({ list: true })}
-                >
-                  <List />
-                </button>
-              </div>
+              <>
+                <div className="afTools">
+                  <div className="afFilter" role="group" aria-label="Filter trackers">
+                    {['All', 'Owned', 'Joined'].map((k) => (
+                      <button key={k} aria-pressed={filter === k} onClick={() => F(k)}>
+                        {tr(k)}
+                      </button>
+                    ))}
+                  </div>
+                  <label>
+                    <Search />
+                    <input
+                      type="search"
+                      aria-label={tr('Find tracker')}
+                      placeholder={tr('Search trackers')}
+                      value={search}
+                      onChange={(e) => S(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    aria-expanded={dialog === 'library'}
+                    onClick={() => D('library')}
+                    aria-haspopup="dialog"
+                  >
+                    <SlidersHorizontal />
+                    {tr('More')}
+                  </button>
+                </div>
+              </>
+            )}
+            {starter && <p>{tr('Add members, open a session and scan your first pass.')}</p>}
+            {dialog === 'library' && (
+              <Modal title={tr('My trackers')} close={() => D('')}>
+                <div className="stack">
+                  <div className="row wrap">
+                    {projects.filter((x) => x.owner).length} {tr('Owned')} ·{' '}
+                    {projects.filter((x) => !x.owner).length} {tr('Joined')} ·{' '}
+                    {projects.filter((x) => pins.includes(x.tid)).length} {tr('Pinned')}
+                  </div>
+                  {account?.allowed && (
+                    <label>
+                      {account.used} / {account.limit} {tr('publishing slots used')}
+                      <progress value={account.used} max={account.limit} />
+                    </label>
+                  )}
+                  <label>
+                    {tr('Sort trackers')}
+                    <select
+                      aria-label={tr('Sort trackers')}
+                      value={prefs.sort || 'Recent'}
+                      onChange={(e) => changePrefs({ sort: e.target.value })}
+                    >
+                      <option value="Recent">{tr('Recent first')}</option>
+                      <option value="Name">{tr('Name A–Z')}</option>
+                    </select>
+                  </label>
+                  <div className="row wrap">
+                    <button
+                      aria-label={tr('Grid view')}
+                      aria-pressed={!prefs.list}
+                      onClick={() => changePrefs({ list: false })}
+                    >
+                      <LayoutGrid />
+                      {tr('Grid view')}
+                    </button>
+                    <button
+                      aria-label={tr('List view')}
+                      aria-pressed={!!prefs.list}
+                      onClick={() => changePrefs({ list: true })}
+                    >
+                      <List />
+                      {tr('List view')}
+                    </button>
+                  </div>
+                </div>
+              </Modal>
             )}
             {busy ? (
               <p role="status">{tr('Updating trackers…')}</p>
@@ -316,7 +348,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   </article>
                 ))}
               </div>
-            ) : (
+            ) : account && !projects.length ? null : (
               <div className="afEmpty">
                 <ScanLine />
                 <h2>
@@ -387,7 +419,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           />
         </Modal>
       )}
-      {dialog && (
+      {dialog && dialog !== 'library' && (
         <Modal title={dialog} close={() => D('')}>
           <div className="stack">
             {dialog === 'Install AttendForge' ? (
