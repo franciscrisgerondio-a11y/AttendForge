@@ -492,8 +492,7 @@ export class Hub extends DurableObject {
       )
     }
     if (!this.get('capacity45')) {
-      for (const name of ['auditDate', 'receiptTime', 'studentGroup'])
-        this.q('DROP INDEX IF EXISTS ' + name)
+      for (const name of ['auditDate', 'receiptTime', 'studentGroup']) this.q('DROP INDEX IF EXISTS ' + name)
       this.set('capacity45', true)
     }
     this.q(
