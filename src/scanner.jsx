@@ -574,7 +574,7 @@ export async function prepare(p, api, s, user) {
 export function Offline({ p, api, uid, close }) {
   const k = boxKey(p),
     [msg, notify] = useState(''),
-    [attempt, bump] = useState(0),
+    [status, outcome] = useState(''),
     [pass, setPass] = useState(''),
     [box, setBox] = useState(null),
     [out, toggle] = useState(false),
@@ -595,14 +595,20 @@ export function Offline({ p, api, uid, close }) {
       return
     }
     busy.current = true
+    outcome(scan ? 'saving' : '')
     try {
       await fn()
-      if (scan) scanCue(p)
+      if (scan) {
+        outcome('pending')
+        scanCue(p, 'pending')
+      }
     } catch (e) {
-      if (scan) scanCue(p, true)
+      if (scan) {
+        outcome(scanFailure(e))
+        scanCue(p, true)
+      }
       notify(e.message)
     } finally {
-      if (scan) bump((n) => n + 1)
       busy.current = false
     }
   }
@@ -652,10 +658,14 @@ export function Offline({ p, api, uid, close }) {
           Lock & return
         </button>
       </div>
-      {msg && (
-        <div key={attempt} role="status" className="note scanStatus">
-          {msg}
-        </div>
+      {status ? (
+        <ScanResult status={status} session={box?.s.name} message={status === 'saving' ? null : msg} />
+      ) : (
+        msg && (
+          <div role="status" className="note scanStatus">
+            {msg}
+          </div>
+        )
       )}
       {!box ? (
         <>
