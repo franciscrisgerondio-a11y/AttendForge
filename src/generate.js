@@ -73,6 +73,7 @@ async function icon(p, n = 512) {
 export async function projectZip(p) {
   p = normalized(p)
   validate(p)
+  const { bundle } = await loadTemplate()
   const zip = new JSZip(),
     json = (file, object) => zip.file(file, JSON.stringify(object, null, 2))
   const pub = [
