@@ -289,7 +289,7 @@ function Panel({ students, p, api, close }) {
   )
 }
 
-export function PersonalPass({ email, logout, fetchPass, compile, brandStyle, initial }) {
+export function PersonalPass({ portalBrand, email, logout, fetchPass, compile, brandStyle, initial }) {
   const [data, D] = useState(null),
     [error, E] = useState(''),
     [retry, R] = useState(0)
@@ -337,15 +337,16 @@ export function PersonalPass({ email, logout, fetchPass, compile, brandStyle, in
     }
   }, [retry])
   const refresh = () => R((n) => n + 1)
+  const Gate = portalBrand ? PortalFrame : 'main'
   if (!data)
     return (
-      <main className="hubPage stack">
+      <Gate {...(portalBrand ? { project: portalBrand } : {})} className="hubPage stack">
         <h1>Personal QR</h1>
         <p>{email}</p>
         <p role="status">{error || 'Checking your pass…'}</p>
         {error && <button onClick={refresh}>Try again</button>}
         <button onClick={logout}>Sign out</button>
-      </main>
+      </Gate>
     )
   return <PassView {...data} {...{ brandStyle, logout, refresh, email }} />
 }
