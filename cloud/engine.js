@@ -12,6 +12,7 @@ import {
   rowsFor,
   restore,
   archivePage,
+  tables,
 } from './operations.js'
 import { id, clock, check, keys, validRoles, email } from '../src/model.js'
 export const schema = [
