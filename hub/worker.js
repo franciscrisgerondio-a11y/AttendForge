@@ -700,6 +700,7 @@ export class Hub extends DurableObject {
       this.tickets ??= new Map()
       for (const [k, v] of this.tickets) if (v.until < now) this.tickets.delete(k)
       check(this.tickets.size < 300, 'Too many connections. Retry later.')
+      this.usage()
       const ticket = id()
       this.tickets.set(ticket, { until: now + 30000, u })
       return { data: { ticket, revision: this.get('revision') } }
