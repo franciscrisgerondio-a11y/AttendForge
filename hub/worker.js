@@ -152,7 +152,8 @@ export class Hub extends DurableObject {
         if (!actual.delete(uid)) this.q('DELETE FROM memberships WHERE uid=? AND tid=?', uid, tid)
       }
       for (const uid of actual) this.q('INSERT OR IGNORE INTO memberships VALUES(?,?)', uid, tid)
-      this.q('INSERT OR IGNORE INTO indexed VALUES(?)', tid)
+      if (!this.one('SELECT 1 FROM indexed WHERE tid=?', tid))
+        this.q('INSERT OR IGNORE INTO indexed VALUES(?)', tid)
     })
   }
   members() {
