@@ -282,10 +282,13 @@ export class Hub extends DurableObject {
   }
   // Optional account metrics. The directory serializes concurrent readers
   // without persisting provider responses or credentials to tracker storage.
-  async accountUsage() {
-    const report = await this.provider()
+  async accountUsage(tid) {
+    await this.provider()
+    const { objects, ...report } = this.providerData
+    const tracker = objects?.get(this.env.HUB.idFromName(tid).toString().toLowerCase()) || null
     return {
       ...report,
+      tracker,
       directory: {
         since: this.directorySince,
         reads: this.reads,
