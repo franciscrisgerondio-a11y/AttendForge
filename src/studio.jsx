@@ -1,3 +1,4 @@
+import {Library} from './Library.jsx'
 import {Parts} from './Parts.jsx'
 import {MediaDesk} from './MediaDesk.jsx'
 import { Atelier } from './Atelier.jsx'
@@ -492,7 +493,7 @@ export function Studio({
     set(theme)
     if (theme.studio.id !== 'original' && theme.studio.id !== s.id)
       change({
-        recent: [theme.studio.id, ...prefs.recent.filter((k) => k !== theme.studio.id)].slice(0, 12),
+        recent: [theme.studio.id, ...prefs.recent.filter((k) => k !== theme.studio.id)].slice(0, 60),
       })
   }
   function checkValid(theme) {
@@ -698,6 +699,7 @@ export function Studio({
           </div>
         )}
         <Jump notify={notify} reveal={selectTab} />
+        {tab==='Library'&&<Library {...{p,record,change,prefs,ready,Mini,warn}}/>}
         {(!tab || tab==="Easy" || tab==="Themes") && <Atelier {...{p,record,Mini,Sample,prefs,change}}/>}
         {tab==='Components'&&<Parts {...{p,patch,selected,onSelect,choices,director}}/>}
         {tab === 'Easy' && (
@@ -1025,7 +1027,7 @@ export function Studio({
                 saved: [
                   { label: label.trim() || title(p), key: id(), theme: snapshot(p) },
                   ...prefs.saved,
-                ].slice(0, 12),
+                ].slice(0, 60),
               })
               type('')
             }}
@@ -1033,7 +1035,7 @@ export function Studio({
             <Bookmark /> Save locally
           </button>
           <small>
-            The latest 12 saved designs stay on this device. Export a theme file to keep a separate copy.
+            Up to 60 saved designs stay on this device. Export a theme file to keep a separate copy.
           </small>
           {prefs.saved.map((item) => (
             <div className="row between" key={item.key}>
