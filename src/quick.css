@@ -2188,3 +2188,15 @@ body:has(.editor11) {
   background:repeating-radial-gradient(circle at 80% 130%,transparent 0 23px,#e7fff51a 24px,transparent 25px);
   mask-image:linear-gradient(90deg,transparent 25%,black);
 }
+.afSpace .libraryCounts {display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;color:#dbfcef;font-size:14px}
+.libraryBar {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:16px}
+.libraryBar b {margin-right:auto;font-size:15px;letter-spacing:-.02em}
+.libraryBar select {width:auto;font-size:14px;color:inherit;background:var(--paper);min-height:44px}
+.libraryBar button,.afProjects .projectTile :is(.pinTracker,.removeProject) {
+  width:44px;min-height:44px;justify-content:center;padding:8px;border:1px solid transparent;border-radius:10px
+}
+.afProjects .projectTile :is(.pinTracker,.removeProject) svg {margin:0;color:inherit}
+.afSpace .libraryBar button[aria-pressed=true],.afSpace .projectTile .pinTracker[aria-pressed=true] {
+  color:var(--af-forest);background:#cff2e7;
+}
+.afSpace .libraryBar button:hover,.afProjects .projectTile .pinTracker:hover {border-color:currentColor}
