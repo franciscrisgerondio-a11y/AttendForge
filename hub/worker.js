@@ -534,7 +534,7 @@ export class Hub extends DurableObject {
   }
   execute(u, b, bytes = block, allowance = 0, date = day()) {
     let requested = 0
-    const changes = {}
+    const changes = { journal: true, replay: (key) => this.replay(key, true) }
     const requireWrites = (n) => {
       if (n > budgets.writes)
         throw Error('Daily write budget would be exceeded. Keep pending scans and check Usage.')
@@ -596,7 +596,8 @@ export class Hub extends DurableObject {
             q(
               'CREATE TABLE IF NOT EXISTS outbox_receipts(k TEXT PRIMARY KEY,uid TEXT,action TEXT,t INTEGER,result TEXT) WITHOUT ROWID',
             )
-            const seen = one('SELECT * FROM outbox_receipts WHERE k=?', op.key)
+            const seen =
+              this.replay(op.key, false) || one('SELECT * FROM outbox_receipts WHERE k=?', op.key)
             if (seen) {
               check(seen.uid === u.uid && seen.action === a, 'Change already used.')
               return { data: JSON.parse(seen.result) }
@@ -632,23 +633,44 @@ export class Hub extends DurableObject {
             ['quickMigration', 'checkpoints', 'bulkRoster'].includes(a)
           )
             throw Error('Heavy changes paused. Finish attendance first and retry after the daily reset.')
+          if (['quickMigration', 'checkpoints', 'bulkRoster'].includes(a) && owner) {
+            const count = one('SELECT count(*) n FROM students WHERE active=1').n
+            const date = clock(p.zone, Date.now()).date
+            const planned = one('SELECT count(*) n FROM sessions WHERE day=?', date).n
+            const pending = one(
+              "SELECT count(*) n FROM marks m JOIN sessions s ON m.sid=s.id WHERE s.closed=0 AND s.day=? AND m.status='Pending'",
+              date,
+            ).n
+            const due = one(
+              'SELECT count(*) n FROM marks m JOIN sessions s ON m.sid=s.id WHERE s.closed=0 AND s.day=? AND s.checkout=1 AND m.arrival IS NOT NULL AND m.departure IS NULL',
+              date,
+            ).n
+            changes.protect =
+              Math.max(0, 2 - planned) * count * (this.compact ? 5 : 6) + pending * 4 + due * 2
+          }
           if (a === 'import' && Array.isArray(b.rows) && owner) {
             const remaining = Number.isSafeInteger(b.remaining)
               ? Math.max(b.remaining, b.rows.length)
               : b.rows.length
             // Budget the whole CSV before the first chunk. A fresh 1,000-person
             // roster also reserves space for a daily session and both directions.
-            const per = 7 + (p.fields?.length || p.qrDays ? 2 : 0)
+            const per =
+              (this.compact ? 5 : 7) + (p.fields?.length || p.qrDays ? (this.compact ? 1 : 2) : 0)
             const cost = remaining * (per + 2) + Math.ceil(remaining / 100) * 8
             check(
               cost <= spare,
               'Not enough capacity for this import. No rows in this batch were added.',
             )
-            requireWrites(Math.min(caps.writes, total.writes + cost + remaining * (p.checkout ? 9 : 6)))
+            requireWrites(Math.min(caps.writes, total.writes + cost + remaining * (p.checkout ? 10 : 6)))
           }
           if (a === 'open' && owner) {
             const n = one('SELECT count(*) n FROM students WHERE g=? AND active=1', b.g).n
-            requireWrites(total.writes + 20 + n * ((b.window?.checkout ?? p.checkout) ? 10 : 7))
+            requireWrites(
+              total.writes +
+                40 +
+                n * ((this.compact ? 1 : 2) + ((b.window?.checkout ?? p.checkout) ? 4 : 2)) +
+                Math.ceil(n / 10),
+            )
           }
           const admin = ['dashboard', 'pause', 'resume', 'deleteTracker', 'revoke', 'restoreDevice']
           if (![...admin, 'profile', 'backupPage', 'backup', 'accept'].includes(a)) {
@@ -801,7 +823,8 @@ export class Hub extends DurableObject {
               one('SELECT count(*) n FROM invites WHERE expires>?', Date.now()).n < 40,
               'Too many active invitations. Cancel an invitation first.',
             )
-          if (a === 'claimPass' || a === 'managePass') return { data: passPortal(q, p, u, owner, b) }
+          if (a === 'managePass')
+            return { data: passPortal(q, p, u, owner, b, Date.now(), null, this.claims()) }
           check(a !== 'qrMail', 'QR email batches have retired. Refresh to share the QR portal.')
           // Revision windows never leave this object. Re-run report permissions
           // and group scoping even when the client requests a single change.
@@ -833,6 +856,17 @@ export class Hub extends DurableObject {
           return { data }
         }
         const result = executeChange()
+        if (changes.log) {
+          if (op && a !== 'scan')
+            changes.receipt = {
+              key: op.key,
+              uid: u.uid,
+              action: a,
+              stamp: Date.now(),
+              result: JSON.stringify(result.data),
+            }
+          this.appendActivity(changes)
+        }
         if (op?.base && sameBase)
           this.set('offlineHead', {
             key: op.key,
@@ -841,7 +875,7 @@ export class Hub extends DurableObject {
             base: op.base,
             revision: this.get('revision'),
           })
-        if (op && a !== 'scan' && !result.data?.unchanged)
+        if (op && !changes.log && a !== 'scan' && !result.data?.unchanged)
           q(
             'INSERT INTO outbox_receipts VALUES(?,?,?,?,?)',
             op.key,
@@ -871,7 +905,7 @@ export class Hub extends DurableObject {
             'report',
           ].includes(a)
         ) {
-          requireWrites(this.current().writes + this.writes + 1)
+          requireWrites(this.current().writes + this.writes + 1 + (changes.protect || 0))
         }
         // Return a single owner-only roster delta after the replay receipt
         // has been written. Never cache credentials inside that receipt.
@@ -889,7 +923,7 @@ export class Hub extends DurableObject {
             revision: this.get('revision'),
             base: before,
             year: this.get('year'),
-            log: one('SELECT * FROM audit ORDER BY rowid DESC LIMIT 1'),
+            log: changes.log || one('SELECT * FROM audit ORDER BY rowid DESC LIMIT 1'),
           }
         }
         return result
@@ -898,6 +932,10 @@ export class Hub extends DurableObject {
     if (requested) {
       this.writes = 0
       return { requested, date: day() }
+    }
+    if (result.data && changes.receipt) {
+      const r = changes.receipt
+      this.receiptMap?.set((r.action ? 'op' : 'scan') + r.key, r)
     }
     if (result.data && !result.data.deleted && before !== this.get('revision')) {
       if (changes.seq && !result.data.review) {
