@@ -1,5 +1,12 @@
 import React, { useState } from 'react'
 const filipino = {
+  'Move the card left': 'Iusog ang ID pakaliwa',
+  'Move the card right': 'Iusog ang ID pakanan',
+  'Move the card up': 'Iusog ang ID pataas',
+  'Move the card down': 'Iusog ang ID pababa',
+  'Move the card farther away': 'Ilayo nang kaunti ang ID',
+  'Barcode cut off. Retake the photo with both ends visible.':
+    'Putol ang barcode. Kunan uli nang kita ang magkabilang dulo.',
   'Clear filters': 'Alisin ang mga filter',
   Filters: 'Mga filter',
   Filtered: 'May filter',
