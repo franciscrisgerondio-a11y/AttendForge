@@ -414,6 +414,7 @@ def suite(src, old, dry, shots):
     )
     job("unit", ["npm", "test"], "fail 0")
     job("worker", hub, "Local Worker passed")
+    job("navigation", hub, "Navigation and onboarding passed", {**ui,"AF_NAV_TEST":"current","AF_CAPTURE":"1"})
     job("public", hub, "queued, auto-synced and revoked access", ui)
     job(
         "switch",
@@ -488,6 +489,7 @@ def suite(src, old, dry, shots):
         "unit",
         "worker",
         "public",
+        "navigation",
         "switch",
         "portal",
         "themes",
@@ -646,6 +648,8 @@ def verify():
     }
     if version == "4.4.0":
         require(size(data) <= size(ref) * 0.5, "Startup JavaScript budget exceeded")
+    if version == "4.4.1":
+        require(size(data) <= size(ref) * 1.02, "Startup JavaScript budget exceeded")
     faults(data, ref)
     report["tests"]["inventory, versions, eleven negative controls"] = "PASS"
 
@@ -800,7 +804,7 @@ def write_report(folder):
         ),
         "## Startup and offline exports",
         (
-            f"Startup JavaScript fell from {report['startup']['previousBytes']:,} to {report['startup']['candidateBytes']:,} bytes ({report['startup']['reduction']}% less, gzip level 6). The optional deployment template is {report['startup']['deferredTemplate']:,} bytes compressed. The calculation covers builder, auth and install scripts. Deployment-specific configuration and service-worker traffic are separate."
+            f"Startup JavaScript changed from {report['startup']['previousBytes']:,} to {report['startup']['candidateBytes']:,} bytes ({-report['startup']['reduction']:+.2f}% change, gzip level 6). The optional deployment template is {report['startup']['deferredTemplate']:,} bytes compressed. The calculation covers builder, auth and install scripts. Deployment-specific configuration and service-worker traffic are separate."
             if "startup" in report
             else "Measurements pending"
         ),
@@ -816,6 +820,8 @@ def write_report(folder):
         "## Automated checks",
         "| Check | Result |\n|---|---|\n"
         + "\n".join(f"| {k} | {r} |" for k, r in report["tests"].items()),
+        "## Navigation and onboarding",
+        "The owner workflow covers the empty workspace, adding a member, opening a session, reaching the scanner, dismissal after reload, returning through Resume and switching to list view. The test checks layout overflow at 320, 390, 768 and 1280 pixels, Filipino navigation, keyboard search and focus return after Escape. Permissions are checked separately with an invited scanner. The matching screenshot count below covers unchanged areas only.",
         "## Coverage",
         "The comparison covers 26 landing views and eight tracker header and QR sign-in views. Motion and on-demand video playback run separately. The public workflow checks 50 Design Studio layouts. The switch test changes the Worker and site while a client has a pending member, session and scan, then checks for one matching report row after reload.",
         "Negative controls cover missing and mismatched templates, a synthetic credential, stale guide, previous version range, missing movie, private file, stylesheet drift, broken portal request, missing test and mismatched rebuild.",
