@@ -475,6 +475,7 @@ export function HubPortal({ hash, create, Editor }) {
   const query = new URLSearchParams(hash.slice(1)),
     tid = query.get('t')
   const portalBrand = usePortalBrand(query)
+  const [startPage, startAt] = useState(null)
   const [activeArea, setArea] = useState('Overview')
   const defaultBrand = useMemo(() => initial(), [])
   const [signedOut, setSignedOut] = useState(null)
@@ -485,8 +486,13 @@ export function HubPortal({ hash, create, Editor }) {
     [p, P] = useState(null),
     [busy, B] = useState(false),
     [msg, M] = useState(''),
-    [manage, D] = useState(query.has('published') || query.has('existing')),
+    [manage, setManage] = useState(query.has('published') || query.has('existing')),
+    [justPublished, markPublished] = useState(query.has('published')),
     [offline, O] = useState(false)
+  const D = (open) => {
+    if (!open) markPublished(false)
+    setManage(open)
+  }
   // Resolve a custom address once, then bind the open session to its immutable ID.
   const colorMode = useMode(p || { id: 'workspace', mode: 'Light' })
   const gate = tid && !user && !query.has('guest')
@@ -883,6 +889,7 @@ export function HubPortal({ hash, create, Editor }) {
       )}
       {p && !p.paused ? (
         <Tracker
+          startPage={startPage}
           reportArea={setArea}
           colorMode={colorMode}
           key={tid}
@@ -977,7 +984,19 @@ export function HubPortal({ hash, create, Editor }) {
           }
           close={() => D(false)}
         >
-          <Manage {...{ p, api, remove }} editDesign={() => edit(p)} done={() => D(false)} />
+          <Manage
+            start={
+              justPublished
+                ? (view) => {
+                    startAt({ view })
+                    D(false)
+                  }
+                : null
+            }
+            {...{ p, api, remove }}
+            editDesign={() => edit(p)}
+            done={() => D(false)}
+          />
         </Modal>
       )}
     </>
