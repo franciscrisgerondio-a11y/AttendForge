@@ -1,7 +1,17 @@
 import { askUser } from './ask.js'
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
-import { Camera, CameraOff, CloudOff, SwitchCamera, ImageUp, LockKeyhole, RefreshCw, Flashlight, ScanLine } from 'lucide-react'
+import {
+  Camera,
+  CameraOff,
+  CloudOff,
+  SwitchCamera,
+  ImageUp,
+  LockKeyhole,
+  RefreshCw,
+  Flashlight,
+  ScanLine,
+} from 'lucide-react'
 import { scanFramePixels } from './scan-frame.js'
 import { get, update } from 'idb-keyval'
 import { Field, Toggle, save } from './ui.jsx'
@@ -361,7 +371,8 @@ export function CameraBox({
           aria-pressed={front}
           title="Switch between front and rear cameras"
         >
-          <SwitchCamera aria-hidden="true" />{front ? 'Use rear camera' : 'Use front camera'}
+          <SwitchCamera aria-hidden="true" />
+          {front ? 'Use rear camera' : 'Use front camera'}
         </button>
         <label className="btn">
           <ImageUp />{' '}
@@ -440,7 +451,9 @@ export function CameraBox({
             aria-description={
               scanBadges && mode === 'barcode' ? undefined : 'Use a USB scanner or paste the QR value'
             }
-            autoComplete="off" spellCheck={false} autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="none"
             placeholder={tr('Scan or paste')}
             value={code}
             onChange={(e) => enter(e.target.value)}
@@ -611,7 +624,10 @@ export function Offline({ p, api, uid, close }) {
         <>
           <p>
             <strong>{box.s.name}</strong> · {box.s.day}
-            <span className="row offlineBacklog" role="status"><CloudOff aria-hidden="true" />{box.q.length} pending · {box.q.length ? 'On this device until validated' : 'Queue empty'}</span>
+            <span className="row offlineBacklog" role="status">
+              <CloudOff aria-hidden="true" />
+              {box.q.length} pending · {box.q.length ? 'On this device until validated' : 'Queue empty'}
+            </span>
           </p>
           {box.s.checkout === 1 && (
             <Toggle value={out} onChange={toggle}>
