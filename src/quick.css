@@ -2550,3 +2550,38 @@ dialog.templateDialog .modalhead {
   dialog.templateDialog { width:calc(100vw - 16px);padding-inline:14px }
   .templateDialog .modalhead h2 {font-size:18px}
 }
+.editor11.qDesign[data-tone=Dark] {
+  background:#101b1b;
+  --line:#415754;
+  --ink:#eef9f6;
+  --muted:#b2c8c1;
+  --paper:#162825;
+  --page:#101b1b;
+  --accent:#007461;
+  color:var(--ink);
+  color-scheme:dark;
+}
+.editor11[data-tone=Dark] :is(.editTop,.editSide,.previewTools,.splitTools,.canvasStatus,.templateDialog) {
+  color:var(--ink);
+  background:var(--paper);
+  border-color:var(--line);
+}
+.editor11[data-tone=Dark] .quickPreview {background:#0c1917}
+.editor11[data-tone=Dark] .previewFrame {box-shadow:0 0 0 1px var(--line)}
+.editor11[data-tone=Dark] :is(.editTop,.editSide,.previewTools) :is(button,.btn,select,input,textarea):not(.primary,.swatch,.catalogPreview,.catalogLaunch,[aria-pressed=true],.chosen,.track *, .entry *, .mini *) {
+  color:var(--ink);
+  background-color:var(--paper);
+  border-color:var(--line);
+}
+.editor11[data-tone=Dark] :is(.editTop,.editSide,.previewTools) button:hover:not(:disabled,.primary,.swatch,.catalogPreview,[aria-pressed=true],.track *, .entry *) { background-color:#24473f }
+.editor11[data-tone=Dark] .editGroups button[aria-pressed=true] {background:#ffda8d;color:#102d29}
+.editor11[data-tone=Dark] .catalogLaunch {background:#096c57; border:1px solid #479785}
+.editor11[data-tone=Dark] .steps2 button[aria-pressed=true] {color:#97eed3}
+.editor11[data-tone=Dark] .editTop > div svg {color:#87e5cb}
+.editor11[data-tone=Dark] .studioEditor :is(.kit2,.advanced7 summary,.profileGrid,.layerRow,.cardDesigner,.upload,.file2,.designOption,.colorWell,.motionDesk,.benchActions,.catalogTile,.jump7,.personalLibrary):not(.track *) {
+  background:var(--paper);
+  color:var(--ink);
+  border-color:var(--line);
+}
+.editor11[data-tone=Dark] .studioEditor :is(small,.field>span,.advanced7 summary svg):not(.track *, .entry *, .mini *, .note *, .pass *) {color:var(--muted)}
+
