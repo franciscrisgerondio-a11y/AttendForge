@@ -885,3 +885,4 @@
     background: color-mix(in srgb, var(--ink) 5%, var(--paper));
   }
 }
+[data-skin][data-bg-still='yes']::before { animation: none !important; }
