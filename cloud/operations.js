@@ -143,13 +143,16 @@ export function tick(q, config, now) {
     putValue(q, 'daily', date)
   }
 }
-export function recordVisit(q, s, st, m, p, time, body) {
+export function recordVisit(q, s, st, m, p, time, body, compact = false) {
   const events = q('SELECT * FROM visits WHERE sid=? AND student=? ORDER BY rowid', s.id, st.id)
+  // A single hosted visit already lives in marks. Materialize it only when
+  // another arrival makes the first departure impossible to derive.
+  if (!events.length && m.arrival) events.push({ arrived: m.arrival, leftAt: m.departure })
   const last = events.at(-1),
     open = last && !last.leftAt
   if (body.out) {
     check(s.checkout && open && time >= last.arrived, 'Check-in required or departure already recorded.')
-    q('UPDATE visits SET leftAt=? WHERE event=?', time, last.event)
+    if (last.event) q('UPDATE visits SET leftAt=? WHERE event=?', time, last.event)
     last.leftAt = time
   } else {
     check(
@@ -157,7 +160,9 @@ export function recordVisit(q, s, st, m, p, time, body) {
       'Already recorded · ' + m.status + (m.arrival ? ' at ' + m.arrival : ''),
     )
     check(!open, 'Already checked in.')
-    q('INSERT INTO visits VALUES(?,?,?,NULL,?)', s.id, st.id, time, id())
+    if (last && !last.event)
+      q('INSERT INTO visits VALUES(?,?,?,?,?)', s.id, st.id, last.arrived, last.leftAt, id())
+    if (!compact || last) q('INSERT INTO visits VALUES(?,?,?,NULL,?)', s.id, st.id, time, id())
   }
   const total = events.reduce((n, x) => n + (x.leftAt ? minutes(x.leftAt) - minutes(x.arrived) : 0), 0)
   const arrival = m.arrival || time,
