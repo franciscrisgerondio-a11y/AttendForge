@@ -3210,3 +3210,18 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
 .track .afOnboard ol {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:10px}
 .track .afOnboard > div:last-child button {width:100%}
 }
+.afScanResult {
+ --signal:#334155; --wash:#eef2f7;
+ display:flex;align-items:center;gap:12px;min-height:68px;overflow-wrap:anywhere;
+ border-radius:var(--curve);padding:12px 15px;background:var(--wash);color:var(--signal);
+ border-inline-start:5px solid var(--signal);line-height:1.45;
+}
+.afScanResult>div {min-width:0}
+.afScanResult>b {display:grid;place-items:center;background:var(--signal);color:white;
+ font:700 21px system-ui;width:32px;height:32px;border-radius:50%;flex:none}
+.afScanResult strong,.afScanResult small {color:inherit!important}
+.afScanResult[data-result=success]{--signal:#096044;--wash:#d7f9e7}
+.afScanResult:is([data-result=duplicate],[data-result=warning]){--signal:#784300;--wash:#fff0c2}
+.afScanResult:is([data-result=error],[data-result=retry]),.quickBoard .note.warn[data-result=error]{--signal:#991b1b;--wash:#ffe2df;background:var(--wash);color:var(--signal)}
+.afScanResult[data-result=pending]{--signal:#1545a0;--wash:#e0edff}
+.afScanResult[data-result=saving]{--signal:#4d3987;--wash:#eee9ff}
