@@ -20,11 +20,13 @@ export async function allRows(api, body, active = () => true) {
   } while (cursor)
   return data.sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name))
 }
-export async function archive(api) {
+export async function archive(api, progress = () => {}) {
+  let pages = 0
   let next = {},
     data = {}
   while (next) {
     const r = await api({ action: 'backupPage', revision: data.revision, ...next })
+    progress(++pages, r.table)
     Object.assign(data, r.meta)
     ;(data[r.table] ??= []).push(...r.rows)
     next = r.next
