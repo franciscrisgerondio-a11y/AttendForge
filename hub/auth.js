@@ -18,8 +18,7 @@ provider.setCustomParameters({ prompt: 'select_account' })
 window.afHosted = {
   auth,
   grant: async (scope) => {
-    if (!['drive.file', 'calendar.events.owned', 'gmail.send'].includes(scope))
-      throw Error('Invalid Google permission')
+    if (scope !== 'drive.file') throw Error('Invalid Google permission')
     const p = new GoogleAuthProvider()
     p.addScope('https://www.googleapis.com/auth/' + scope)
     const result = await reauthenticateWithPopup(auth.currentUser, p)
