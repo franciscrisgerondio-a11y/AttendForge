@@ -20,6 +20,7 @@ export function Finder({
   can = () => false,
   hasSession,
 }) {
+  const resultsRef = React.useRef(null)
   const [q, set] = useState(''),
     [visible, toggle] = useState(false)
   useEffect(() => {
@@ -131,12 +132,12 @@ export function Finder({
             placeholder="Find a page, person or session"
             value={q}
             onChange={(e) => {
-              e.currentTarget.nextElementSibling.scrollTop = 0
+              resultsRef.current.scrollTop = 0
               set(e.target.value)
             }}
           />
 
-          <div className="searchResults">
+          <div ref={resultsRef} className="searchResults">
             {results.map(([name, page, , data], i) => (
               <button
                 key={i}
