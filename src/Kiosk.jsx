@@ -86,7 +86,7 @@ export function Kiosk({ barcodes, sid, api, out, title }) {
               <strong role="status" style={{ fontSize: '1.6rem' }}>
                 {msg || 'Scan a pass'}
               </strong>
-              <CameraBox barcodes={barcodes} auto notify={set} onCode={scan} />
+              <CameraBox barcodes={barcodes} auto isBusy={() => busy} notify={set} onCode={scan} />
               {form}
             </div>
           )}
