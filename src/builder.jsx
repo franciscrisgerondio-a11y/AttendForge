@@ -142,6 +142,20 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           onChange={(v) => set({ groups: v.split('\n') })}
           help="One per line. Staff assignments use these names."
         />
+        {p.groups.some((g) => g.trim() && g.trim() !== 'Everyone') && (
+          <Field
+            label="Default group"
+            value={
+              p.defaultGroup && normalized(p).groups.includes(p.defaultGroup)
+                ? p.defaultGroup
+                : normalized(p).groups[0]
+            }
+            options={[...new Set(normalized(p).groups)].map((g) =>
+              g === 'Everyone' ? { label: 'No group', value: g } : g,
+            )}
+            onChange={(defaultGroup) => set({ defaultGroup })}
+          />
+        )}
         <Toggle
           value={p.scheduleEnabled !== false}
           onChange={(v) => set({ scheduleEnabled: v, shared: v ? false : p.shared })}
@@ -182,7 +196,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
         {t('excused', 'Exclude excused absences from rates')}
         <small>
           Open sessions manually or configure recurring sessions below. Closing a session marks remaining
-          students absent.
+          members absent.
         </small>
         {p.scheduleEnabled !== false && <PolicyEditor p={p} set={set} />}
       </>
@@ -237,7 +251,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
               installer after two missed checks and again on recovery.
             </p>
             <small>
-              The monitor can read service health only. It never needs student records or the owner’s
+              The monitor can read service health only. It never needs member records or the owner’s
               Google password.
             </small>
           </div>
@@ -249,8 +263,8 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
             After deployment, Health displays recent tracker usage. Cloudflare recovery points and
             attendance schedules use the same trigger even when identity maintenance is off.
           </small>
-          {f('attendance', 'Expected students per day', null, { type: 'number', min: 1 })}
-          {f('sessionsPerDay', 'Sessions per student per day', null, {
+          {f('attendance', 'Expected members per day', null, { type: 'number', min: 1 })}
+          {f('sessionsPerDay', 'Sessions per member per day', null, {
             type: 'number',
             min: 1,
             max: 1440,
@@ -271,7 +285,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
               )}
             </div>
           ) : (
-            <small role="alert">Enter a positive whole number of students and 1–1,440 sessions.</small>
+            <small role="alert">Enter a positive whole number of members and 1–1,440 sessions.</small>
           )}
           <small>
             Plan for 12 writes per scan based on a local test. Any checkout schedule counts two scans per
@@ -890,7 +904,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 2.2.4</summary>
+              <summary>Updates & recovery · 2.3.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -1141,7 +1155,9 @@ function LocalDesign({ doc, shared, cancel, commit }) {
               onChange={(e) => director.show(e.target.value)}
             >
               {choices.map((x) => (
-                <option key={x}>{x}</option>
+                <option key={x} value={x}>
+                  {x === 'Students' ? 'Members' : x}
+                </option>
               ))}
             </select>
           ) : (
@@ -1153,7 +1169,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
                 director.show(choices[+e.target.value])
               }}
             >
-              {['Scan', 'People', 'Records', 'Settings'].map((x, i) => (
+              {['Scan', 'Members', 'Records', 'Settings'].map((x, i) => (
                 <option value={i} key={i}>
                   {x}
                 </option>
@@ -1301,6 +1317,28 @@ function SharedSetup({ doc, close, more }) {
           accounts.
         </p>
         <Field label="Tracker name" maxLength={70} value={name} onChange={N} />
+        {!doc && (
+          <details>
+            <summary>Groups (optional)</summary>
+            <div className="stack">
+              <Field
+                label="Group names"
+                rows={3}
+                help="One per line. You can also create groups later under Members."
+                value={p.groups.join('\n') === 'Everyone' ? '' : p.groups.join('\n')}
+                onChange={(v) => update({ groups: v.split('\n') })}
+              />
+              <Field
+                label="Default group"
+                options={[...new Set(normalized(p).groups)].map((g) =>
+                  g === 'Everyone' ? { value: g, label: 'No group' } : g,
+                )}
+                value={normalized(p).groups.includes(p.defaultGroup) ? p.defaultGroup : 'Everyone'}
+                onChange={(defaultGroup) => update({ defaultGroup })}
+              />
+            </div>
+          </details>
+        )}
         {window.afHosted && (
           <button onClick={() => Design(true)}>
             <Palette />
@@ -1331,13 +1369,13 @@ function SharedSetup({ doc, close, more }) {
               onChange={set}
             />
             <small>
-              One group · automatic daily check-in · no schedule. Optional staff roles and branding are
-              available in the builder.
+              Optional groups · automatic daily check-in · no schedule. Optional staff roles and branding
+              are available in the builder.
             </small>
             {doc && (
               <p className="note">
-                First save a private Quick backup. After deployment, open Students and choose Import
-                Quick backup to move your roster and scan history. This device keeps its own copy.
+                First save a private Quick backup. After deployment, open Members and choose Import Quick
+                backup to move your roster and scan history. This device keeps its own copy.
               </p>
             )}
             {msg && <p role="status">{msg}</p>}
