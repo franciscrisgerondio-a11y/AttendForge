@@ -377,6 +377,7 @@ function Analytics({ rows, p, role, tr }) {
   )
 }
 export function Tracker({
+  reportArea,
   p,
   api,
   logout,
@@ -422,6 +423,9 @@ export function Tracker({
   const [result, resultType] = useState('')
   const [mode, toggleMode] = useMode(p, preview, colorMode)
   const originalProject = inMode(p, mode)
+  React.useLayoutEffect(() => {
+    reportArea?.(page || 'Overview')
+  }, [page, reportArea])
   p = screenProject(originalProject, page)
   const visual = useAppearance(p, page, brandStyle(p), !!state?.role && !local)
   const lock = useRef(false),
