@@ -11,24 +11,27 @@ const groups = dates.map((date, i) => ({
 }))
 const reply = (data) => Response.json({ data: { viewer: { accounts: [data] } } })
 const reject = () => Response.json({ errors: [{ message: 'unknown field SECRET_VALUE' }] })
-
-
-
-for (const [status, pattern] of [
-  [403, /permission/],
-  [429, /rate limit/],
-  [503, /service error/],
-]) {
-  test('HTTP ' + status + ' gives safe advice without retrying', async () => {
-    let count = 0
-    const s = await analytics(env, now, async () => {
-      count++
-      return new Response('SECRET_VALUE', { status })
+test('One batch uses UTC boundaries, the SQLite datasets and correct aggregates', async () => {
+  let query
+  const s = await analytics(env, now, async (url, init) => {
+    query = JSON.parse(init.body).query
+    return reply({
+      requests: groups,
+      storage: groups,
+      sql: groups,
+      objects: [{ dimensions: { objectId: 'a' }, sum: { rowsRead: 7, rowsWritten: 8 } }],
     })
-    assert.equal(count, 1)
-    assert.equal(s.unavailable, true)
-    assert.match(s.reason, pattern)
-    assert.ok(!JSON.stringify(s).includes('SECRET_VALUE'))
   })
-}
-
+  assert.match(query, /durableObjectsPeriodicGroups.*sum\{rowsRead rowsWritten duration\}/)
+  assert.match(query, /durableObjectsSqlStorageGroups.*max\{storedBytes\}/)
+  assert.match(query, /date_geq:"2026-12-31",date_leq:"2027-01-01"/)
+  assert.ok(!query.includes('fixture-only'))
+  assert.deepEqual(s.metrics, {
+    requests: [97, 1015],
+    reads: [9600, 9600],
+    writes: [224, 224],
+    duration: [4.74, 4.74],
+    bytes: [2810000, 2810000],
+  })
+  assert.equal(s.objects.get('a').writes, 8)
+})
