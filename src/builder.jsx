@@ -1,4 +1,4 @@
-import {Starter, Hours, Checklist} from './Launch.jsx'
+import { Starter, Hours, Checklist } from './Launch.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
 import { askUser } from './ask.js'
 import { useCode } from './qr-render.js'
@@ -907,7 +907,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 2.4.2</summary>
+              <summary>Updates & recovery · 2.5.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -996,12 +996,17 @@ function LocalDesign({ doc, shared, cancel, commit }) {
   const [selected, onSelect] = useState(''),
     [point, aim] = useState(false)
   const [section, pick] = useState('Easy'),
-    [device, resize] = useState(() => (innerWidth < 980 ? 2 : 0))
+    [device, resize] = useState(() => (innerWidth < 661 ? 2 : innerWidth < 1050 ? 1 : 0))
   const [saving, saveBusy] = useState(false),
     [zoom, expand] = useState(false)
   const panel = useRef(null),
     root = useRef(null)
+  const [split, setSplit] = useState(54)
+  const [before, compare] = useState(false)
   const selectTab = (k) => {
+    compare(false)
+    aim(false)
+    setSplit((v) => Math.min(54, v))
     pick(k)
     if (panel.current) panel.current.scrollTop = 0
   }
@@ -1046,7 +1051,25 @@ function LocalDesign({ doc, shared, cancel, commit }) {
   const director = useDirector(p, 3, 'owner')
   director.device = (v) => resize(Math.max(0, ['Desktop', 'Tablet', 'Phone'].indexOf(v)))
   if (shared && !choices.includes(director.view)) director.view = 'Overview'
-  if (!director.serial) director.view = 'Scanner'
+  if (!shared && !director.serial) director.view = 'Scanner'
+  const original = useRef(p)
+  const dirty = useMemo(
+    () => JSON.stringify(snapshot(original.current)) !== JSON.stringify(snapshot(p)),
+    [p],
+  )
+  const shown = before ? original.current : p
+  const leave = async () => {
+    if (!dirty || (await askUser.confirm('Discard your unapplied design changes?'))) cancel()
+  }
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
   const actual = director.view
   const cardSample = useCode(
     section === 'QR cards' ? 'AF1-00000000-0000-0000-0000-000000000000' : null,
@@ -1072,7 +1095,11 @@ function LocalDesign({ doc, shared, cancel, commit }) {
     if (director.serial) T(page)
   }, [page, director.serial])
   return (
-    <div ref={root} className={'qDesign editor11' + (zoom ? ' zoom11' : '')}>
+    <div
+      ref={root}
+      style={{ '--canvas-size': split + '%' }}
+      className={'qDesign editor11' + (zoom ? ' zoom11' : '')}
+    >
       <header className="editTop">
         <Drawer mode={p.mode} label="Design menu" title={'Design Studio'}>
           {['Easy', 'Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
@@ -1082,11 +1109,15 @@ function LocalDesign({ doc, shared, cancel, commit }) {
           ))}
         </Drawer>
         <div>
-          <Palette />
+          {p.logo ? (
+            <img className="studioLogo" width="32" height="32" src={p.logo} alt="" />
+          ) : (
+            <Palette />
+          )}
           <strong>Design Studio</strong>
           <small>{p.title}</small>
         </div>
-        <button disabled={saving} onClick={cancel}>
+        <button disabled={saving} onClick={leave}>
           Cancel
         </button>
         <button
@@ -1108,6 +1139,31 @@ function LocalDesign({ doc, shared, cancel, commit }) {
         </button>
       </header>
       <div className="editSide">
+        <div className="splitTools">
+          <button
+            aria-label="More editing space"
+            disabled={split <= 28}
+            onClick={() => setSplit(Math.max(28, split - 13))}
+          >
+            −
+          </button>
+          <input
+            type="range"
+            aria-label="Preview height"
+            min={28}
+            max={72}
+            value={split}
+            aria-valuetext={split + ' percent'}
+            onChange={(e) => setSplit(+e.target.value)}
+          />
+          <button
+            aria-label="More preview space"
+            disabled={split >= 72}
+            onClick={() => setSplit(Math.min(72, split + 13))}
+          >
+            +
+          </button>
+        </div>
         <nav className="editGroups" aria-label="Design categories">
           {['Easy', 'Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
             <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
@@ -1117,13 +1173,16 @@ function LocalDesign({ doc, shared, cancel, commit }) {
         </nav>
         {notice && (
           <button className="note warn studioNotice" onClick={() => notify('')}>
-            {notice} ×
+            <span role="alert">{notice}</span> ×
           </button>
         )}
         <div className="controls" ref={panel}>
           <Studio
             p={p}
-            set={(diff) => set((old) => ({ ...old, ...diff }))}
+            set={(diff) => {
+              compare(false)
+              set((old) => ({ ...old, ...diff }))
+            }}
             notify={notify}
             history={history.current}
             tab={section}
@@ -1136,7 +1195,24 @@ function LocalDesign({ doc, shared, cancel, commit }) {
           />
         </div>
       </div>
-      <div className="quickPreview">
+      <div className="quickPreview" role="region" aria-label="Live preview">
+        <div className="canvasStatus">
+          <b>{p.title}</b>
+          <span role="status">
+            {point ? 'Tap a part to edit' : before ? 'Original' : dirty ? 'Unsaved' : 'Sample data'}
+          </span>
+          {dirty && !cardSample && (
+            <button
+              aria-pressed={before}
+              onClick={() => {
+                aim(false)
+                compare(!before)
+              }}
+            >
+              {before ? 'Show edits' : 'Compare original'}
+            </button>
+          )}
+        </div>
         <div className="previewTools">
           <strong>Live preview</strong>
           {!cardSample && (
@@ -1144,7 +1220,10 @@ function LocalDesign({ doc, shared, cancel, commit }) {
               className="pickTool"
               aria-pressed={point}
               title="Pick a part in the preview"
-              onClick={() => aim(!point)}
+              onClick={() => {
+                compare(false)
+                aim(!point)
+              }}
             >
               {point ? 'Picking' : 'Pick'}
             </button>
@@ -1210,6 +1289,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
             ev.stopPropagation()
             const matches = [
               ['.org', 'Logo'],
+              ['.banner', 'Banner'],
               ['nav', 'Navigation'],
               ['button,.btn', 'Buttons'],
               ['input,select,textarea,label', 'Forms'],
@@ -1222,6 +1302,10 @@ function LocalDesign({ doc, shared, cancel, commit }) {
             ]
             const channel = matches.find(([sel]) => ev.target.closest(sel))?.[1] || 'Background'
             aim(false)
+            if (channel === 'Banner' || channel === 'Logo') {
+              selectTab('Brand')
+              return
+            }
             onSelect(channel)
             selectTab('Easy')
           }}
@@ -1235,7 +1319,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
             </div>
           ) : shared ? (
             <Sample
-              p={p}
+              p={shown}
               device={device}
               rid="owner"
               large
@@ -1247,7 +1331,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
               key={tab}
               preview
               start={tab}
-              doc={{ ...demo, design: snapshot(p) }}
+              doc={{ ...demo, design: snapshot(shown) }}
               replay={director.replay}
               replayKind={director.replayKind}
               run={async (fn, fail) => {
