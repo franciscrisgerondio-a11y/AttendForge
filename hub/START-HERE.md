@@ -1,28 +1,44 @@
-# AttendForge 4.3.0 · Shared service
+# AttendForge 4.3.8 · Shared service
 
-Personalize My trackers with time-aware landscapes, illustrated tracker emblems, swipeable pinned passes and quick resume.
+Open Guide from the site or open site/guide.html offline. The 28 chapters cover setup, personal QR passes, check-in, reporting, customization, recovery and upgrades.
 
-Open site/guide.html for the 50-step illustrated guide. One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Participants need no account. Keep the operator folder private.
+One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Showing a pass requires no account. The QR portal requires Google sign-in. Keep the operator folder private.
 
-## Update your live 1.0.0 through 4.2.2 site
+## What changed in 4.3.8
+
+This release restores the published 4.3.7 design and features to the development source and supports updating from 4.3.7. No data migration is required.
+
+## Welcome screen and branding
+
+The interactive QR pass is back beside sign-in. Pause the demo or switch between Summit, Cobalt and Plum. How it works follows the welcome panel directly.
+
+Design Studio styles the header, QR portal, personal pass and poster. A valid, enabled portal link shows the tracker title and design assets before sign-in. Use public-facing artwork. Passes still require a verified account.
+
+On phones, use Back, Share, Sync and Sign out in the top bar. Share opens Share & manage for owners. Open Members → Share QR portal to check the poster and personalize the greeting. The QR stays still while its background opens. The interface follows the device’s reduced motion preference.
+
+## Video overview
+
+Select **Watch AttendForge in action** to load the one-minute Entrance video with sound. The player chooses portrait or landscape when opened. Use the controls to pause, seek, mute or enter fullscreen where supported. Close with the × button or Escape. The videos require a connection. Keep both MP4 files in site.
+
+## Update your live 1.0.0 through 4.3.7 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.3.0 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.3.8 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
 ## Using the new shared tracker tools
 
 1. Try **Tour** or **Search everything** (Ctrl+K or Cmd+K). Search for a person, session, registration, backups or retention. Available actions follow your role. The language selector covers core workspace, tracker navigation, attendance labels and camera controls in English and Filipino. Other screens and error messages still use English.
-2. Use **Students → Bulk actions** for up to 100 people at once. Check suggested duplicates manually. Archiving and restoring changes QR credentials. In **Settings → Recycle Bin**, restore archived people, finalized sessions or individual records. A hidden session must be restored before its records appear. Retention also applies to recycled history.
+2. Use **Members → Bulk actions** for up to 100 people at once. Check suggested duplicates manually. Archiving and restoring changes QR credentials. In **Settings → Recycle Bin**, restore archived people, finalized sessions or individual records. A hidden session must be restored before its records appear. Retention also applies to recycled history.
 3. In **Settings**, add statuses with colors, symbols and scoring for future sessions. Choose an optional three-day or seven-day offline window. Leave the default for a one-day limit. Check **Sync Center** on each device and review delayed attendance in Settings before publishing results. Changes must be within the chosen window and meet session rules. A queued or review item is not a confirmed arrival.
 4. In **Settings → Automatic backups**, the owner can keep five encrypted copies on a trusted device. The timer runs while the tracker is open, visible, online and recently authenticated. A stale sign-in requires signing in again. Download a password-protected copy separately. Restore requires an empty tracker with the same project ID, owner and compatible groups. Review family access after a restore. Keep your configured deployment folder. Backup files do not include hosting credentials, device permissions or pending offline changes.
 5. **Settings → Public registration** creates a link. Invitees sign in with Google and submit their name and optional answers. The owner checks the applicant, assigns a new ID and approves enrollment. Approval grants student portal access. Close the form when finished. Pending applications expire after 30 days. In **Student & parent access**, verify each email before linking it. Share the portal link privately. Only linked active students appear. The portal displays up to 200 recent marks. The student or guardian can request an excuse for an absence. The owner reviews it in Settings.
 6. **Scanner → Participant self check-in** lets the owner display a ten-minute code or refresh it every minute. Show one code per tracker. A replacement invalidates the previous one. Keep the display open for rotation. Participants scan it with their phone, sign in and either provide their personal QR or enter their linked student ID. A parent link alone cannot check in by ID. Location checking uses the display device as the center. It needs permission on both devices and is an advisory check. The service does not save the participant’s coordinates in the mark. Revoke the QR after use. Standard staff scanning still works without participant accounts.
 7. **Sessions → Event with multiple checkpoints** opens separate sessions for two to ten stations. Choose the right session before scanning. Supervised kiosk mode uses a PIN to exit the view. A reload exits it. Use a restricted staff account and device controls. For a school ID, open Test camera in local attendance to see the encoded value. Enter it exactly in the roster ID column, keeping leading zeroes. Choose Scanner → Start camera and center one complete barcode in good light. QR and barcode detection run together, including offline. Supported linear formats include Code 128, Code 39, ITF, EAN-13, EAN-8, UPC-A and Codabar. Staff need Record manually permission for ID entry. The separate passphrase-protected scanner and participant self-service accept only personal passes. A USB reader remains optional. For NFC, use a compatible device with an NDEF text tag containing an issued AF1 pass. Treat the tag like the QR itself.
 8. **Reports** includes saved filters and columns, daily summaries, attendance heatmaps, streaks, profiles and absence review. Use the date range and filters to limit results. Export CSV or Excel, use Print / PDF, or print a blank roster. To migrate historical records import people first, download the CSV template and keep each session in one file of up to 500 rows. Review active filters, session names and times before relying on results.
-9. **Design Studio → Easy → Overview layers** lets you drag dashboard sections or use arrow buttons. Role permissions are preserved. In Animations & motion, use the timeline to select a track and copy compatible motion settings. Use screen overrides to copy screen styles. Compare tablet, phone and desktop previews before applying changes.
+9. **Design Studio → Design → Overview layers** lets you drag dashboard sections or use arrow buttons. Role permissions are preserved. In Animations & motion, use the timeline to select a track and copy compatible motion settings. Use screen overrides to copy screen styles. Compare tablet, phone and desktop previews before applying changes.
 10. **Health** estimates daily usage and storage growth based on samples for this tracker. Storage projections need growth on different dates. These are estimates. They do not increase free quotas. Under **Settings → Retention**, zero keeps attendance history indefinitely. A positive value from 30 to 7300 enables permanent scheduled removal of older closed sessions and audit entries. Download a backup before changing it.
 
 ## Optional Google actions for the shared service
@@ -57,7 +73,7 @@ Open the shared tracker while signed in on each trusted device. When the connect
 ## Publish and join
 
 - Open the site, choose Continue with Google, then My trackers → Create tracker. Name your tracker and choose an optional unique address. For an existing roster with QR values, open Local attendance → Import participants, then Settings → Publish & share. Review the data being copied and optionally edit staff roles, then publish with Google. The verified account is the owner. Publishing again from that same project opens the existing copy. Local edits after the initial copy stay local. All devices should work from the shared address.
-- A Quick tracker becomes a daily check-in roster under Everyone. Copies IDs, names, codes and scan history. Contact details, group names, notes, extra columns and special local recording rules remain local. Maximum 1,000 people and 3,000 scans for initial import subject to total request size. Use Advanced builder for other groups, schedules and policies. Pick Publish & share in Review & export. Use the designated Google account.
+- Publishing a Quick tracker copies IDs, names, groups, codes and scan history into a separate daily tracker. Contact details, notes, extra columns, event names and local recording rules stay on the original device. Maximum 1,000 people and 3,000 scans for initial import subject to total request size. Use Advanced builder for other groups, schedules and policies. Pick Publish & share in Review & export. Use the designated Google account.
 - For a tracker made offline, download an encrypted .afquick backup. Open this trusted site in your browser and choose Restore backup before publishing. Never upload that file to public hosting. The APK has no Internet permission. It keeps a separate copy.
 - Under Team, invite one verified Google address per person. Pick a role and groups. Send the invitation link or QR privately. The recipient can use the phone camera to open it. Invitations expire after 48 hours and are single use. The general tracker QR lets existing members open the app. It grants no permissions.
 - Use Share & manage for usage, device access, unpublishing, resuming or deletion. A device represents a browser profile and staff account. Revocation blocks future calls from that registration. Remove the staff member in Team to block their account. Downloaded files, existing offline copies and provider recovery windows are outside the live deletion control.
@@ -73,9 +89,9 @@ Open the shared tracker while signed in on each trusted device. When the connect
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
 
-## Using 4.3.0
+## Using 4.3.8
 
-Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Students, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
+Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Members, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
 
 For the shared website on Android, open the site in Chrome outside messaging apps. Choose Install app, then Install on this device if offered. On Windows, open in Edge or Chrome and select Install app. If the prompt is unavailable use the browser's app menu. Reopen the installed app to sign in, open the tracker and wait for its initial load. The separate offline APK and Windows desktop installer use device-local data.
 
