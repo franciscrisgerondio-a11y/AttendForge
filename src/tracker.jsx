@@ -16,7 +16,7 @@ import { Sheets } from './Sheets.jsx'
 import { Digest } from './Digest.jsx'
 import { PaperSheet } from './PaperSheet.jsx'
 import { SavedReports } from './SavedReports.jsx'
-import { workbook } from './workbook.js'
+import { ReportExport, ReportSummary } from './SavedReports.jsx'
 import { Rankings } from './Rankings.jsx'
 import { Absences } from './Absences.jsx'
 import { HeatMap } from './HeatMap.jsx'
@@ -165,15 +165,6 @@ export function shellClass(p) {
     p.layout.replaceAll(' ', '_'),
   ].join(' ')
 }
-const toFile = (rows) =>
-  save(
-    'Attendance-' + new Date().toISOString().slice(0, 10) + '.csv',
-    '\ufeff' +
-      Papa.unparse(
-        rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, csvSafe(v)]))),
-      ),
-    'text/csv',
-  )
 function Table({ headers, rows }) {
   const [idx, setIdx] = useState(0),
     [printing, print] = useState(false)
