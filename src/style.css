@@ -3067,4 +3067,11 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
     --paper: #fff;
     --page: #f5f7fb;
   }
+  :is(.track, .entry) {
+    --control-edge: color-mix(in srgb, var(--ink) 53%, var(--paper));
+    --active-ink: var(--af-link, var(--accent));
+  }
+  :is(.track, .entry).Dark:not([data-skin]) {
+    --active-ink: color-mix(in srgb, var(--accent) 32%, white);
+  }
 }
