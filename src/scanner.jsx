@@ -1,7 +1,7 @@
 import { askUser } from './ask.js'
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
-import { Camera, ImageUp, LockKeyhole, RefreshCw, Flashlight, ScanLine } from 'lucide-react'
+import { Camera, CameraOff, CloudOff, SwitchCamera, ImageUp, LockKeyhole, RefreshCw, Flashlight, ScanLine } from 'lucide-react'
 import { scanFramePixels } from './scan-frame.js'
 import { get, update } from 'idb-keyval'
 import { Field, Toggle, save } from './ui.jsx'
@@ -227,7 +227,7 @@ export function CameraBox({
     }
   }, [front, active, device, paused, barcodes])
   return (
-    <div className="stack">
+    <div className="stack captureDesk">
       {barcodes && (
         <div role="group" aria-label={tr('Scan mode')} className="afScanMode">
           {Object.entries({ auto: 'Auto', barcode: 'Barcode', qr: 'QR' }).map(([key, label]) => (
@@ -299,7 +299,7 @@ export function CameraBox({
       )}
       {warning && (
         <div role="alert" className="note warn">
-          {warning}
+          <CameraOff aria-hidden="true" /> {warning}
         </div>
       )}
       {devices.length > 1 && active && (
@@ -348,7 +348,7 @@ export function CameraBox({
           Flashlight
         </button>
       )}
-      <div className="row wrap">
+      <div className="captureActions">
         <button className="primary" onClick={() => start(!active)}>
           <Camera />
           {tr(active ? 'Stop camera' : 'Start camera')}
@@ -361,7 +361,7 @@ export function CameraBox({
           aria-pressed={front}
           title="Switch between front and rear cameras"
         >
-          {front ? 'Use rear camera' : 'Use front camera'}
+          <SwitchCamera aria-hidden="true" />{front ? 'Use rear camera' : 'Use front camera'}
         </button>
         <label className="btn">
           <ImageUp />{' '}
@@ -420,7 +420,7 @@ export function CameraBox({
       </div>
       {manual && (
         <form
-          className="row"
+          className="row captureReader"
           onSubmit={(e) => {
             e.preventDefault()
             if (code.trim())
@@ -440,6 +440,7 @@ export function CameraBox({
             aria-description={
               scanBadges && mode === 'barcode' ? undefined : 'Use a USB scanner or paste the QR value'
             }
+            autoComplete="off" spellCheck={false} autoCapitalize="none"
             placeholder={tr('Scan or paste')}
             value={code}
             onChange={(e) => enter(e.target.value)}
@@ -609,7 +610,8 @@ export function Offline({ p, api, uid, close }) {
       ) : (
         <>
           <p>
-            {box.s.name} · {box.s.day} · {box.q.length} pending
+            <strong>{box.s.name}</strong> · {box.s.day}
+            <span className="row offlineBacklog" role="status"><CloudOff aria-hidden="true" />{box.q.length} pending · {box.q.length ? 'On this device until validated' : 'Queue empty'}</span>
           </p>
           {box.s.checkout === 1 && (
             <Toggle value={out} onChange={toggle}>
