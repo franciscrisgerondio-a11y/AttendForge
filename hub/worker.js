@@ -464,7 +464,17 @@ export class Hub extends DurableObject {
       } catch {}
     }
   }
-  execute(u, b, bytes = block) {
+  execute(u, b, bytes = block, allowance = 0, date = day()) {
+    let requested = 0
+    const changes = {}
+    const requireWrites = (n) => {
+      if (n > budgets.writes)
+        throw Error('Daily write budget would be exceeded. Keep pending scans and check Usage.')
+      if (n > allowance || date !== day()) {
+        requested = n
+        throw Error(reserveError)
+      }
+    }
     const caps = { ...budgets, bytes }
     this.init()
     const before = this.get('revision')
@@ -516,7 +526,7 @@ export class Hub extends DurableObject {
           )
           if (a !== 'scan') {
             q(
-              'CREATE TABLE IF NOT EXISTS outbox_receipts(k TEXT PRIMARY KEY,uid TEXT,action TEXT,t INTEGER,result TEXT)',
+              'CREATE TABLE IF NOT EXISTS outbox_receipts(k TEXT PRIMARY KEY,uid TEXT,action TEXT,t INTEGER,result TEXT) WITHOUT ROWID',
             )
             const seen = one('SELECT * FROM outbox_receipts WHERE k=?', op.key)
             if (seen) {
@@ -538,15 +548,48 @@ export class Hub extends DurableObject {
         if (op?.base && ['correct', 'deleteGroup', 'close'].includes(a))
           check(sameBase, 'Attendance changed on another device. Review before continuing.')
         const executeChange = () => {
-          const total = one('SELECT * FROM usage WHERE day=?', day()) || {}
-          total.bytes = this.ctx.storage.sql.databaseSize
+          const total = this.current()
+          const spare = caps.writes - total.writes
+          if (
+            (total.reads >= caps.reads || total.requests >= caps.requests) &&
+            ['liveRows', 'report'].includes(a) &&
+            !b.export
+          )
+            check(
+              a === 'report',
+              'Live updates paused. Check Usage and refresh the report when capacity returns.',
+            )
+          if (
+            (spare < 3000 || total.reads > 850000 || total.requests > 13600) &&
+            ['quickMigration', 'checkpoints', 'bulkRoster'].includes(a)
+          )
+            throw Error('Heavy changes paused. Finish attendance first and retry after the daily reset.')
+          if (a === 'import' && Array.isArray(b.rows) && owner) {
+            const remaining = Number.isSafeInteger(b.remaining)
+              ? Math.max(b.remaining, b.rows.length)
+              : b.rows.length
+            // Budget the whole CSV before the first chunk. A fresh 1,000-person
+            // roster also reserves space for a daily session and both directions.
+            const per = 7 + (p.fields?.length || p.qrDays ? 2 : 0)
+            const cost = remaining * (per + 2) + Math.ceil(remaining / 100) * 8
+            check(
+              cost <= spare,
+              'Not enough capacity for this import. No rows in this batch were added.',
+            )
+            requireWrites(Math.min(caps.writes, total.writes + cost + remaining * (p.checkout ? 9 : 6)))
+          }
+          if (a === 'open' && owner) {
+            const n = one('SELECT count(*) n FROM students WHERE g=? AND active=1', b.g).n
+            requireWrites(total.writes + 20 + n * ((b.window?.checkout ?? p.checkout) ? 10 : 7))
+          }
           const admin = ['dashboard', 'pause', 'resume', 'deleteTracker', 'revoke', 'restoreDevice']
           if (![...admin, 'profile', 'backupPage', 'backup', 'accept'].includes(a)) {
             check(!this.get('paused'), 'Resume publishing to use this tracker.')
             check(
-              ['report', 'usage', 'audit'].includes(a) ||
-                !Object.keys(caps).some((k) => total[k] >= caps[k]),
-              'Capacity reached. Save a backup and check usage in Share & manage.',
+              light.has(a) ||
+                ['scan', 'manual', 'participant', 'close', 'correct', 'restoreCancel'].includes(a) ||
+                (total.bytes < caps.bytes && total.reads < caps.reads && total.requests < caps.requests),
+              'Capacity reached. Keep pending scans and check Usage.',
             )
           }
           if (a === 'profile' || a === 'accept') {
@@ -692,15 +735,24 @@ export class Hub extends DurableObject {
             )
           if (a === 'claimPass' || a === 'managePass') return { data: passPortal(q, p, u, owner, b) }
           check(a !== 'qrMail', 'QR email batches have retired. Refresh to share the QR portal.')
-          const data = run(q, p, u, b, false, Date.now(), true)
+          // Revision windows never leave this object. Re-run report permissions
+          // and group scoping even when the client requests a single change.
+          if (a === 'liveRows') {
+            const history = this.changedRows || []
+            const start = history.findIndex((x) => x.before === b.since)
+            if (start < 0 || history.at(-1).after !== before) return { data: { reset: true } }
+            const ids = [...new Set(history.slice(start).map((x) => x.seq))]
+            return {
+              data: run(q, p, u, { action: 'report', from: b.from, to: b.to }, false, Date.now(), true, {
+                ids,
+              }),
+            }
+          }
+          const data = run(q, p, u, b, false, Date.now(), true, changes)
           if (a === 'anonymize') removeMailIdentity(q, b.id)
           if (a === 'usage') {
-            q('INSERT OR IGNORE INTO spaceSamples VALUES(?,?)', day(), total.bytes)
-            q(
-              'DELETE FROM spaceSamples WHERE day<?',
-              new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
-            )
-            data.samples = q('SELECT * FROM spaceSamples ORDER BY day')
+            data.samples = q('SELECT * FROM spaceSamples WHERE day<>? ORDER BY day', day())
+            data.samples.push({ day: day(), bytes: total.bytes })
           }
           if (a === 'usage') data.current = { day: day(), reads: 0, writes: 0, requests: 0, ...total }
           if (a === 'state') {
@@ -721,7 +773,7 @@ export class Hub extends DurableObject {
             base: op.base,
             revision: this.get('revision'),
           })
-        if (op && a !== 'scan')
+        if (op && a !== 'scan' && !result.data?.unchanged)
           q(
             'INSERT INTO outbox_receipts VALUES(?,?,?,?,?)',
             op.key,
@@ -730,9 +782,63 @@ export class Hub extends DurableObject {
             Date.now(),
             JSON.stringify(result.data),
           )
+        if (
+          this.writes &&
+          ![
+            'backupPage',
+            'backup',
+            'restoreCancel',
+            'deleteTracker',
+            'pause',
+            'resume',
+            'revoke',
+            'restoreDevice',
+            'restore',
+            'restorePart',
+            'dashboard',
+            'usage',
+            'profile',
+            'revision',
+            'audit',
+            'report',
+          ].includes(a)
+        ) {
+          requireWrites(this.current().writes + this.writes + 1)
+        }
+        // Return a single owner-only roster delta after the replay receipt
+        // has been written. Never cache credentials inside that receipt.
+        if (a === 'import' && owner && b.rows.length === 1 && b.rosterBase === before) {
+          const code = b.rows[0].id.trim()
+          const member = one(
+            `SELECT s.id,s.name,s.g,s.active,s.qr,p.expires,p.extra,
+            coalesce(c.email,'') AS contactEmail,c.stamp AS mailStamp FROM students s
+            LEFT JOIN profiles p ON p.student=s.id LEFT JOIN qr_contacts c ON c.student=s.id WHERE s.id=?`,
+            code,
+          )
+          member.extra = JSON.parse(member.extra || '{}')
+          result.data.added = {
+            member,
+            revision: this.get('revision'),
+            base: before,
+            year: this.get('year'),
+            log: one('SELECT * FROM audit ORDER BY rowid DESC LIMIT 1'),
+          }
+        }
         return result
       }),
     )
+    if (requested) {
+      this.writes = 0
+      return { requested, date: day() }
+    }
+    if (result.data && !result.data.deleted && before !== this.get('revision')) {
+      if (changes.seq && !result.data.review) {
+        const history = (this.changedRows ??= [])
+        if (history.at(-1)?.after !== before) history.length = 0
+        history.push({ before, seq: changes.seq, after: this.get('revision') })
+        if (history.length > 400) history.shift()
+      } else this.changedRows = []
+    }
     if (result.data && (result.data.deleted || before !== this.get('revision')))
       this.notify(
         ['deleteTracker', 'pause', 'remove', 'revoke', 'roles', 'assign', 'takeOwnership'].includes(
