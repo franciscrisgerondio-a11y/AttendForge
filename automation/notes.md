@@ -1,1 +1,1 @@
-Cloud releases now generate version labels, check the packaged app against the previous release and rehearse upgrades before distribution. The attendance experience and data formats are unchanged.
+Cloud loads the tracking workspace without downloading deployment templates. Open Advanced builder online before an offline export. Review & export shows when the files are ready. Keep export-template.json with the site. Standalone files remain self-contained.
