@@ -862,6 +862,12 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           ),
           'Member changed on another device. Review the pending change.',
         )
+        if (isOwner && b.contactEmail !== undefined && prior.contactEmail !== undefined)
+          check(
+            prior.contactEmail ===
+              (one('SELECT email FROM qr_contacts WHERE student=?', b.id)?.email || ''),
+            'QR email changed on another device. Review before editing.',
+          )
         if (has('attributes') && prior.extra)
           check(
             JSON.stringify(prior.extra) ===
