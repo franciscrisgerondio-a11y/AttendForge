@@ -306,7 +306,7 @@ export function Roles({ p, set, preview, live = false }) {
             className={x === r ? 'chosen' : ''}
             onClick={() => select(x.id)}
           >
-            <i style={{ background: x.color }} />
+            <i style={{ background: x.color, outline: '1px solid currentColor' }} />
             {x.name || 'Untitled'}
             {!x.enabled ? ' · Off' : ''}
           </button>
@@ -317,7 +317,7 @@ export function Roles({ p, set, preview, live = false }) {
         <>
           <div className="row between">
             <h3>
-              <I color={r.color} /> {r.name}
+              <I color={`color-mix(in srgb, ${r.color} 35%, currentColor)`} /> {r.name}
             </h3>
             <Toggle value={r.enabled} onChange={(enabled) => update({ enabled })}>
               Enabled
