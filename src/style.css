@@ -3166,3 +3166,4 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
  .personalPortal>.portalStack>:not(.pass){display:none!important}
  .track.personalPortal,.personalPortal>.portalStack{display:block!important;min-height:auto!important;padding:0!important;box-shadow:none!important;background:white!important;border:none!important}
 }
+.reportPreview {max-height:38vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;line-height:1.65;border:1px solid var(--line);border-radius:var(--curve)}
