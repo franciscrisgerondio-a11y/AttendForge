@@ -1,3 +1,4 @@
+import { mailSchema, qrMail } from '../cloud/qr-mail.js'
 import { maintenance } from '../cloud/maintenance.js'
 import { DurableObject } from 'cloudflare:workers'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
@@ -198,7 +199,7 @@ export class Hub extends DurableObject {
   }
   init() {
     if (this.initialized) return
-    for (const s of schema) this.q(s)
+    for (const s of [...schema, ...mailSchema]) this.q(s)
     this.q(
       'CREATE TABLE IF NOT EXISTS devices (device TEXT PRIMARY KEY, ref TEXT UNIQUE, uid TEXT, label TEXT, seen INTEGER, revoked INTEGER)',
     )
@@ -619,6 +620,7 @@ export class Hub extends DurableObject {
               one('SELECT count(*) n FROM invites WHERE expires>?', Date.now()).n < 40,
               'Too many active invitations. Cancel an invitation first.',
             )
+          if (a === 'qrMail') return { data: qrMail(q, owner, b) }
           const data = run(q, p, u, b, false, Date.now(), true)
           if (a === 'usage') {
             q('INSERT OR IGNORE INTO spaceSamples VALUES(?,?)', day(), total.bytes)
