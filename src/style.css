@@ -3130,4 +3130,6 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
   :is(.track,.entry) .note :is(button:not(.primary,.danger),input,select,textarea) {
     color: var(--ink);
   }
+  .track .trendPlot > div:not(:last-of-type) b { opacity: .92 }
+  .track .trendPlot > div:last-of-type b { opacity: 1 }
 }
