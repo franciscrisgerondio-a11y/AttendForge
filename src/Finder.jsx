@@ -100,6 +100,7 @@ export function Finder({
     <>
       {trigger}
       <Modal
+        variant="finderDialog"
         title={tr('Search everything')}
         close={() => {
           toggle(false)
@@ -129,24 +130,29 @@ export function Finder({
             aria-label="Find a page, person or session"
             placeholder="Find a page, person or session"
             value={q}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => {
+              e.currentTarget.nextElementSibling.scrollTop = 0
+              set(e.target.value)
+            }}
           />
 
-          {results.map(([name, page, , data], i) => (
-            <button
-              key={i}
-              aria-label={name}
-              onClick={() => {
-                go(page, data)
-                toggle(false)
-                set('')
-              }}
-            >
-              <span>{name}</span>
-              {name !== tr(page) && <small>{tr(page)}</small>}
-            </button>
-          ))}
-          {!results.length && <p role="status">{tr('No matches')}</p>}
+          <div className="searchResults">
+            {results.map(([name, page, , data], i) => (
+              <button
+                key={i}
+                aria-label={name}
+                onClick={() => {
+                  go(page, data)
+                  toggle(false)
+                  set('')
+                }}
+              >
+                <span>{name}</span>
+                {name !== tr(page) && <small>{tr(page)}</small>}
+              </button>
+            ))}
+            {!results.length && <p role="status">{tr('No matches')}</p>}
+          </div>
         </div>
       </Modal>
     </>
