@@ -94,8 +94,32 @@ export function checkTheme(p) {
   if (s.easy !== undefined) {
     const e = s.easy
     const safe = {
-      columnCount:[0,2],cardCorner:[0,32],cardInset:[8,32],cardRule:[0,3],barWidth:[15,95],barGap:[0,8],buttonHeight:[44,60],buttonCorner:[0,30],navMarker:[0,3],frameShape:[0,3],frameWidth:[1,6],frameTone:[0,2],rowPadding:[5,20],inputCorner:[0,22],
-      framed:'b',once:'b',fx:[0,3],focusX:[0,100],crop:[100,250],soften:[0,12],wash:[0,85],clipStart:[0,60],clipEnd:[0,60],playRate:[25,200],logoStyle:[0,3],logoSeconds:[1,10],
+      columnCount: [0, 2],
+      cardCorner: [0, 32],
+      cardInset: [8, 32],
+      cardRule: [0, 3],
+      barWidth: [15, 95],
+      barGap: [0, 8],
+      buttonHeight: [44, 60],
+      buttonCorner: [0, 30],
+      navMarker: [0, 3],
+      frameShape: [0, 3],
+      frameWidth: [1, 6],
+      frameTone: [0, 2],
+      rowPadding: [5, 20],
+      inputCorner: [0, 22],
+      framed: 'b',
+      once: 'b',
+      fx: [0, 3],
+      focusX: [0, 100],
+      crop: [100, 250],
+      soften: [0, 12],
+      wash: [0, 85],
+      clipStart: [0, 60],
+      clipEnd: [0, 60],
+      playRate: [25, 200],
+      logoStyle: [0, 3],
+      logoSeconds: [1, 10],
       header: 'b',
       wall: 'b',
       quiet: 'b',
@@ -111,18 +135,26 @@ export function checkTheme(p) {
     check(
       object(e) &&
         Object.entries(e).every(([k, v]) =>
-          ['film','gif','strip'].includes(k) ? typeof v==='string' && (v==='' || (v.length<=(k==='film'?961000:440000) && (k==='film'?/^data:video\/(mp4|webm);base64,[a-zA-Z0-9+/]+={0,2}$/:/^data:image\/(gif|webp|png);base64,[a-zA-Z0-9+/]+={0,2}$/).test(v))) :
-          ['mobileHidden','wideHidden'].includes(k)?inside(v,[0,1,2,3,4]) && v.length<=4 :
-          ['layers','mobileLayers'].includes(k)
-            ? inside(v, [0, 1, 2, 3, 4]) && v.length === 5
-            : k === 'pages'
-              ? Array.isArray(v) && v.every((x) => screens.includes(x))
-              : k === 'fit'
-                ? ['cover', 'contain', 'repeat'].includes(v)
-                : Object.hasOwn(safe, k) &&
-                  (safe[k] === 'b'
-                    ? typeof v === 'boolean'
-                    : Number.isFinite(v) && v >= safe[k][0] && v <= safe[k][1]),
+          ['film', 'gif', 'strip'].includes(k)
+            ? typeof v === 'string' &&
+              (v === '' ||
+                (v.length <= (k === 'film' ? 961000 : 440000) &&
+                  (k === 'film'
+                    ? /^data:video\/(mp4|webm);base64,[a-zA-Z0-9+/]+={0,2}$/
+                    : /^data:image\/(gif|webp|png);base64,[a-zA-Z0-9+/]+={0,2}$/
+                  ).test(v)))
+            : ['mobileHidden', 'wideHidden'].includes(k)
+              ? inside(v, [0, 1, 2, 3, 4]) && v.length <= 4
+              : ['layers', 'mobileLayers'].includes(k)
+                ? inside(v, [0, 1, 2, 3, 4]) && v.length === 5
+                : k === 'pages'
+                  ? Array.isArray(v) && v.every((x) => screens.includes(x))
+                  : k === 'fit'
+                    ? ['cover', 'contain', 'repeat'].includes(v)
+                    : Object.hasOwn(safe, k) &&
+                      (safe[k] === 'b'
+                        ? typeof v === 'boolean'
+                        : Number.isFinite(v) && v >= safe[k][0] && v <= safe[k][1]),
         ),
       'Invalid page artwork or motion settings.',
     )
