@@ -3,7 +3,7 @@ import { compile } from './theme-engine.js'
 import JSZip from 'jszip'
 import { normalized, validate, check, id, themeRatio } from './model.js'
 import { save } from './ui.jsx'
-import bundle from 'virtual:bundle'
+import loadTemplate from 'virtual:bundle'
 export async function processImage(file, banner = false) {
   check(
     file && ['image/png', 'image/webp', 'image/jpeg'].includes(file.type) && file.size < 5000000,
