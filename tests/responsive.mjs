@@ -229,7 +229,7 @@ export async function responsive(origin, chrome, engine) {
     }
     for (const section of sections) {
       await open(section)
-      if (section === 'Reports') await p.getByText('140 records').waitFor()
+      if (section === 'Reports') await p.locator('.reportSummary > div').filter({ hasText: /Records\s*140$/ }).waitFor()
       await p.locator('main details').evaluateAll((list) => list.forEach((d) => (d.open = true)))
       await inspect('tracker ' + section)
       if (['Students', 'Sessions', 'Team', 'Reports'].includes(section)) {
@@ -271,7 +271,7 @@ export async function responsive(origin, chrome, engine) {
     await open('Settings')
     await axe('dark settings')
     await open('Reports')
-    await p.getByText('140 records').waitFor()
+    await p.locator('.reportSummary > div').filter({ hasText: /Records\s*140$/ }).waitFor()
     await button(p, 'Next').click()
     await p.getByText('2 of 2').waitFor()
     await button(p, 'Previous').click()
