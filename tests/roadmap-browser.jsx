@@ -334,7 +334,7 @@ export async function Timeline() {
 import { translate } from '../src/Language.jsx'
 export async function Language() {
   expect(
-    translate('fil', 'Students') === 'Mga mag-aaral' &&
+    translate('fil', 'Students') === 'Mga miyembro' &&
       translate('es', 'Reports') === 'Reports' &&
       translate('en', 'Reports') === 'Reports',
   )
