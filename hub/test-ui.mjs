@@ -146,10 +146,103 @@ export async function test(mf, origin, token, request) {
       const menu = root.getByRole('button', { name: 'Menu', exact: true }).first()
       if (await menu.isVisible()) await menu.click()
     }
+    if (['Settings', 'Team', 'Activity', 'Health'].includes(name) && !(await target.isVisible())) {
+      const drawer = root.locator('.afDrawer[open] .navExtra summary')
+      if (await drawer.isVisible()) await drawer.click()
+      else await root.getByRole('button', { name: 'More', exact: true }).first().click()
+    }
     await target.click()
   }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
+    if (process.env.AF_NAV_TEST) {
+      const old = process.env.AF_NAV_TEST === 'baseline'
+      const capture = async (label) => {
+        for (const width of [320, 390, 768, 1280]) {
+          await p.setViewportSize({ width, height: 844 })
+          await p.evaluate(() => document.fonts.ready)
+          await p.waitForTimeout(200)
+          const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+          if (!old) assert.ok(overflow <= 1, label + ' overflow ' + overflow + ' at ' + width)
+          if (process.env.PROOF)
+            await p.screenshot({
+              path: process.env.PROOF + '/' + label + width + '.png',
+              animations: 'disabled',
+            })
+        }
+      }
+      await p.goto(url + '#shared')
+      await see('No shared trackers yet')
+      await capture('New')
+      const { data, error } = await request({
+        action: 'publish',
+        project: {
+          ...initial(),
+          studio: defaultStudio(),
+          shared: false,
+          scheduleEnabled: false,
+          title: 'Robotics Club',
+        },
+      })
+      assert.ok(data, error)
+      const tid = data.tid
+      await p.goto(url + '#t=' + tid)
+      await p.locator('.trackerHeading h1').waitFor()
+      await capture('Setup')
+      if (!old) {
+        await click('More')
+        await p.keyboard.press('Escape')
+        await p.waitForFunction(() => document.activeElement.getAttribute('aria-label') === 'More')
+        await click('More')
+        await click('Settings')
+        await p.locator('.trackerHeading h1').getByText('Settings').waitFor()
+        await click('Overview')
+        await click('Add members')
+        await p.locator('.memberTools').waitFor()
+        await click('Add member')
+        await p.getByLabel('Member ID', { exact: true }).first().fill('AB12')
+        await p.getByLabel('Member name', { exact: true }).first().fill('Alex Rivera')
+        await click('Save', p.locator('dialog[open]'))
+        await p.locator('.afOnboard button.primary').getByText('Open session').waitFor()
+        await click('Open session', p.locator('.afOnboard'))
+        await p.getByLabel('Session name', { exact: true }).fill('Orientation')
+        await click('Save', p.locator('dialog[open]'))
+        await click('Start scanning', p.locator('.afOnboard'))
+        await see('Start camera')
+        await click('Dismiss checklist')
+        await p.reload()
+        await p.locator('.trackerHeading h1').waitFor()
+        assert.equal(await p.locator('.afOnboard').count(), 0)
+        await p.setViewportSize({ width: 390, height: 844 })
+        await click('Reports')
+        await p.locator('.trackerHeading h1').getByText('Reports').waitFor()
+        await click('Scanner')
+        await see('Start camera')
+        await click('Team')
+        await p.locator('.trackerHeading h1').getByText('Team').waitFor()
+        await p.keyboard.press('Control+k')
+        await p.locator('dialog[open] input').first().waitFor()
+        await p.keyboard.press('Escape')
+      }
+      await click('My trackers')
+      await p.locator('.afProjects').waitFor()
+      await capture('Returning')
+      if (!old) {
+        await click('More')
+        await click('List view')
+        await p.keyboard.press('Escape')
+        await p.locator('.afProjects[data-view=list]').waitFor()
+        await p.locator('.afResume').click()
+        await p.locator('.trackerHeading h1').waitFor()
+        await p.locator('.trackerTools select').first().selectOption('fil')
+        await click('Higit pa')
+        await click('Mga setting')
+        await p.locator('.trackerHeading h1').getByText('Mga setting').waitFor()
+      }
+      assert.deepEqual(errors, [])
+      console.log('Navigation and onboarding passed')
+      return
+    }
     if (process.env.PASS_TEST || process.env.MEMBERGROUPS || process.env.THEME_SWITCH) {
       const { data, error } = await request({
         action: 'publish',
@@ -1114,6 +1207,13 @@ export async function test(mf, origin, token, request) {
     await g.goto(invite)
     await see('Start camera', g)
     assert.equal(await g.getByText('Team', { exact: true }).count(), 0)
+    assert.equal(await g.locator('.afOnboard').count(), 0)
+    await click('Menu', g)
+    const scanMenu = g.locator('dialog.afDrawer[open]')
+    await scanMenu.getByRole('button', { name: 'Scanner', exact: true }).waitFor()
+    for (const name of ['Team', 'Settings', 'Reports', 'Members', 'Activity', 'Health'])
+      assert.equal(await scanMenu.getByRole('button', { name, exact: true }).count(), 0)
+    await g.keyboard.press('Escape')
     await click('My trackers', g)
     await click('Joined', g)
     await g.locator('.afProjects button').first().waitFor()
