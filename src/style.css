@@ -3138,4 +3138,7 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
     padding: 10px 14px;
     border-radius: var(--curve);
   }
+  .track .toolInbox:not([open]) > summary { display: flex; }
+  .track .toolInbox:not([open]) { display: block; }
+  .track:not([data-script=Pixel]) .trackerHeading h1 { line-height: 1.4; }
 }
