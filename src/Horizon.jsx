@@ -119,3 +119,155 @@ export function Crest({ item }) {
     </span>
   )
 }
+const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i))
+const wave = (i) => Math.abs(Math.sin(i * 17.86 + 5.2))
+const scenes = ['Morning', 'Afternoon', 'Sunset', 'Night']
+const Scenery = React.memo(function Scenery({ scene }) {
+  const n = scene === 'Night'
+  return (
+    <svg
+      aria-hidden="true"
+      className="afScenery"
+      viewBox="0 0 1200 400"
+      preserveAspectRatio="xMaxYMid slice"
+    >
+      <defs>
+        <linearGradient id="afSky" x2="0" y2="1">
+          <stop stopColor="var(--sky)" />
+          <stop offset=".65" stopColor="var(--haze)" />
+        </linearGradient>
+        <linearGradient id="afLake" x2="0" y2="1">
+          <stop stopColor="var(--haze)" />
+          <stop offset="1" stopColor="var(--water)" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#afSky)" d="M0 0H1200V400H0Z" />
+      <g className="afSky">
+        {[106, 84, 63].map((r, i) => (
+          <circle key={r} cx="880" cy="132" r={r} fill="#fff9dd" opacity={i === 2 ? 1 : 0.15} />
+        ))}
+        {n ? (
+          repeat(43, (i) => (
+            <circle
+              key={i}
+              fill="white"
+              cx={400 + wave(i) * 790}
+              cy={wave(i + 4) * 154}
+              r={1 + (i % 2)}
+            />
+          ))
+        ) : (
+          <g className="afClouds">
+            {repeat(22, (i) => (
+              <ellipse
+                key={i}
+                cx={350 + wave(i) * 800}
+                cy={30 + wave(i + 7) * 137}
+                rx={30 + i * 3}
+                ry={1 + (i % 3)}
+                fill="#fff8cf"
+                opacity=".47"
+              />
+            ))}
+          </g>
+        )}
+      </g>
+      <g className="afRange">
+        {['#bd795a', '#648684', '#216861'].map((color, j) => (
+          <path
+            key={j}
+            fill={color}
+            opacity={0.42 + j * 0.19}
+            d={
+              'M0 320 ' +
+              repeat(
+                121,
+                (i) =>
+                  'L' +
+                  i * 10 +
+                  ' ' +
+                  (220 +
+                    j * 25 -
+                    Math.abs(i - 87) * 2.15 +
+                    Math.sin(i / 4 + j * 3) * 18 +
+                    Math.cos(i / 1.8) * 9 -
+                    wave(i) * 9),
+              ).join('') +
+              'V350H0Z'
+            }
+          />
+        ))}
+      </g>
+      <path d="M0 273H1200V415H0Z" fill="url(#afLake)" />
+      <g className="afRipple">
+        {repeat(94, (i) => (
+          <rect
+            key={i}
+            x={i < 30 ? 810 + wave(i) * 100 : 200 + wave(i) * 960}
+            y={275 + wave(i + 5) * 124}
+            width={12 + (i % 30)}
+            height={1 + (i % 2)}
+            fill="#fffcdb"
+            opacity={i < 30 ? 0.68 : 0.36}
+          />
+        ))}
+      </g>
+      <path fill="#174f48" d="M1200 145Q1100 214 1010 227L913 284H1200Z" />
+      <g transform="translate(1021 231)">
+        <path d="M-19 0L-10 -100H10L19 0" fill="#fffde1" />
+        <path d="M-7 -100H10L19 0H-6Z" fill="#f5bd6a" />
+        <path d="M-14 -55H14L16 -35H-16Z" fill="#c65a32" />
+        <path
+          fill="#133b38"
+          d="M-18 -97H18V-104H13V-122H18L2 -132V-140H-2V-132L-18 -122H-13V-104H-18ZM-4 -3V-21H4V-3ZM-3 -75V-84H3V-75Z"
+        />
+        <path fill="#fff1a5" d="M-10 -118H10V-105H-10Z" />
+        {n && <circle className="afRipple" cy="-110" r="22" fill="#ffdf81" opacity=".4" />}
+      </g>
+      {repeat(49, (i) => (
+        <path
+          key={i}
+          transform={
+            'translate(' +
+            (1060 + i * 3) +
+            ' ' +
+            (230 - i * 0.48) +
+            ') scale(' +
+            (0.18 + (wave(i) * i) / 32) +
+            ')'
+          }
+          fill="#174f48"
+          d="M-24 0L-9 -38H-18L-7 -72H-13L0 -132L13 -72H7L18 -38H9L24 0Z"
+        />
+      ))}
+      <path d="M1200 233Q1135 250 1105 293L981 328H1200Z M0 196L404 256L615 305L0 325Z" fill="#0c403a" />
+      {repeat(26, (i) => (
+        <path
+          key={i}
+          transform={'translate(' + (1020 + i * 8) + ' 425) scale(' + (0.25 + (wave(i) * i) / 14) + ')'}
+          fill="#092f2c"
+          d="M-38 0L-18 -40H-30L-12 -70H-20L-8 -102H-13L0 -160L13 -102H8L20 -70H12L30 -40H18L42 0Z"
+        />
+      ))}
+      {!n && (
+        <g className="afFlock" stroke="#214944" strokeWidth="2.6" fill="none">
+          {repeat(5, (i) => (
+            <path
+              key={i}
+              transform={
+                'translate(' +
+                (694 + 49 * i) +
+                ' ' +
+                (53 + Math.sin(i * 2) * 26) +
+                ') scale(' +
+                (0.55 + i * 0.1) +
+                ')'
+              }
+              d="M-15 -6Q-6 -6 0 0Q5 -9 15 -10"
+            />
+          ))}
+        </g>
+      )}
+    </svg>
+  )
+})
