@@ -1,6 +1,6 @@
 {
   "name": "attendforge",
-  "version": "2.3.7",
+  "version": "2.4.0",
   "description": "Offline attendance tracker generator and cloud service",
   "scripts": {
     "test": "node --test tests/*.test.js",
