@@ -136,8 +136,8 @@ function Panel({ students, p, api, close }) {
               <div className="portalStack">
                 <strong>{link ? 'Portal enabled' : 'Portal disabled'}</strong>
                 <p>
-                  One link for everyone. Members sign in with the Google address in their QR email field.
-                  Check these addresses before sharing.
+                  Members sign in with the Google address in their QR email field. Check addresses before
+                  sharing.
                 </p>
                 {link && (
                   <>
