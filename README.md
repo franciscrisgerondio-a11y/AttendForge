@@ -1,8 +1,8 @@
-# AttendForge 4.2.0
+# AttendForge 4.2.1
 
 Create a branded attendance tracker, scan QR passes or ID barcodes, and review attendance by session. Use Quick Attendance on one device or publish a shared tracker for a team.
 
-[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.2.0 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.2.0-Cloud.zip) · [Update instructions](INSTALL-4.2.0.md)
+[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.2.1 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.2.1-Cloud.zip) · [Update instructions](INSTALL-4.2.1.md)
 
 ## Get started
 
@@ -13,7 +13,9 @@ Create a branded attendance tracker, scan QR passes or ID barcodes, and review a
 | Update an existing Cloud service | Extract the Cloud ZIP into a fresh folder and follow [Updating an existing service](#updating-an-existing-service). |
 | Host a new Cloud service | Follow the [operator guide](hub/START-HERE.md). Use `Setup-Windows.cmd` on Windows or `node setup.mjs` on macOS or Linux. |
 
-## What's new in 4.2.0
+## What's new in 4.2.1
+
+Hosted owners can share an individual attendance report from the device or download it as text. Google Calendar now opens a draft event for review. Neither action requires Gmail or Calendar API permission.
 
 ### Share personal QR codes
 
@@ -21,7 +23,7 @@ Upgrade directly from 4.1.0 using **Update-Windows.cmd**. Sync pending attendanc
 
 1. As the hosted tracker owner, open **Members**. Verify each **QR email** under Edit or import new members with Member ID, Member Name, Group and QR email. Email, E-mail and Email Address are recognized too. Each member must have their own matching Google account. Check addresses carefully because a wrong address could give a pass to someone else. Existing custom fields do not grant access.
 2. Select **Share QR portal**, customize the greeting, then **Enable portal**. Use **Copy link** or **Download poster** and share it with your group. The poster opens the portal. It does not contain attendance credentials.
-3. Members open the link in their browser, sign in with Google and download their own PNG or print their card. Retrieval needs a connection. A saved pass works offline. Google sign-in remains required. The portal never requests Gmail access or sends email. The separate optional email report feature still uses Gmail.
+3. Members open the link in their browser, sign in with Google and download their own PNG or print their card. Retrieval needs a connection. A saved pass works offline. Google sign-in remains required. The portal never requests Gmail access or sends email.
 4. Reopen the panel or select **Refresh status** to see claims. A claim means the server released the current pass. It does not confirm printing or attendance. Missing, shared, archived, expired and blocked entries cannot retrieve passes. Fix addresses under Edit. A changed record may require another claim.
 5. **Block** stops one member from retrieving a pass. **Disable portal** retires the link for everyone. Re-enabling creates a different link and requires a new poster. These controls cannot erase copies already viewed or saved. Use **Replace QR** on an individual card to invalidate its old code. Refresh the pass page to get its replacement. Sync offline scanners after changing credentials.
 
@@ -72,11 +74,11 @@ Import the exact printed barcode value into the ID field, keeping leading zeros.
 
 ## Optional Google actions for the shared service
 
-The core tracker does not require these permissions. The project operator can enable Google Sheets API, Google Calendar API and Gmail API in the existing Google Cloud project, configure consent for the selected actions and complete any Google review required for external use. Use a test account and fictional data first. No additional server, paid connector or billing upgrade is configured by AttendForge.
+The core tracker uses Google sign-in. Only the optional Sheets integration requests additional Google account access. Enable Google Sheets API for that integration. Review Data Access in Google Auth Platform after upgrading all clients. Remove unused Gmail sending and Calendar event scopes if no other app in the project needs them. Check Branding and Verification Center separately.
 
 - In Reports, choose **Google Sheets** and authorize the same Google account. Sync is explicit and one-way. It creates a private report on first use and replaces the Attendance tab of that report on subsequent syncs from this browser. Unlink before using a new file. This uses the drive.file scope.
-- In Sessions, choose **Google Calendar** to add a selected session to the signed-in user's primary calendar. This requests calendar.events.owned. It does not keep later edits synchronized.
-- In Reports, the owner can select a linked recipient and send a filtered report with **Send report now**. This requests gmail.send. Confirm the address and current access first. No emails are sent automatically. The account popup is separate from routine attendance sign-in. OAuth access tokens are used for the requested action and are not written to the tracker database.
+- In Sessions, choose Google Calendar to open a prefilled event. Only the session title, date and applicable time and zone are included. Review it in Google Calendar before saving. Later changes do not sync.
+- In Reports, hosted owners can choose Share report and select one active member. Check the filtered preview before choosing an app and recipient. The operating system controls which apps are available. Download report saves a plain text file if sharing is unsupported. Protect downloaded attendance records.
 
 ## Automatic shared offline work
 
@@ -96,20 +98,20 @@ Shared tracker owners can add groups from Members. Open Morning and Afternoon se
 
 ## Updating an existing service
 
-For shared services running 1.0.0 through 4.1.0, use the [4.2.0 Cloud ZIP](AttendForge-4.2.0-Cloud.zip) or build `operator/site/self-host.zip` from source.
+For shared services running 1.0.0 through 4.2.0, use the [4.2.1 Cloud ZIP](AttendForge-4.2.1-Cloud.zip) or build `operator/site/self-host.zip` from source.
 
 1. Sync pending scans on every device, verify attendance online and export a backup.
 2. Keep your configured operator folder private and intact. Extract the ZIP into a **new folder**.
 3. From the new folder, run **`Update-Windows.cmd`** on Windows or `node update.mjs` on macOS or Linux. Select the original folder containing `wrangler.json` and `site/config.js`. Verify the Worker and Firebase project before confirming.
-4. Reopen your existing URL and check for **4.2.0** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
+4. Reopen your existing URL and check for **4.2.1** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
 
-See the [offline sync test](INSTALL-4.2.0.md) and [operator instructions](hub/START-HERE.md) for verification and rollback.
+See the [offline sync test](INSTALL-4.2.1.md) and [operator instructions](hub/START-HERE.md) for verification and rollback.
 
 Live notifications update shared rosters across accounts. Owners can use Share & manage → Brand & layout → QR cards to style existing codes and My trackers → Delete to remove their tracker. Confirm the name only after all devices have synchronized and you have saved a backup.
 
 ## Browser-first attendance
 
-Download the [illustrated guide](AttendForge-4.2.0-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
+Download the [illustrated guide](AttendForge-4.2.1-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
 
 The shared service uses Firebase Authentication on Spark and Cloudflare Workers Free with SQLite-backed Durable Objects. Every tracker has an isolated database. Use Share & manage for usage, maintenance, devices, pause and deletion. Changes between users are retrieved online. The signed-in shared app automatically retries pending work when reconnected. Test the site and its sign-in with two accounts before production. Public service capacity is limited. No automatic billing upgrade is configured.
 
