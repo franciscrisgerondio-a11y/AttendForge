@@ -1,8 +1,9 @@
 import { Forecast } from './Forecast.jsx'
 import { askUser } from './ask.js'
 import React, { useEffect, useState } from 'react'
-import { Field, Toggle } from './ui.jsx'
-import { check, summary, id } from './model.js'
+import { seal, unseal } from './scanner.jsx'
+import { Field, Toggle, save } from './ui.jsx'
+import { check, summary, id, validRoles } from './model.js'
 import { quota } from './policy.js'
 export async function allRows(api, body, active = () => true) {
   let data = [],
@@ -33,6 +34,67 @@ export async function archive(api, progress = () => {}) {
   }
   return data
 }
+export async function inspectBackup(api, data) {
+  check(data && [1, 2].includes(data.version), 'Unsupported attendance backup version.')
+  check(
+    JSON.stringify(data).length <= 20000000,
+    'Backup too large for web restore. Use provider recovery.',
+  )
+  const target = await api({ action: 'recoveryInfo' })
+  check(data.project === target.project, 'Backup belongs to another tracker. Open the original tracker.')
+  const modern = data.version === 2
+  const tables = modern ? Object.keys(target.fields) : ['students', 'sessions', 'marks']
+  for (const name of tables) {
+    if (
+      data[name] === undefined &&
+      ['recycle', 'family', 'delayed', 'excuses', 'applicants'].includes(name)
+    )
+      continue
+    check(
+      Array.isArray(data[name]) &&
+        data[name].every((row) => row && target.fields[name].every((k) => Object.hasOwn(row, k))),
+      'Incomplete backup table · ' + name,
+    )
+  }
+  if (modern) {
+    check(
+      data.owner === target.owner &&
+        data.staff.filter((x) => x.role === 'owner').length === 1 &&
+        data.staff.find((x) => x.role === 'owner').uid === target.owner,
+      'Use the original verified owner account.',
+    )
+    validRoles(data.roles, target.ownerLabel)
+    check(
+      data.staff.every((x) => x.role === 'owner' || data.roles.some((r) => r.id === x.role)),
+      'Missing staff role.',
+    )
+    check(
+      data.students.every((x) => target.groups.includes(x.g)),
+      'Restore the original groups first.',
+    )
+  }
+  const members = new Set(data.students.map((x) => x.id)),
+    sessions = new Set(data.sessions.map((x) => x.id))
+  check(
+    members.size === data.students.length &&
+      sessions.size === data.sessions.length &&
+      new Set(data.students.map((x) => x.qr)).size === members.size,
+    'Duplicate member, QR or session.',
+  )
+  const seen = new Set()
+  for (const r of data.marks) {
+    const k = JSON.stringify([r.sid, r.student])
+    check(
+      !seen.has(k) &&
+        sessions.has(r.sid) &&
+        (members.has(r.student) || (r.name === 'Removed student' && /^Removed-/.test(r.student))),
+      'Duplicate or unmatched attendance.',
+    )
+    seen.add(k)
+  }
+  return target
+}
+const emptyTarget = (t) => !Object.values(t.counts).some(Boolean)
 export async function recover(api, data, { signal, progress = () => {}, revision } = {}) {
   const target = await inspectBackup(api, data)
   check(emptyTarget(target), 'Restore requires an empty roster and session history.')
@@ -77,6 +139,203 @@ export async function recover(api, data, { signal, progress = () => {}, revision
     if (!committed) await api({ action: 'restoreCancel', batch }).catch(() => {})
     throw e
   }
+}
+export function RecoveryPanel({ api, state, connection, reload, hosted, copies, preview }) {
+  const [info, setInfo] = useState(null),
+    [message, say] = useState(''),
+    [progress, setProgress] = useState(null)
+  const [requested, request] = useState(state.lastBackup)
+  const controller = React.useRef(null)
+  const blocked = preview || connection?.offline || connection?.count > 0
+  const blockedRef = React.useRef(blocked)
+  blockedRef.current = blocked
+  useEffect(() => () => controller.current?.abort(), [])
+  const run = async (fn) => {
+    if (controller.current) return
+    const c = new AbortController()
+    controller.current = c
+    setProgress({ label: 'Checking', cancel: true })
+    say('')
+    try {
+      await fn(c.signal)
+    } catch (e) {
+      say(
+        e.name === 'OperationError' || e instanceof SyntaxError || e.name === 'InvalidCharacterError'
+          ? 'Check the passphrase or select an intact backup. The file could not be opened.'
+          : e.message,
+      )
+    } finally {
+      controller.current = null
+      setProgress(null)
+    }
+  }
+  const ensure = (signal) => {
+    check(!signal.aborted, 'Cancelled before commit.')
+    check(!blockedRef.current, 'Reconnect and sync outstanding changes first.')
+  }
+  const inspect = (load) =>
+    run(async (signal) => {
+      setInfo(null)
+      const data = await load()
+      if (!data) return
+      ensure(signal)
+      const target = await inspectBackup(api, data)
+      ensure(signal)
+      setInfo({ data, target })
+      say('File opened and checked. No records have changed.')
+    })
+  const download = () =>
+    run(async (signal) => {
+      const pass = await askUser.prompt('Backup passphrase · at least 12 characters')
+      if (!pass) return
+      check(pass.length >= 12, 'Use at least 12 characters.')
+      ensure(signal)
+      const data = await archive(api, (n, table) => {
+        ensure(signal)
+        setProgress({ label: 'Reading ' + table + ' · page ' + n, cancel: true })
+      })
+      request(Date.now())
+      ensure(signal)
+      const box = await seal(pass, data)
+      ensure(signal)
+      await save('Attendance.afbackup', JSON.stringify(box))
+      say('Download requested. Reopen the saved file below to verify it.')
+    })
+  const restore = () =>
+    run(async (signal) => {
+      if (
+        !(await askUser.confirm(
+          'Restore the verified backup into this empty tracker? Sync all devices first.',
+        ))
+      )
+        return
+      ensure(signal)
+      const counts = await recover(api, info.data, {
+        signal,
+        revision: info.target.revision,
+        progress: (n, total, label) => {
+          ensure(signal)
+          setProgress({ n, total, label, cancel: n < total })
+        },
+      })
+      setInfo(null)
+      say(
+        'Restored and verified · ' +
+          counts.students +
+          ' members · ' +
+          counts.sessions +
+          ' sessions · ' +
+          counts.marks +
+          ' records. Check staff access and scan a test pass before reopening.',
+      )
+      reload()
+    })
+  return (
+    <section className="stack afRecovery" aria-label="Backup and recovery">
+      <h3>Backup and recovery</h3>
+      <strong>Encrypted attendance backup</strong>
+      <small>
+        Last request · {requested ? new Date(requested).toLocaleString() : 'None recorded'} · A request
+        alone does not verify a saved file.
+      </small>
+      <p>
+        Keep the .afbackup file and passphrase separately. It includes attendance, member credentials,
+        staff roles and history. Keep your design project and deployment settings separately. Local
+        .afquick files open in Local attendance.
+      </p>
+      {blocked && (
+        <p role="status">
+          {preview
+            ? 'Open the live tracker to manage backups.'
+            : 'Reconnect and sync pending changes on this device first.'}
+        </p>
+      )}
+      <div className="row wrap">
+        <button className="primary" disabled={blocked || !!progress} onClick={download}>
+          Download backup
+        </button>
+        <label className="btn">
+          Verify backup file
+          <input
+            type="file"
+            accept=".afbackup"
+            className="afFileInput"
+            disabled={blocked || !!progress}
+            onChange={(e) => {
+              const file = e.target.files[0]
+              e.target.value = ''
+              if (file)
+                inspect(async () => {
+                  check(
+                    file.size > 0 && file.size <= 50000000,
+                    'Choose a nonempty .afbackup file up to 50 MB.',
+                  )
+                  const pass = await askUser.prompt('Backup passphrase')
+                  if (!pass) return
+                  const box = JSON.parse(await file.text())
+                  check(box?.iv && box.salt && box.text, 'Choose an encrypted attendance backup.')
+                  return unseal(pass, box)
+                })
+            }}
+          />
+        </label>
+      </div>
+      {progress && (
+        <div className="row wrap" role="status">
+          {progress.label}
+          {progress.total && <progress value={progress.n} max={progress.total} />}
+          {progress.cancel && <button onClick={() => controller.current?.abort()}>Cancel</button>}
+        </div>
+      )}
+      {message && (
+        <div className="note" role="status">
+          {message}
+        </div>
+      )}
+      {info && (
+        <div className="stack recoveryPreview">
+          <strong>Restore preview · version {info.data.version}</strong>
+          <span>
+            {info.data.students.length} members · {info.data.sessions.length} sessions ·{' '}
+            {info.data.marks.length} attendance records
+          </span>
+          <span>
+            {info.data.version === 2
+              ? info.data.staff.length +
+                ' staff assignments · Existing staff and role settings will be replaced. Unused invitations will be cleared.'
+              : 'Legacy backup · Only members, sessions and attendance are restored. Staff assignments stay unchanged.'}
+          </span>
+          <small>The tracker address and Design Studio appearance stay unchanged.</small>
+          {!emptyTarget(info.target) && (
+            <p>
+              This tracker already contains data. Restore is unavailable. Keep this verified file for
+              recovery.
+            </p>
+          )}
+          <div className="row wrap">
+            <button disabled={blocked || !!progress || !emptyTarget(info.target)} onClick={restore}>
+              Restore to empty roster
+            </button>
+            <button
+              disabled={!!progress}
+              onClick={() => {
+                setInfo(null)
+                say('')
+              }}
+            >
+              Close preview
+            </button>
+          </div>
+        </div>
+      )}
+      {copies && copies(inspect)}
+      <small>
+        {hosted
+          ? 'For provider recovery, contact your Cloud operator with the tracker address and last known good time.'
+          : 'Provider restore points require an operator permit. Check Database recovery in Health.'}
+      </small>
+    </section>
+  )
 }
 export function Year({ state, send }) {
   const [year, Y] = useState(''),
