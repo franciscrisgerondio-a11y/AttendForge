@@ -8112,8 +8112,8 @@ dialog.templateDialog .modalhead {
 
 /* Hosted controls are siblings of the tracker, outside its local palette. */
 @media screen {
+  .hubBar.Light, .hubBar.Light ~ :is(dialog,.hubPage), .hubOffline.Light { color-scheme: light }
   .hubBar.Light {
-    color-scheme: light;
     background: #edf4f1;
     border-bottom: 1px solid var(--line);
   }
@@ -34936,8 +34936,8 @@ dialog.templateDialog .modalhead {
 
 /* Hosted controls are siblings of the tracker, outside its local palette. */
 @media screen {
+  .hubBar.Light, .hubBar.Light ~ :is(dialog,.hubPage), .hubOffline.Light { color-scheme: light }
   .hubBar.Light {
-    color-scheme: light;
     background: #edf4f1;
     border-bottom: 1px solid var(--line);
   }
@@ -61056,7 +61056,7 @@ export async function test(mf, origin, token, request) {
   }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
-    if (process.env.MEMBERGROUPS) {
+    if (process.env.MEMBERGROUPS || process.env.THEME_SWITCH) {
       const { data, error } = await request({
         action: 'publish',
         project: {
@@ -61074,6 +61074,44 @@ export async function test(mf, origin, token, request) {
       assert.equal((await state()).defaultGroup, 'Gold')
       await p.goto(url + '#t=' + tid)
       await see('My trackers')
+      if (process.env.THEME_SWITCH) {
+        await p.locator('.track .afMode').waitFor()
+        for (const mode of ['Dark', 'Light']) {
+          await p.locator('.track .afMode').click()
+          await p.locator('.hubBar.' + mode).waitFor()
+          await p.locator('.track.' + mode).waitFor()
+          await p.reload()
+          await p.locator('.track.' + mode).waitFor()
+          for (const label of ['Sync Center', 'Share & manage']) {
+            await click(label)
+            const dialog = p.locator('dialog[open]').first()
+            await dialog.waitFor()
+            assert.equal(
+              await dialog.evaluate((e) => getComputedStyle(e).colorScheme),
+              mode.toLowerCase(),
+            )
+            await p.waitForTimeout(400)
+            if (process.env.PROOF)
+              await p.screenshot({ path: process.env.PROOF + '/' + mode + label.slice(0, 4) + '.png' })
+            await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+          }
+          await p.setViewportSize({ width: 390, height: 844 })
+          await click('Menu')
+          const drawer = p.locator('dialog.afDrawer')
+          await drawer.waitFor()
+          assert.equal(await drawer.evaluate((e) => getComputedStyle(e).colorScheme), mode.toLowerCase())
+          await p.waitForTimeout(400)
+          if (process.env.PROOF)
+            await p.screenshot({ path: process.env.PROOF + '/' + mode + 'Drawer.png' })
+          await click('Close menu')
+          await p.setViewportSize({ width: 1280, height: 850 })
+        }
+        assert.deepEqual(errors, [])
+        console.log(
+          'Hosted toggles, persistence across reloads, Sync Center, sharing and mobile drawer passed in both modes.',
+        )
+        return
+      }
       await click('Members')
       const modal = p.locator('dialog:not(.afAsk)')
       await p
@@ -77155,8 +77193,8 @@ dialog.templateDialog .modalhead {
 
 /* Hosted controls are siblings of the tracker, outside its local palette. */
 @media screen {
+  .hubBar.Light, .hubBar.Light ~ :is(dialog,.hubPage), .hubOffline.Light { color-scheme: light }
   .hubBar.Light {
-    color-scheme: light;
     background: #edf4f1;
     border-bottom: 1px solid var(--line);
   }
