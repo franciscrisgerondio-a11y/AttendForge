@@ -1304,7 +1304,9 @@ export function QuickBoard({
                   const payload = pass ? { encrypted: await seal(pass, doc) } : doc
                   await save('Attendance-' + today + '.afquick', JSON.stringify(payload))
                   close()
-                  notify('Backup prepared. Keep it private.')
+                  notify(
+                    'Download requested. Open Restore backup to verify the saved file before continuing.',
+                  )
                 })
               }}
             >
