@@ -2176,3 +2176,15 @@ body:has(.editor11) {
 @media(prefers-reduced-motion:reduce){.afSpace .passFace{transform:none}}
 .passFace > svg:first-child {width:230px;height:107px}
 .passFace > svg:last-of-type {width:98px;height:98px}
+
+.afSpace .afHero {
+  background:linear-gradient(112deg,#0c342e,#106253);
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+}
+.afHero:before {
+  content:''; position:absolute; inset:0; z-index:-1;
+  background:repeating-radial-gradient(circle at 80% 130%,transparent 0 23px,#e7fff51a 24px,transparent 25px);
+  mask-image:linear-gradient(90deg,transparent 25%,black);
+}
