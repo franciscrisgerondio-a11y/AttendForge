@@ -162,7 +162,7 @@ try {
       console.log('Hosted media save, staff profile, routine state separation and removal passed.')
     }
     console.log(
-      'Local Previous release → 4.0.6 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
+      'Local Previous release → 4.0.7 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
     )
   } finally {
     await mf.dispose()
