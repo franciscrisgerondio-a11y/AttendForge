@@ -79,7 +79,9 @@ try {
           assert.ok((await t.boundingBox()).height < h)
           await click('More preview space')
         }
-        await p.locator('.templates2 button').nth(1).click()
+        await click('Template library 120 templates')
+        await p.getByLabel('Find a template').fill('University')
+        await click('Use')
         await click('Compare original')
         await click('Show edits')
         await click('Cancel')
@@ -92,11 +94,12 @@ try {
               await p.locator('.afDrawer').getByText(n, { exact: true }).click()
             } else await p.locator('.editGroups').getByText(n, { exact: true }).click()
           }
-          await tab('Themes')
-          await p.locator('.collectionShelf summary').click()
-          await p.locator('.familyGrid button').filter({ hasText: 'Nature' }).click()
+          await click('Template library 120 templates')
+          await p.getByLabel('Find a template').fill('')
+          await p.getByLabel('Collection', { exact: true }).selectOption('Nature')
           await p.screenshot({ path: '../Releases/QA/' + v + '/Collections' + width + '.png' })
-          await click('Try Evergreen')
+          await p.getByLabel('Find a template').fill('Evergreen')
+          await click('Use')
           assert.equal(await p.locator('.track').first().getAttribute('data-skin'), 'soft')
           await click('Undo design change')
           if (v >= '2.5.2') {
