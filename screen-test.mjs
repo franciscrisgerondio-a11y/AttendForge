@@ -106,7 +106,7 @@ try {
             assert.ok(await replay.isDisabled())
             await p.emulateMedia({ reducedMotion: 'no-preference' })
             await replay.click()
-            await p.locator('.motionDesk .field select').selectOption('None')
+            await p.locator('.motionDesk > .field select').selectOption('None')
             await p.screenshot({ path: '../Releases/QA/' + v + '/Motion' + width + '.png' })
             assert.equal(await p.locator('.track').first().getAttribute('data-bg-still'), 'yes')
             await p.emulateMedia({ reducedMotion: 'reduce' })
