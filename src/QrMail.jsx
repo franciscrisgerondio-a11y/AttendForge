@@ -1,3 +1,4 @@
+import { gmail, prepareMail } from './gmail.js'
 import React, { useRef, useState, useEffect, useMemo } from 'react'
 import { Modal } from './ui.jsx'
 import { useCode } from './qr-render.js'
@@ -57,6 +58,25 @@ function Composer({ students, p, api, email, close }) {
     el.setRangeText('{{' + k + '}}', el.selectionStart, el.selectionEnd, 'end')
     D({ ...draft, [el.name]: el.value })
     el.focus()
+  }
+  const [testing, B] = useState(false)
+  async function test() {
+    B(true)
+    N('Preparing a sample for ' + email)
+    try {
+      const token = await window.afHosted.grant('gmail.send')
+      const raw = await prepareMail(
+        brand,
+        { ...sample, contactEmail: email },
+        { ...draft, subject: '[Test] ' + draft.subject },
+      )
+      const result = await gmail(token, raw)
+      N(result.reason || 'Sample sent to ' + email)
+    } catch (e) {
+      N(e.message)
+    } finally {
+      B(false)
+    }
   }
   const valid =
     ready.length &&
@@ -224,6 +244,11 @@ function Composer({ students, p, api, email, close }) {
               >
                 Back
               </button>
+              {step === 2 && (
+                <button disabled={testing || !valid} onClick={test}>
+                  Send sample to myself
+                </button>
+              )}
               {step === 1 && (
                 <button className="primary" disabled={!valid} onClick={() => S(2)}>
                   Review emails
