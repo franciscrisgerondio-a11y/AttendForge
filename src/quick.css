@@ -2451,3 +2451,12 @@ body:has(.editor11) {
 @keyframes summitFlip {0%,49%,95%,100%{rotate:y 0deg;opacity:1}56%,87%{rotate:y 90deg;opacity:0}}
 @keyframes summitReport {0%,55%,89%,100%{opacity:0;transform:rotateY(-90deg)}62%,83%{opacity:1;transform:rotateY(0)}}
 @keyframes summitBars {0%,58%{transform:scaleY(.01)}66%,100%{transform:scaleY(1)}}
+
+/* Studio workbench */
+.editor11 .editTop { border-bottom:1px solid #c6d8d1; }
+.editor11 .quickPreview { background:radial-gradient(#15544920 1px,transparent 1px) 0 0/17px 17px,#e9f1ee; }
+.editor11 .previewTools { background:#fcfffe; box-shadow:0 2px 8px #12352d0a; padding:6px 10px; border:1px solid #cfdfd9; border-radius:14px; margin:6px 0 14px; }
+.editor11 .editSide .controls { scrollbar-width:thin; }
+.editor11 .editSide .controls > .studioEditor > .row:first-child { position:sticky; top:-1px; background:white; z-index:3; padding-block:8px; }
+.editor11 .deskOnly,.editor11 .inspectorSize,.editor11 .editGroups svg { display:none; }
+.editor11 .splitTools {touch-action:none;cursor:ns-resize}
