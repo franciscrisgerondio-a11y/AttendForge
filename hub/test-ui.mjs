@@ -785,7 +785,7 @@ export async function test(mf, origin, token, request) {
       first.on('request', trackSetup)
       await click('Create tracker', first)
       await first.getByLabel('Tracker name', { exact: true }).fill('Robotics Club')
-      const guided = !process.env.AF_SWITCH
+      const guided = await btn(first, 'Use defaults & review').isVisible()
       if (guided) await click('Use defaults & review', first)
       await first.getByLabel('Custom address (optional)').fill('robotics-club')
       await snap('name', first, first.getByLabel('Custom address (optional)'))
