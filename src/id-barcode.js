@@ -214,16 +214,18 @@ function alphabet(ratio, spread, edge = 0) {
   })
 }
 const models = new Map()
-function match(gray, start, step, table, guard) {
-  const scores = new Float32Array(table.length),
-    sample = new Float32Array(bins)
+// The scorer is synchronous and never returns the scratch arrays.
+const scores = new Float32Array(sentinel + 1),
+  sample = new Float32Array(bins)
+function match(gray, start, step, table, guard, fine = false) {
+  if (!guard) scores.fill(0)
   let top = 0,
     choice = -1,
     shift = 0
   for (
     let offset = guard ? -6 : -2;
     offset <= (guard ? 6 : 2);
-    offset += Math.abs(step) < 18 ? 0.5 : 1
+    offset += fine || Math.abs(step) < 18 ? 0.5 : 1
   ) {
     let sum = 0,
       sq = 0
@@ -242,7 +244,7 @@ function match(gray, start, step, table, guard) {
       const ref = table[c]
       for (let j = 0; j < bins; j++) dot += sample[j] * ref[j]
       const sim = dot / norm - (guard ? 0.001 : 0.03) * offset * offset
-      if (sim > scores[c]) scores[c] = sim
+      if (!guard && sim > scores[c]) scores[c] = sim
       if (sim > top) {
         top = sim
         choice = c
@@ -250,6 +252,7 @@ function match(gray, start, step, table, guard) {
       }
     }
   }
+  if (guard) return [choice, top, 0, shift]
   let other = 0
   for (let c = 0; c < table.length; c++) if (c !== choice) other = Math.max(other, scores[c])
   return [choice, top, top - other, shift]
@@ -257,9 +260,9 @@ function match(gray, start, step, table, guard) {
 // A Code 39 character has six narrow and three wide elements followed by
 // a narrow gap. Require both asterisks and a consistent character pitch.
 // Below 15 pixels per character similar patterns became indistinguishable.
-function fit(gray, left, right) {
+function fit(raw, left, right, sharpened) {
   const width = right - left
-  if (left < 7 || right > gray.length - 8) return
+  if (left < 7 || right > raw.length - 8) return
   for (const dir of [1, -1]) {
     const origin = dir === 1 ? left : right
     for (
@@ -268,48 +271,55 @@ function fit(gray, left, right) {
       count++
     ) {
       const pitch = width / (count - 1 / 14.5)
-      const spread = pitch < 17 ? 0.084 : pitch < 18 ? 0.083 : pitch < 23 ? 0.075 : 0.06
-      if (!models.has(spread))
-        models.set(
-          spread,
-          [0, 1, 2].map((edge) => alphabet(2.5, spread, edge)),
-        )
-      const [table, startTable, stopTable] = models.get(spread)
-      const step = pitch * dir
-      const first = match(gray, origin, step, startTable, true)
-      if (first[1] < 0.9) continue
-      const last = match(gray, origin + (count - 1) * step, step, stopTable, true)
-      if (last[1] < 0.9) continue
-      // The guard patterns must beat every data character too. A cropped ID
-      // can otherwise look like a shorter symbol ending on a similar digit.
-      const start = match(gray, origin + (step * first[3]) / bins, step, startTable, false)
-      const stop = match(gray, origin + step * (count - 1 + last[3] / bins), step, stopTable, false)
-      if (start[0] !== sentinel || stop[0] !== sentinel || start[2] < 0.035 || stop[2] < 0.035) continue
-      // Allow slight perspective distortion across the card. A competing symbol
-      // close to the winner disqualifies the entire reading.
-      curves: for (const curve of [0, -0.11, 0.11, -0.15, 0.15, -0.075, 0.075, -0.13, 0.13]) {
-        let text = '',
-          total = 0,
-          confidence = 1
-        for (let i = 1; i < count - 1; i++) {
-          const fraction = i / (count - 1)
-          const shift =
-            (first[3] * (1 - fraction) + last[3] * fraction) / bins +
-            curve * 4 * fraction * (1 - fraction)
-          const [ch, score, margin] = match(gray, origin + step * (i + shift), step, table, false)
-          if (ch === sentinel || ch < 0 || score < 0.91 || margin < 0.035) continue curves
-          text += Code39Reader.ALPHABET_STRING[ch]
-          total += score
-          confidence = Math.min(confidence, margin)
+      // Sharpening helps merged bars. Also retain the raw fit for already sharp
+      // symbols, without letting multiple fits count as separate votes.
+      for (let pass = 0; pass < (pitch < 17 ? 2 : 1); pass++) {
+        const gray = pass === 1 ? sharpened : raw
+        const spread =
+          pitch < 17 ? (pass === 1 ? 0.075 : 0.084) : pitch < 18 ? 0.083 : pitch < 23 ? 0.075 : 0.06
+        if (!models.has(spread))
+          models.set(
+            spread,
+            [0, 1, 2].map((edge) => alphabet(2.5, spread, edge)),
+          )
+        const [table, startTable, stopTable] = models.get(spread)
+        const step = pitch * dir
+        const first = match(gray, origin, step, startTable, true)
+        if (first[1] < 0.9) continue
+        const last = match(gray, origin + (count - 1) * step, step, stopTable, true)
+        if (last[1] < 0.9) continue
+        // The guard patterns must beat every data character too. A cropped ID
+        // can otherwise look like a shorter symbol ending on a similar digit.
+        const start = match(gray, origin + (step * first[3]) / bins, step, startTable, false)
+        const stop = match(gray, origin + step * (count - 1 + last[3] / bins), step, stopTable, false)
+        if (start[0] !== sentinel || stop[0] !== sentinel || start[2] < 0.035 || stop[2] < 0.035)
+          continue
+        // Allow slight perspective distortion across the card. A competing symbol
+        // close to the winner disqualifies the entire reading.
+        curves: for (const curve of [0, -0.11, 0.11, -0.15, 0.15, -0.075, 0.075, -0.13, 0.13]) {
+          let text = '',
+            total = 0,
+            confidence = 1
+          for (let i = 1; i < count - 1; i++) {
+            const fraction = i / (count - 1)
+            const shift =
+              (first[3] * (1 - fraction) + last[3] * fraction) / bins +
+              curve * 4 * fraction * (1 - fraction)
+            const [ch, score, margin] = match(gray, origin + step * (i + shift), step, table, false)
+            if (ch === sentinel || ch < 0 || score < 0.91 || margin < 0.035) continue curves
+            text += Code39Reader.ALPHABET_STRING[ch]
+            total += score
+            confidence = Math.min(confidence, margin)
+          }
+          if (total / (count - 2) > (pitch < 17 ? 0.973 : 0.965) && text === text.trim())
+            return { text, confidence }
         }
-        if (total / (count - 2) > (pitch < 17 ? 0.973 : 0.965) && text === text.trim())
-          return { text, confidence }
       }
     }
   }
 }
 // Locate alternating runs bounded by quiet margins on the scan line.
-function soft(gray) {
+function soft(gray, sharpened) {
   let start = -1,
     last = -1,
     changes = 0,
@@ -333,7 +343,7 @@ function soft(gray) {
           const left = l + 2,
             right = r - 2
 
-          const value = fit(gray, left, right)
+          const value = fit(gray, left, right, sharpened)
           if (value) return value
         }
       }
@@ -356,11 +366,19 @@ function blurred(image, lines) {
     const length = vertical ? height : width,
       step = vertical ? 4 * width : 4
     const gray = new Uint8ClampedArray(length),
+      sharp = new Uint8ClampedArray(length),
       votes = new Map()
     for (const y of lines[+vertical]) {
       for (let i = 0, j = 4 * y * (vertical ? 1 : width); i < length; i++, j += step)
         gray[i] = (data[j] + 2 * data[j + 1] + data[j + 2]) >> 2
-      const value = soft(gray)
+      // Restore small transitions lost to optical blur before symbol matching.
+      for (let i = 1; i < length - 1; i++) {
+        const v = gray[i]
+        sharp[i] = v + 0.4 * (2 * v - gray[i - 1] - gray[i + 1])
+      }
+      sharp[0] = gray[0]
+      sharp[length - 1] = gray[length - 1]
+      const value = soft(gray, sharp)
       if (value) {
         const tally = votes.get(value.text) || { rows: 0, strong: 0 }
         tally.rows++
@@ -469,11 +487,18 @@ function edgePass({ width, height, data }, lines, vertical) {
   if (!lines.length) return
   const length = vertical ? height : width
   const signal = new Float32Array(length)
+  let colored = false
   const votes = new Map()
   const sharpened = new Float32Array(length)
-  // Only use separated stripe rows, never three thresholds on one line.
-  for (let line = 0; line < lines.length; line += 3) {
-    const y = lines[line]
+  // Each stripe contributes a primary row followed by its two neighbors.
+  // Check neighboring rows only if the primary pass is inconclusive.
+  for (let line = 0; line < lines.length; line++) {
+    const primary = lines.length / 3
+    if (line >= primary && (!votes.size || votes.values().next().value >= 3)) break
+    const y =
+      lines[
+        line < primary ? line * 3 : 1 + Math.floor((line - primary) / 2) * 3 + ((line - primary) % 2)
+      ]
     let color = 0
     const step = vertical ? 4 * width : 4
     const base = 4 * y * (vertical ? 1 : width)
@@ -484,6 +509,7 @@ function edgePass({ width, height, data }, lines, vertical) {
       }
     }
     if (color < 2) continue
+    colored = true
     let v
     // Try a stronger separation for highly saturated stock flush with the ink.
     for (const flush of [false, true]) {
@@ -516,6 +542,106 @@ function edgePass({ width, height, data }, lines, vertical) {
     if (!v) continue
     votes.set(v, 1 + (votes.get(v) || 0))
     if (votes.size > 1) return
+  }
+  for (const [v, n] of votes) if (n >= 3) return v
+  if (colored) {
+    const value = readColorBand({ data, width, height }, lines, vertical)
+    if (!votes.size || votes.has(value)) return value
+  }
+}
+// Recover a neutral symbol printed against colored stock when blur merges
+// narrow runs. Chroma locates the paper boundaries, not any individual digit.
+function colorFit(signal, left, right) {
+  const width = right - left
+  for (const dir of [1, -1]) {
+    const origin = dir === 1 ? left : right
+    for (
+      let count = Math.max(5, Math.ceil(width / 34));
+      count <= Math.min(32, width / 16 + 0.2);
+      count++
+    ) {
+      const pitch = width / (count + 1 / 13)
+      const step = pitch * dir
+      const spread = pitch < 20 ? 0.081 : pitch < 24 ? 0.068 : 0.054
+      const key = 'ink' + spread
+      if (!models.has(key))
+        models.set(
+          key,
+          [0, 1, 2].map((edge) => alphabet(2, spread, edge)),
+        )
+      const [table, a, b] = models.get(key)
+      // Estimate character width at each end, then follow a smooth change
+      // in width across the label. Both guards must beat all data symbols.
+      for (const slope of [0.07, 0, -0.07]) {
+        const p0 = step * (1 + slope),
+          p1 = step * (1 - slope)
+        const first = match(signal, origin, p0, a, true, true)
+        if (first[1] < 0.9) continue
+        const end = origin + step * (count - 1 / 13) - (p1 * 12) / 13
+        const last = match(signal, end, p1, b, true, true)
+        if (last[1] < 0.9) continue
+        const x0 = origin + (p0 * first[3]) / bins,
+          x1 = end + (p1 * last[3]) / bins
+        const start = match(signal, x0, p0, a, false, true),
+          stop = match(signal, x1, p1, b, false, true)
+        if (start[0] !== sentinel || stop[0] !== sentinel || start[2] < 0.035 || stop[2] < 0.035)
+          continue
+        const avg = (x1 - x0) / (count - 1)
+        curves: for (const bend of [slope, slope + 0.015, slope - 0.015]) {
+          let text = '',
+            total = 0
+          for (let i = 1; i < count - 1; i++) {
+            const t = i / (count - 1)
+            const x = x0 + avg * i * (1 + bend * (1 - t))
+            const dx = avg * (1 + bend * (1 - 2 * t - 1 / (count - 1)))
+            const [ch, score, d] = match(signal, x, dx, table, false, true)
+            if (ch < 0 || ch === sentinel || score < 0.91 || d < 0.04) continue curves
+
+            text += Code39Reader.ALPHABET_STRING[ch]
+            total += score
+          }
+          if (total / (count - 2) > 0.965 && text === text.trim()) return text
+        }
+      }
+    }
+  }
+}
+function readColorBand(image, lines, vertical) {
+  const { data, width, height } = image
+  const length = vertical ? height : width,
+    step = vertical ? 4 * width : 4
+  const signal = new Float32Array(length)
+  const votes = new Map()
+  for (let i = 0; i < lines.length; i += 3) {
+    let last = -1,
+      bounds = [],
+      flips = 0,
+      prev = 0
+    for (let x = 0, j = lines[i] * 4 * (vertical ? 1 : width); x < length; x++, j += step) {
+      const hi = Math.max(data[j], data[j + 1], data[j + 2]),
+        sat = hi - Math.min(data[j], data[j + 1], data[j + 2])
+      signal[x] = hi + 0.3 * sat
+      const d = signal[x] - signal[x - 1]
+      if (Math.abs(d) > 4) {
+        if (d * prev < 0) flips++
+        prev = d
+      }
+      if (sat > 65) {
+        if (flips >= 28 && last >= 6 && x - last > 80 && x - last < 450 && x < length - 6) {
+          bounds.push([last, x])
+        }
+        last = x
+        flips = 0
+      }
+    }
+    for (const [l, r] of bounds) {
+      const v = colorFit(signal, l, r)
+      if (v) {
+        votes.set(v, 1 + (votes.get(v) || 0))
+        if (votes.size > 1) return
+        break
+      }
+    }
   }
   for (const [v, n] of votes) if (n >= 3) return v
 }
