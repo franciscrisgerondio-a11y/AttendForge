@@ -530,13 +530,29 @@ export class Hub extends DurableObject {
   current() {
     const date = day()
     if (this.totals?.day !== date) {
-      this.totals = this.one('SELECT * FROM usage WHERE day=?', date) || {
-        day: date,
-        requests: 0,
-        reads: 0,
-        writes: 0,
-      }
-      this.ceiling = { ...this.totals }
+      const last = this.totals
+      const saved = this.one('SELECT * FROM usage ORDER BY day DESC LIMIT 1')
+      const heads = this.oldMeter
+        ? []
+        : ['activity', 'claim_pages'].map((table) => {
+            const row = this.one('SELECT meter FROM ' + table + ' ORDER BY seq DESC LIMIT 1')
+            return row?.meter && JSON.parse(row.meter)
+          })
+      const newest = [last, saved, ...heads]
+        .filter((x) => x && x.day <= date)
+        .sort((a, b) => b.day.localeCompare(a.day) || b.writes - a.writes || b.requests - a.requests)[0]
+      this.previous =
+        newest &&
+        newest.day < date &&
+        (!saved ||
+          newest.day !== saved.day ||
+          newest.writes > saved.writes ||
+          newest.requests > saved.requests)
+          ? newest
+          : null
+      this.totals = newest?.day === date ? newest : { day: date, requests: 0, reads: 0, writes: 0 }
+      this.resumed = !last && newest?.day === date
+      this.hasRow = saved?.day === date
     }
     return { ...this.totals, bytes: this.ctx.storage.sql.databaseSize }
   }
