@@ -1943,30 +1943,13 @@ body:has(.editor11) {
   color: var(--ink);
   color-scheme: dark;
 }
-.afSpace.Dark
-  :is(
-    header,
-    footer,
-    button:not(.afMain),
-    a,
-    input,
-    select,
-    .afExample,
-    article,
-    .afTools label,
-    dialog
-  ) {
+.afSpace.Dark :is(header, .afTools label, .afExample, dialog) {
   background: var(--paper);
   color: var(--ink);
   border-color: var(--line);
 }
-.afSpace.Dark :is(h1, h2, h3, strong, small, p, span, .afIdentity, .afKicker) {
-  color: inherit;
-}
-.afSpace.Dark .afMain {
-  background: #057168;
-  color: white;
-}
+.afSpace.Dark :is(.afIdentity, .afHelp, footer button) { color: var(--ink) }
+.afSpace.Dark :is(.storyHeading small, footer) { color: var(--muted) }
 @media (max-width: 760px) {
   .editor11 .editTop > div > svg,
   .editor11 .editTop small {
@@ -2457,7 +2440,6 @@ body:has(.editor11) {
 .editor11 .quickPreview { background:radial-gradient(#15544920 1px,transparent 1px) 0 0/17px 17px,#e9f1ee; }
 .editor11 .previewTools { background:#fcfffe; box-shadow:0 2px 8px #12352d0a; padding:6px 10px; border:1px solid #cfdfd9; border-radius:14px; margin:6px 0 14px; }
 .editor11 .editSide .controls { scrollbar-width:thin; }
-.editor11 .editSide .controls > .studioEditor > .row:first-child { position:sticky; top:-1px; background:white; z-index:3; padding-block:8px; }
 .editor11 .deskOnly,.editor11 .inspectorSize,.editor11 .editGroups svg { display:none; }
 .editor11 .splitTools {touch-action:none;cursor:ns-resize}
 @media(min-width:1080px){
@@ -2513,7 +2495,8 @@ body:has(.editor11) {
 .timingRack .stack {padding-top:12px}
 .timingRack input[type=range] {accent-color:#006856;width:100%;min-height:28px;cursor:pointer}
 .timingRack label {font-variant-numeric:tabular-nums}
-.motionDesk .profileGrid {max-height:256px;overflow:auto;padding:4px}
+.motionDesk .profileGrid {grid-auto-rows:minmax(min-content,auto);padding:2px}
+.motionDesk .profileGrid button {min-height:70px; height:auto;align-content:center;padding:10px}
 .sampleLens {height:140px;background:#16372f;position:relative;border-radius:14px}
 .partTabs {display:flex;flex-wrap:wrap;gap:6px}
 .partTabs button[aria-pressed=true]{background:#006856;color:white}
@@ -2528,3 +2511,15 @@ body:has(.editor11) {
 }
 .editor11 .editGroups button:focus-visible {outline:3px solid #ffcf6e;outline-offset:-3px}
 .editor11 .previewTools select {max-width:100%}
+
+/* Keep the inspector title flush with the scrollport. */
+.editor11 .editSide .controls { padding-top: 0; scroll-padding-top: 74px }
+.editor11 .controls > .studioEditor > .row:first-child {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 4;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.editor11 .studioEditor h3 svg { color: var(--ink) }
