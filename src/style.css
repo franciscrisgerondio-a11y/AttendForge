@@ -2880,15 +2880,9 @@ dialog:has(.searchPanel) {
 .track :is(.attendanceSummary h2,.trendTitle) { font-size:1.1rem; margin:0; letter-spacing:-.02em; }
 .track .attendanceSummary .metric { float:right; margin:0; }
 .track .attendanceSummary strong { font-size:clamp(24px,2.3vw,36px); line-height:1.2; }
-.track .targetKey { display:flex; align-items:center; gap:6px; }
-.targetKey::before { content:""; width:22px; border-top:2px dashed currentColor; }
 .track .chart { gap:0; background-image:none; }
 .track .chart > div { position:relative; grid-template-rows:auto 100px 18px; }
 .track .chart > div b { align-self:end; margin-block:0; max-width:88px; }
-.track .chart > div::after {
-  content:""; position:absolute; inset-inline:0; bottom:calc(24px + var(--goal));
-  border-top:2px dashed currentColor; opacity:.8; pointer-events:none;
-}
 @media (max-width: 600px) {
   .track .attendanceSummary .metric { width:26px; height:26px; }
   .track .attendanceSummary .metric svg { width:16px; }
