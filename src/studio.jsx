@@ -117,7 +117,7 @@ function Mini({ p }) {
             <div key={n}>
               <i />
               {n}
-              <em>{['Present', 'Students', 'Absent'][i]}</em>
+              <em>{['Present', 'Members', 'Absent'][i]}</em>
             </div>
           ))}
         </div>
@@ -879,7 +879,7 @@ export function Studio({
               {select('icons')}
               {select('navIcons')}
               <small>
-                Decorative and pixel typefaces apply to headings. Student records retain readable text.
+                Decorative and pixel typefaces apply to headings. Member records retain readable text.
               </small>
             </>,
           )}

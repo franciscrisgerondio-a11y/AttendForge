@@ -427,7 +427,7 @@ export function Roles({ p, set, preview, live = false }) {
           </div>
           {Object.entries(rights).map(([name, list]) => (
             <fieldset key={name}>
-              <legend>{name}</legend>
+              <legend>{name === 'Students' ? 'Members' : name}</legend>
               {name === 'Administration' && r.scope !== 'All' ? (
                 <small>Requires institution-wide access.</small>
               ) : (
@@ -445,7 +445,7 @@ export function Roles({ p, set, preview, live = false }) {
               {[
                 ['trend', 'Attendance trend'],
                 ['groups', 'Group performance'],
-                ['students', 'Students below target'],
+                ['students', 'Members below target'],
               ].map(([k, l]) => (
                 <Toggle
                   key={k}
