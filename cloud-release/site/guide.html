@@ -39,7 +39,7 @@ pre{font: .87em/1.6 monospace;white-space:pre-wrap}
 @media(max-width:900px){nav{grid-template-columns:1fr 1fr}}
 @media screen and (max-width:660px){nav{grid-template-columns:1fr}.phone{float:none;width:min(100%,275px);margin:1em auto}.meta a{white-space:nowrap}body{font-size:15px}}
 @media screen and (prefers-color-scheme:dark){:root{--ink:#f2f8f4;--teal:#81e6ca;--line:#3d5953;--paper:#142825;--bg:#091b19;--soft:#1c3834;--dim:#bfd5cd}}
-@page{size:A4;margin:16mm 17mm 18mm;@bottom-left{content:'AttendForge   /   4.3.5';font:9pt inter;color:#435f59}@bottom-right{content:counter(page);font:9pt inter;color:#006353}}
+@page{size:A4;margin:16mm 17mm 18mm;@bottom-left{content:'AttendForge   /   4.3.6';font:9pt inter;color:#435f59}@bottom-right{content:counter(page);font:9pt inter;color:#006353}}
 @media print{
 body{padding:0;background:white;font:11pt/1.42 inter,Arial,sans-serif}
 header,article{border:none;margin:0;padding:0}
@@ -58,7 +58,7 @@ nav h2{font-size:11pt}.phone{width:33%}.wide{width:86%}.wide img{max-height:250p
       <path d="M5 27 15 7H21L28 21 24 25 18 13 11 27Z" fill="#fff" />
       <path d="M14 23L17 20 20 23 29 13 32 16 20 29Z" fill="#ffcf6e" />
     </svg>
-AttendForge <span>4.3.5</span></div>
+AttendForge <span>4.3.6</span></div>
 <h1>Attendance guide</h1>
 <p>Start with a <a href="#first">practice check-in</a>, <a href="#claim">get your QR</a> or <a href="#scanner">run the door</a>. If something goes wrong, go to <a href="#fix">troubleshooting</a>. Examples use fictional records.</p>
 <p class="screen">Use Find in your browser to search this guide. Save the HTML file to read it offline, or print individual chapters for your team.</p>
@@ -484,13 +484,13 @@ Member ID,Member Name,Group,QR email
 <ol>
 <li>Schedule a quiet window. Stop new scans, synchronize every device, unlock any prepared scanners and resolve pending work. Verify totals online and save a current encrypted backup for each tracker.</li>
 <li>Keep the original configured operator folder intact. Locate <strong>wrangler.json</strong> and <strong>site/config.js</strong>. Record the existing website address, Worker name, Cloudflare account and Firebase project.</li>
-<li>Download <strong>AttendForge-4.3.5-Cloud.zip</strong>. Extract it into a new folder on the operator computer. Keep Node.js 24 available and use a connection that can reach Cloudflare.</li>
+<li>Download <strong>AttendForge-4.3.6-Cloud.zip</strong>. Extract it into a new folder on the operator computer. Keep Node.js 24 available and use a connection that can reach Cloudflare.</li>
 </ol>
 <h3>Run the update</h3>
 <p>On Windows, open <strong>Update-Windows.cmd</strong> in the new folder. On macOS or Linux, open a terminal there and run <strong>node update.mjs</strong>. When prompted, select the original configured folder. Sign in to the correct Cloudflare account if asked.</p>
 <p>Verify the displayed Worker and Firebase project. Stop on a mismatch or missing settings. Confirm the deployment and read the final checks. Preserve the newly configured folder for the next update.</p>
 <h3>Verify the same site</h3>
-<p>Open the existing URL online. Check <strong>4.3.5</strong> in My trackers and open Guide. Confirm owner and staff access, a known roster entry and a previous session. Test one practice scan on a second device, then test offline synchronization before resuming operations.</p>
+<p>Open the existing URL online. Check <strong>4.3.6</strong> in My trackers and open Guide. Confirm owner and staff access, a known roster entry and a previous session. Test one practice scan on a second device, then test offline synchronization before resuming operations.</p>
 <aside><b>If deployment fails</b>Keep both folders. Check the account, Worker name, bindings and secret names. If necessary, use the Worker’s Deployments history to roll back to a known compatible version. A code rollback does not reverse database edits. Do not create a second service to repair the first.</aside>
 </article>
 <article id="host"><div class="meta">26 &nbsp; / &nbsp; Operators<a href="#top">Contents ↑</a></div><h2>Host a shared site</h2>
