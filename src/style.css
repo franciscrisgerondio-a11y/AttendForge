@@ -3247,3 +3247,380 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
 .track .afRecovery .btn:focus-within {outline:2px solid var(--accent);outline-offset:3px}
 .track .recoveryPreview {border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:var(--curve);padding:16px}
 .track .afRecovery progress {max-width:100%;accent-color:var(--accent)}
+
+/* Guided shared tracker setup */
+dialog.afSetup[open] {
+  width: min(900px, 95vw);
+  max-height: 94dvh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  --pad: clamp(16px, 3vw, 32px);
+  animation: afArrive 0.2s ease-out;
+}
+.afSetup > .modalhead,
+.afSteps,
+.afSetupActions {
+  flex: none;
+  padding: 16px var(--pad);
+  margin: 0;
+  position: static;
+}
+.afSetup > .modalhead h2 {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.afSteps,
+.afSteps li,
+.afSteps b,
+.afSetupActions,
+.afHours,
+.afReview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.afSteps {
+  padding-top: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 600;
+}
+.afSteps li:not(:last-child) {
+  flex: 1;
+}
+.afSteps li:not(:last-child):after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.afSteps b {
+  justify-content: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: var(--page);
+  transition: background 0.2s;
+}
+.afSteps li[aria-current] {
+  color: var(--accent);
+}
+.afSteps li[aria-current] b,
+.afLooks button[aria-pressed='true'] span:last-child svg {
+  color: white;
+  background: var(--accent);
+}
+.afSteps [data-done='true'] b {
+  color: #086554;
+  background: #d9f6ea;
+}
+.afPane {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px var(--pad);
+  scroll-padding: 16px;
+  min-height: 0;
+}
+.afContent {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  animation: afForward 0.18s ease-out;
+  --enter: 12px;
+}
+.afContent[data-back='true'] {
+  --enter: -12px;
+}
+.afContent > h3 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.045em;
+  outline: none;
+}
+.afContent > p,
+.afRole small,
+.afReview div div,
+.afHours {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.afContent > p {
+  margin: 6px 0 18px;
+}
+.afContent > h4 {
+  margin: 18px 0 9px;
+}
+.afSplit h4 {
+  margin: 0;
+}
+.afContent > details {
+  margin-top: 17px;
+}
+.afContent > details > summary {
+  padding: 8px 0;
+}
+.afLooks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.afLooks button {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  transition: border-color 0.15s;
+}
+.afLooks button:hover,
+.afLooks button[aria-pressed='true'],
+.afCanvas button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.afLooks button span:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  min-height: 41px;
+}
+.afLooks button span:last-child svg {
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  animation: afArrive 0.18s ease-out;
+}
+.afArt {
+  display: grid;
+  place-items: center;
+  height: 68px;
+  background:
+    radial-gradient(circle 10px at 77% 27%, #ffffffcc 97%, transparent),
+    radial-gradient(ellipse 70% 81% at 0% 114%, #ffffff89 98%, transparent),
+    radial-gradient(ellipse 76% 85% at 90% 125%, hsl(var(--hue) 45% 74% / 0.48) 98%, transparent),
+    hsl(var(--hue) 76% 92%);
+  color: hsl(var(--hue) 61% 34%);
+}
+.afArt svg {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1.6;
+}
+.afHours {
+  margin-top: 18px;
+}
+.afSetupActions {
+  justify-content: flex-end;
+  background: var(--page);
+  border-top: 1px solid var(--line);
+}
+.afSetupActions button:first-child:not(:only-child) {
+  margin-right: auto;
+}
+.afSetupActions button,
+.afCanvas button {
+  min-height: 44px;
+}
+.afSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr);
+  gap: 24px;
+  align-items: start;
+}
+.afSplit > * {
+  min-width: 0;
+}
+.afCanvas {
+  background: var(--page);
+  border-radius: 14px;
+  padding: 12px;
+}
+.afCanvas > .row {
+  justify-content: center;
+}
+.afSample {
+  margin: 12px 0;
+  background: var(--paper);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.afSample .viewport {
+  height: clamp(240px, 39dvh, 410px);
+}
+.afSample .viewportinner {
+  overflow: hidden;
+  transition: background 0.22s;
+}
+.afReveal {
+  display: none;
+}
+.afRole,
+.afReview {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.afRole small {
+  display: block;
+  margin-top: 3px;
+}
+.afReview {
+  justify-content: space-between;
+}
+.afReview button,
+.afGroup button {
+  flex: none;
+}
+.afGroup {
+  animation: afForward 0.2s ease-out;
+}
+.afGroup input {
+  min-width: 0;
+  flex: 1;
+}
+.afContent .afPublish {
+  margin-top: 14px;
+}
+
+.afLaunchDone {
+  animation: afArrive 0.24s ease-out;
+}
+@media (max-width: 660px) {
+  dialog.afSetup[open] {
+    height: 100dvh;
+    width: 100%;
+    max-height: 100dvh;
+    max-width: 100%;
+    border-radius: 0;
+    margin: 0;
+    --pad: 16px;
+  }
+  .afSetup > .modalhead {
+    padding-block: 10px;
+  }
+  .afSetup > .modalhead h2,
+  .afContent > h3 {
+    font-size: 19px;
+  }
+  .afPane {
+    flex: 1;
+    padding-block: 17px;
+  }
+  .afSteps li:not([aria-current]) span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .afSteps,
+  .afSteps li {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .afSteps li[aria-current] {
+    white-space: nowrap;
+  }
+  .afLooks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .afArt {
+    height: 52px;
+  }
+  .afArt svg {
+    width: 35px;
+    height: 35px;
+  }
+  .afLooks button span:last-child {
+    min-height: 35px;
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  .afSplit {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .afSetupActions {
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .afSetupActions button {
+    font-size: 13px;
+    padding: 7px 10px;
+    min-width: 0;
+  }
+  .afContent input,
+  .afContent select {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .afReveal {
+    display: flex;
+    width: 100%;
+  }
+  .afReveal[aria-expanded='true'] {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .afSetupActions button svg {
+    display: none;
+  }
+  .afSetupActions button {
+    padding-inline: 7px;
+  }
+}
+@keyframes afForward {
+  from {
+    opacity: 0.4;
+    transform: translateX(var(--enter, 6px));
+  }
+}
+@keyframes afArrive {
+  from {
+    opacity: 0.4;
+    transform: scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.afSetup[open],
+  .afSetup *,
+  .afLaunchDone {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.afContent h4 small{display:inline}
+.afSetupActions>button:first-child{margin-right:auto}
+.afSetupActions>span{display:contents}
+.afSetupActions>span button{margin-left:auto}
+.afCanvas .afReveal[aria-expanded=false]{display:flex}
+.afSetup .afContent>details{margin-bottom:0}
+:is(.afSpace.Dark,.quickBoard.Dark,.quickHome.Dark) ~ dialog.afSetup{
+ color-scheme:dark;--paper:#162825;--page:#101b1b;--ink:#eef9f6;--muted:#bad2cb;--line:#507369;--accent:#007461;color:var(--ink);background:var(--paper)
+}
+:is(.afSpace.Dark,.quickBoard.Dark,.quickHome.Dark) ~ .afSetup .afSteps li[aria-current]{color:#95efcc}
+:is(.afSpace.Dark,.quickBoard.Dark,.quickHome.Dark) ~ .afSetup .afLooks button[aria-pressed=true]{outline:2px solid #95efcc}
+
+.afSample[data-phone=true]{max-width:392px;margin-inline:auto}
+.afContent>.afSplit>.stack input[type=color]{width:100%;height:44px;border-radius:8px;padding:4px}
+.afSetup .afPane .afContent>.afSplit>.stack input[type=file]{max-width:100%}
+.afSetup .afContent .afPublish{overflow-wrap:anywhere}
+.afSetup .afPane:has(#afSetupError){display:flex;flex-direction:column}
+.afSetup #afSetupError{position:sticky;bottom:0;background:var(--paper);color:var(--ink);border-left:4px solid #d78917;padding:10px}
+@media(max-width:660px){
+ dialog.afSetup[open]{height:var(--keyboard-height,100dvh);top:var(--keyboard-top,0px);bottom:auto}
+ .afSetup .afPermissions[open]{border-top:1px solid var(--line);padding:8px 0}
+}
+@media(max-height:480px){.afSetup>.modalhead{padding-block:3px}.afSteps{padding-bottom:6px}.afSetupActions{padding-block:5px}.afPane{padding-block:10px}}
