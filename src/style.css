@@ -2933,3 +2933,9 @@ dialog:has(.searchPanel) {
 .motionBanner i {position:absolute;inset:-70%;background:linear-gradient(110deg,transparent 39%,#fff7 50%,transparent 61%);animation:skySlide 7s infinite alternate}
 .motionBanner i[data-pattern="2"] {background:radial-gradient(#fffa 2px,transparent 3px) 0 0/48px 48px;animation-duration:28s}
 .motionBanner i[data-pattern="3"] {background:radial-gradient(ellipse,#69ffc7aa,transparent 53%),linear-gradient(65deg,#be60ff88,transparent)}
+.filmLogo {display:block;flex:none;width:36px;height:36px;background-size:2400% 100%;animation:logoReel 2s steps(24) infinite}
+@keyframes logoReel {to{background-position:calc(100% * 24 / 23) 0}}
+@keyframes skySlide {from{transform:translateX(-25%)}to{transform:translateX(25%)}}
+@keyframes afFloat {50%{transform:translateY(-4px)}}
+@keyframes afBreathe {50%{transform:scale(.9)}}
+@keyframes afSpin {50%{transform:rotateY(180deg)}to{transform:rotateY(360deg)}}
