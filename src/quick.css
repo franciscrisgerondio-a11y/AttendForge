@@ -2705,4 +2705,8 @@ dialog.templateDialog .modalhead {
     background: #402f16;
     color: #ffe1a8;
   }
+  .hubBar.Dark ~ .afPending { background: #392b12; color: #ffe6ad }
+  .hubBar.Dark ~ .afPending button { background: #503b17; color: #ffe6ad; border-color: #c69b53 }
+  .hubBar.Dark ~ .afPending button:hover:enabled { background: #654a1e }
+  body:has(.hubBar.Dark, .hubOffline.Dark) { background: #101b1b }
 }
