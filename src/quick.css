@@ -2307,3 +2307,28 @@ body:has(.editor11) {
   .afSpace .passDemo .summitSky { width:calc(100% + 130px); left:-65px; height:calc(100% + 90px); top:-12px; mask-image:linear-gradient(transparent,#000 18%); }
   .afWelcome .passDemo .passStage { padding-top:42px }
 }
+@media(prefers-reduced-motion:no-preference){
+  .passDemo[data-still=false] .passFlight { animation:summitFlight 9s infinite ease-in-out }
+  .passDemo[data-still=false] .passFace i { animation:summitScan 9s infinite linear }
+  .passDemo[data-still=false] .passFace:after { animation:summitShine 9s infinite ease-in-out }
+  .passDemo[data-still=false] .sunrise { animation:summitRise 9s infinite ease-in-out }
+  .passDemo[data-still=false] .cloudBank { animation:summitCloud 9s infinite linear }
+  .passDemo[data-still=false] .flight { animation:summitBirds 9s infinite linear }
+  .passDemo[data-still=false] .treeLine { animation:summitTrees 9s infinite ease-in-out }
+  .passDemo[data-still=false][data-phase="3"] .passCount b { animation:countLift .46s cubic-bezier(.18,.9,.25,1.5) both }
+  .passDemo[data-running=false] *, .passDemo[data-running=false] .passFace:after { animation-play-state:paused!important }
+  .afSpace .passDemo button:active { transform:scale(.965) }
+}
+@keyframes summitFlight {
+  0%,100% { transform:translateY(4px) rotateZ(-1deg) }
+  20%,38% { transform:translateY(-10px) rotateZ(-7deg) rotateY(12deg) scale(1.06) }
+  49% { transform:translateY(-15px) rotateZ(-4deg) }
+  73% { transform:translateY(0) rotateZ(1deg) rotateY(9deg) }
+}
+@keyframes summitScan {0%,20%,39%,100%{opacity:0} 21%{opacity:1;transform:translateY(0)} 38%{opacity:1;transform:translateY(105px)}}
+@keyframes summitShine {0%,52%{transform:translateX(-110%)} 73%,100%{transform:translateX(110%)}}
+@keyframes summitRise {0%,100%{transform:translateY(42px)} 60%{transform:translateY(-17px)}}
+@keyframes summitCloud {0%{transform:translateX(-120px);opacity:0} 22%,70%{opacity:.45}100%{transform:translateX(120px);opacity:0}}
+@keyframes summitBirds {0%{transform:translate(0,60px);opacity:0} 22%,82%{opacity:1}100%{transform:translate(510px,-55px);opacity:0}}
+@keyframes summitTrees {50%{transform:translate(-23px,9px)}}
+@keyframes countLift {from{opacity:.3;transform:translateY(5px) scale(.88)}}
