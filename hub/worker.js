@@ -218,13 +218,13 @@ export class Hub extends DurableObject {
     return { ...v, bytes: this.ctx.storage.sql.databaseSize }
   }
   saveDesign(project) {
-    const easy=project.studio?.easy
-    this.set('bannerVideo',easy?.film||'')
-    if(easy?.film){
-      const {film,...rest}=easy
-      project={...project,studio:{...project.studio,easy:rest}}
+    const easy = project.studio?.easy
+    this.set('bannerVideo', easy?.film || '')
+    if (easy?.film) {
+      const { film, ...rest } = easy
+      project = { ...project, studio: { ...project.studio, easy: rest } }
     }
-    this.set('configuration',project)
+    this.set('configuration', project)
   }
   start(u, tid, body) {
     this.init()
@@ -479,8 +479,8 @@ export class Hub extends DurableObject {
             )
           }
           if (a === 'profile' || a === 'accept') {
-            const film=this.get('bannerVideo')
-            if(film&&p.studio?.easy)p.studio.easy.film=film
+            const film = this.get('bannerVideo')
+            if (film && p.studio?.easy) p.studio.easy.film = film
             return {
               data: {
                 ...snapshot(p),
