@@ -1,3 +1,4 @@
+import { scanTiming } from './scan-feedback.js'
 // Keep each person's events ordered. Stop on uncertain delivery, preserving the same receipt IDs.
 export async function drainQueue(box, send, persist, connected = () => true) {
   const pending = [],
