@@ -5,7 +5,7 @@ import { seal, unseal } from './scanner.jsx'
 import { Field, Toggle, save } from './ui.jsx'
 import { check, summary, id, validRoles } from './model.js'
 import { quota } from './policy.js'
-export async function allRows(api, body, active = () => true) {
+export async function allRows(api, body, active = () => true, onRevision) {
   let data = [],
     cursor = 0,
     revision
@@ -19,6 +19,7 @@ export async function allRows(api, body, active = () => true) {
     revision = page.revision
     cursor = page.cursor
   } while (cursor)
+  onRevision?.(revision)
   return data.sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name))
 }
 export async function archive(api, progress = () => {}) {
