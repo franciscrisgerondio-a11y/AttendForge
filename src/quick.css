@@ -2692,4 +2692,7 @@ dialog.templateDialog .modalhead {
     color: var(--ink);
     border-color: var(--line);
   }
+  .hubBar.Dark { background: #0d1e1b; border-bottom: 1px solid var(--line) }
+  .hubBar.Dark button { background: var(--paper); color: var(--ink) }
+  .hubBar.Dark button:enabled:hover { background: #24473f; border-color: #87e5cb }
 }
