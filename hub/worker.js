@@ -556,32 +556,21 @@ export class Hub extends DurableObject {
     }
     return { ...this.totals, bytes: this.ctx.storage.sql.databaseSize }
   }
-  usage() {
-    const t = this.current()
-    t.requests++
-    t.reads += this.reads
-    t.writes += this.writes
-    // Reserve blocks before returning results. Eviction forfeits only unused
-    // space in the last block. No per-view upsert or per-device counter.
-    if (['requests', 'reads', 'writes'].some((k) => t[k] > this.ceiling[k])) {
-      const fresh = !this.ceiling.requests
-      t.writes += fresh ? 2 : 1
-      this.ceiling = {
-        requests: Math.max(t.requests + 127, this.ceiling.requests),
-        reads: Math.max(t.reads + 15999, this.ceiling.reads),
-        writes: Math.max(t.writes + 127, this.ceiling.writes),
+  usage(requests = 1, readOnly = false) {
+    let t = this.snapshot(requests)
+    if (this.writes && !readOnly) {
+      if (this.pageWrites !== t.writes) {
+        if (!this.pageWrites) this.rollover()
+        t = this.snapshot(requests, this.hasRow ? 1 : 2)
+        this.writeMeter(t)
+        this.hasRow = true
       }
-      this.q(
-        'INSERT INTO usage VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=excluded.requests,reads=excluded.reads,writes=excluded.writes',
-        t.day,
-        this.ceiling.requests,
-        this.ceiling.reads,
-        this.ceiling.writes,
-      )
+      this.previous = null
     }
+    this.pageWrites = 0
     this.totals = t
     this.reads = this.writes = 0
-    return t
+    return { ...t, bytes: this.ctx.storage.sql.databaseSize }
   }
   saveDesign(project) {
     const easy = project.studio?.easy
