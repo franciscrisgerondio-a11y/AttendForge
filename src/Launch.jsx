@@ -1,17 +1,18 @@
 import React from 'react'
 import { normalized, validate } from './model.js'
-import { applyPreset, checkTheme } from './theme-engine.js'
+import { catalog, buildLook } from './catalog.js'
+import { checkTheme } from './theme-engine.js'
 import { snapshot, byId } from './themes.js'
 import { CheckCircle2, AlertTriangle } from 'lucide-react'
 
-const presets = [
-  ['Classroom', 'clay', 'Daily attendance'],
-  ['University', 'swiss', 'Subject attendance'],
-  ['Workplace', 'material', 'Time in / out'],
-  ['Event', 'aurora', 'Event check-in'],
-  ['Community', 'paper', 'Organization'],
-  ['Club', 'bento', 'Organization'],
-]
+const starters = [
+  ['Classroom', 'Classroom', 'Daily attendance'],
+  ['University', 'University', 'Subject attendance'],
+  ['Workplace', 'Summit', 'Time in / out'],
+  ['Event', 'Conference', 'Event check-in'],
+  ['Community', 'Guestbook', 'Organization'],
+  ['Club', 'Club', 'Organization'],
+].map(([name, template, type]) => [name, catalog.find((t) => t.name === template), type])
 export function Starter({ p, update, shared = false }) {
   return (
     <details className="starter">
@@ -22,12 +23,14 @@ export function Starter({ p, update, shared = false }) {
           : 'Choose a theme and attendance defaults. This replaces current style and schedule settings.'}
       </p>
       <div className="presetGrid">
-        {presets.map(([name, id, type]) => (
+        {starters.map(([name, template, type]) => (
           <button
-            key={id}
-            aria-pressed={p.studio.id === id}
+            key={template.id}
+            aria-pressed={
+              p.studio.id === template.base && p.layout === template.layout && p.nav === template.nav
+            }
             onClick={() => {
-              const design = snapshot(applyPreset(p, id))
+              const design = snapshot(buildLook(p, template))
               const allDay = ['Organization', 'Event check-in'].includes(type)
               update(
                 shared
@@ -45,7 +48,7 @@ export function Starter({ p, update, shared = false }) {
               )
             }}
           >
-            <i style={{ background: byId(id).brand }} />
+            <i style={{ background: byId(template.base).brand }} />
             {name}
           </button>
         ))}
@@ -96,7 +99,7 @@ export function Checklist({ p, doc }) {
       <dl>
         {[
           ['Tracker', p.title],
-          ['Design', byId(p.studio.id)?.name || 'Original'],
+          ['Design', p.layout + ' · ' + p.mode],
           ['Roster', doc ? doc.people.length + ' members' : 'Add or import in Members after publishing'],
           ['Groups', normalized(p).groups.join(', ')],
           ['Staff', p.roles.filter((r) => r.enabled).length + ' roles enabled'],
