@@ -271,3 +271,102 @@ const Scenery = React.memo(function Scenery({ scene }) {
     </svg>
   )
 })
+function Deck({ pinned, items, open, tr, prefs, update }) {
+  const start = useRef(null),
+    swiped = useRef(false)
+  const pos = Math.max(
+      0,
+      items.findIndex((i) => i.tid === prefs.front),
+    ),
+    item = items[pos]
+  function move(d) {
+    update({ front: items[(pos + d + items.length) % items.length].tid })
+  }
+  return (
+    <div
+      className="afDeck"
+      role="group"
+      aria-label={tr(pinned ? 'Pinned trackers' : 'Quick access')}
+      onKeyDown={(e) => {
+        if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          e.preventDefault()
+          move(e.key === 'ArrowLeft' ? -1 : 1)
+        }
+      }}
+    >
+      <div
+        className="afFan"
+        data-size={Math.min(items.length, 3)}
+        onTouchStart={(e) => {
+          swiped.current = false
+          start.current = e.touches[0]
+        }}
+        onTouchEnd={(e) => {
+          const a = start.current,
+            b = e.changedTouches[0]
+          start.current = null
+          if (
+            a &&
+            items.length > 1 &&
+            Math.abs(a.clientX - b.clientX) > Math.max(38, Math.abs(a.clientY - b.clientY))
+          ) {
+            swiped.current = true
+            move(a.clientX > b.clientX ? 1 : -1)
+          }
+        }}
+      >
+        <button
+          type="button"
+          className="afTicket"
+          aria-label={tr(pinned ? 'Open pinned tracker' : 'Open tracker') + ' ' + item.title}
+          onPointerDown={() => {
+            swiped.current = false
+          }}
+          onClick={(e) => {
+            if (!e.detail || !swiped.current) open(item)
+          }}
+          style={{ '--tint': brand(item) }}
+        >
+          <span key={item.tid} className="afTicketFace">
+            <svg className="afEngraving" viewBox="0 0 350 210" aria-hidden="true">
+              {repeat(28, (i) => (
+                <ellipse
+                  key={i}
+                  cx="321"
+                  cy="184"
+                  rx={35 + 3 * i}
+                  ry={98 + i * 1.4}
+                  transform={'rotate(' + i * 3 + ' 321 184)'}
+                  stroke="currentColor"
+                  strokeWidth=".8"
+                  fill="none"
+                />
+              ))}
+            </svg>
+            <span>
+              <Crest item={item} />
+              <b>
+                {tr(pinned ? 'Pinned' : 'Quick access')} · {pos + 1}/{items.length}
+              </b>
+            </span>
+            <strong aria-live="polite">{item.title}</strong>
+            <span>
+              <small>{tr(item.owner ? 'Owner' : 'Joined')}</small>
+              <ArrowRight />
+            </span>
+          </span>
+        </button>
+      </div>
+      {items.length > 1 && (
+        <div className="afFlip">
+          <button aria-label={tr('Previous pin')} onClick={() => move(-1)}>
+            <ChevronLeft />
+          </button>
+          <button aria-label={tr('Next pin')} onClick={() => move(1)}>
+            <ChevronRight />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
