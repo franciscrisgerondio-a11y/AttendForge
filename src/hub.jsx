@@ -1,3 +1,5 @@
+import { PersonalPass } from './pass-portal.jsx'
+import { brandStyle } from './tracker.jsx'
 import { Participant } from './participant.jsx'
 import { SyncCenter } from './sync-center.jsx'
 import { sharedStore } from './shared-offline.js'
@@ -599,6 +601,20 @@ export function HubPortal({ hash, create, Editor }) {
         />
       </div>
     )
+  if (query.has('guest') && query.has('pass') && user)
+    return (
+      <PersonalPass
+        key={user.uid}
+        email={user.email}
+        logout={logout}
+        brandStyle={brandStyle}
+        compile={compile}
+        initial={initial}
+        fetchPass={() =>
+          request(user, query.get('guest'), { action: 'claimPass', key: query.get('pass') })
+        }
+      />
+    )
   if (query.has('guest') && user)
     return (
       <Participant
@@ -706,7 +722,9 @@ export function HubPortal({ hash, create, Editor }) {
           </a>
           <h1>
             {query.has('guest')
-              ? 'Participant access'
+              ? query.has('pass')
+                ? 'Get your personal QR'
+                : 'Participant access'
               : p?.paused
                 ? 'Unpublished'
                 : tid
@@ -724,7 +742,9 @@ export function HubPortal({ hash, create, Editor }) {
             <>
               <p>
                 {query.has('guest')
-                  ? 'Sign in to continue as a participant.'
+                  ? query.has('pass')
+                    ? 'Use the Google account your organizer has on file.'
+                    : 'Sign in to continue as a participant.'
                   : query.has('invite')
                     ? 'Sign in with the invited email address to join.'
                     : 'Use the Google account you used to publish or join.'}
