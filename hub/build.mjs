@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+const { previous, oldest } = JSON.parse(fs.readFileSync('automation/policy.json', 'utf8'))
 const dir = 'operator/site/'
 fs.mkdirSync(dir, { recursive: true })
 const defaults = { bundle: true, minify: true, target: 'es2023', legalComments: 'inline' }
@@ -78,7 +79,11 @@ fs.copyFileSync('hub/setup.mjs', 'operator/setup.mjs')
 for (const file of ['Update-Windows.cmd', 'update.mjs'])
   fs.writeFileSync(
     'operator/' + file,
-    fs.readFileSync('hub/' + file, 'utf8').replaceAll('@VERSION@', version),
+    fs
+      .readFileSync('hub/' + file, 'utf8')
+      .replaceAll('@VERSION@', version)
+      .replaceAll('@PREVIOUS@', previous)
+      .replaceAll('@OLDEST@', oldest),
   )
 fs.writeFileSync(
   'operator/Setup-Windows.cmd',
