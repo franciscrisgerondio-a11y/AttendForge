@@ -2481,3 +2481,7 @@ body:has(.editor11) {
  .editor11 .previewFrame > * {zoom:var(--designZoom)}
  .editor11 .editTop {padding-inline-start:calc(var(--rail,0px) + 12px)}
 }
+@media(max-width:830px){
+ .editor11 .previewTools {padding:3px 5px; margin:3px 0 6px;gap:4px}
+ .editor11 .editSide {border-radius:18px 18px 0 0;box-shadow:0 -6px 18px #15332916}
+}
