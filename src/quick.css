@@ -2507,3 +2507,6 @@ body:has(.editor11) {
 .catalogTile .miniBody {flex:1;width:100%;min-height:0}
 .catalogTile[data-chart=Pill] .miniPlot i {border-radius:50px}
 .catalogTile[data-chart=Striped] .miniPlot i {background-image:repeating-linear-gradient(45deg,transparent 0 3px,#fff5 3px 5px)}
+.mediaDesk input {max-width:100%;min-width:0}
+.mediaDesk .org img {width:44px;height:44px;object-fit:contain}
+.mediaDesk .row button[aria-pressed=true]{background:#006856;color:white}
