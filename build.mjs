@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { ornaments } from './src/ornaments.js'
 import { build } from 'esbuild'
 import fs from 'node:fs'
@@ -114,7 +115,10 @@ const app = await pack('src/builder.jsx', {
           namespace: 'generated',
         }))
         b.onLoad({ filter: /.*/, namespace: 'generated' }, () => ({
-          contents: 'export default ' + JSON.stringify(bundle),
+          contents:
+            'const bundle=' +
+            JSON.stringify(bundle) +
+            '; export default async function loadTemplate(){ return { bundle, saved:true } }',
           loader: 'js',
         }))
       },
@@ -140,3 +144,28 @@ fs.writeFileSync('release/index.html', html)
 fs.writeFileSync('AttendForge.html', html)
 fs.writeFileSync('THIRD-PARTY.txt', bundle['THIRD-PARTY.txt'])
 console.log('Built standalone AttendForge', html.length, 'bytes')
+
+// Cloud receives the same app and CSS, with package generation resources off the startup path.
+export async function buildHosted(dir) {
+  const bytes = JSON.stringify(bundle)
+  const hash = createHash('sha256').update(bytes).digest('hex')
+  const hosted = await pack('src/builder.jsx', {
+    define: { ...defaults.define, AF_EXPORT_HASH: JSON.stringify(hash) },
+    plugins: [
+      {
+        name: 'hosted-templates',
+        setup(b) {
+          b.onResolve({ filter: /^virtual:bundle$/ }, () => ({
+            path: fs.realpathSync('src/export-template.js'),
+          }))
+          // Hosted QuickApp already disables standalone package generation.
+          b.onResolve({ filter: /^virtual:quick$/ }, () => ({ path: 'unused', namespace: 'hosted' }))
+          b.onLoad({ filter: /.*/, namespace: 'hosted' }, () => ({ contents: 'export default null' }))
+        },
+      },
+    ],
+  })
+  fs.writeFileSync(dir + 'export-template.json', bytes)
+  fs.writeFileSync(dir + 'builder.js', hosted)
+  fs.writeFileSync(dir + 'app.css', html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>')))
+}
