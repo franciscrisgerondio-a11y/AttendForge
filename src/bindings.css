@@ -435,3 +435,9 @@
   font-weight: 750;
   background: color-mix(in srgb, currentColor 9%, transparent);
 }
+
+.track[data-parts~=cardCorner] .card {border-radius:var(--part-cardCorner)}
+.track[data-parts~=cardInset] .card {padding:var(--part-cardInset)}
+.track[data-rule="1"] .card {box-shadow:none}
+.track[data-rule="2"] .card {border-top:3px solid var(--accent)}
+.track[data-rule="3"] .card {border-style:dashed}
