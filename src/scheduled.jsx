@@ -71,7 +71,7 @@ export function useCopies(enabled, api, uid, tid) {
       window.removeEventListener('online', tick)
     }
   }, [enabled, key, api])
-  return (
+  return (inspect) =>
     enabled && (
       <details>
         <summary>Automatic backups · {info.hours ? 'Every ' + info.hours + ' hours' : 'Off'}</summary>
@@ -118,24 +118,10 @@ export function useCopies(enabled, api, uid, tid) {
               >
                 Download copy
               </button>
-              <button
-                onClick={async () => {
-                  try {
-                    if (await askUser.confirm('Restore this copy into an empty tracker?')) {
-                      await recover(api, await readCopy(key, item))
-                      location.reload()
-                    }
-                  } catch (e) {
-                    msg(e.message)
-                  }
-                }}
-              >
-                Restore copy
-              </button>
+              <button onClick={() => inspect(() => readCopy(key, item))}>Verify and preview copy</button>
             </div>
           ))}
         </div>
       </details>
     )
-  )
 }
