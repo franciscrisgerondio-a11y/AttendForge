@@ -2663,3 +2663,12 @@ dialog.templateDialog .modalhead {
 .templateDialog .previewChoice::after {content:"";position:absolute;inset:12px 12px auto;height:160px;cursor:pointer}
 .templateDialog .catalogTile:has(.catalogPreview img) .previewChoice::after {height:202px}
 .templateDialog .previewChoice:focus-visible::after {outline:3px solid currentColor;border-radius:10px}
+.editor11[data-tone=Dark] .motionBench {background:#0e1e1c;border:1px solid var(--line);color:#eff9f6}
+.editor11[data-tone=Dark] .studioEditor .profileGrid button[aria-pressed=true] small,
+.editor11[data-tone=Dark] .studioEditor .advanced7 summary small {color:#19483c;background:#dcf6ef}
+.editor11[data-tone=Dark] .studioEditor input::placeholder,
+.editor11[data-tone=Dark] .templateDialog input::placeholder {color:#afc7c1;opacity:1}
+.editor11[data-tone=Dark] .studioEditor :is(.advanced7 summary,.upload) svg {color:#85dbc6}
+.editor11[data-tone=Dark] .editGroups button:not([aria-pressed=true]) {border-color:transparent;background:transparent}
+.editor11[data-tone=Dark] .studioEditor :focus-visible {outline-color:#85dbc6}
+.catalogLaunch span {font-size:12px;white-space:nowrap}
