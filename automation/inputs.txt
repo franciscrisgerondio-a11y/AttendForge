@@ -6,10 +6,12 @@ android/MainActivity.java
 android/build.sh
 automation/README.md
 automation/browser.py
+automation/export_check.py
 automation/fixture/site/config.js
 automation/fixture/wrangler.json
 automation/inputs.txt
 automation/notes.md
+automation/performance.py
 automation/policy.json
 automation/release.py
 automation/templates/guide
@@ -100,6 +102,7 @@ src/controls.jsx
 src/design.jsx
 src/duplicates.jsx
 src/easy.jsx
+src/export-template.js
 src/film.css
 src/generate.js
 src/horizon.css
