@@ -2917,3 +2917,8 @@ dialog:has(.searchPanel) {
   .captureActions { grid-template-columns:1.4fr 1fr 1fr; }
   .captureDesk .captureActions > button.primary { grid-column:auto; }
 }
+
+.directoryTools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:12px; }
+.directory :is(td,.row), .batchMember label { overflow-wrap:anywhere; }
+.track .directory h2 { font-size:1.16rem; margin:0; }
+.track .directory h2:not(:first-child) { padding-top:18px; border-top:1px solid var(--line); }
