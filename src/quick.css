@@ -2243,3 +2243,11 @@ body:has(.editor11) {
 .canvasStatus button[aria-pressed=true] {background:#123e36;color:white}
 .editor11 .editTop small,.splitTools {display:none}
 .editor11 .previewFrame[data-pick=on] :is(.org,.banner,h1,button):hover {outline:3px solid #0b8069;outline-offset:-3px}
+@media (min-width:831px) {
+  .editor11.qDesign:not(.zoom11) {grid-template-columns:minmax(0,1fr) clamp(350px,27vw,410px)}
+  .editor11:not(.zoom11) .quickPreview {grid-column:1}
+  .editor11:not(.zoom11) .editSide {grid-column:2;grid-row:2;border-left:1px solid var(--line)}
+  .editor11 .previewTools {padding-block:8px 12px;flex-wrap:wrap}
+  .editor11 .editTop strong {font-size:21px}
+  .canvasStatus {margin-top:8px}
+}
