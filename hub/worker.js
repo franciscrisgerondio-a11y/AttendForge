@@ -665,7 +665,7 @@ export class Hub extends DurableObject {
         }
       : {}
   }
-  authorize(u, meta) {
+  authorize(u, readOnly = false) {
     const owner = this.get('owner') === u.uid
     const member = this.one('SELECT role FROM staff WHERE uid=?', u.uid)
     check(
@@ -682,8 +682,9 @@ export class Hub extends DurableObject {
         'Sign in again on an authorized device.',
       )
       check(this.one('SELECT count(*) n FROM devices').n < 250, 'Device limit reached.')
-      this.q('INSERT INTO devices VALUES(?,?,?,?,?,0)', u.device, id(), u.uid, u.label, Date.now())
-    } else if (Date.now() - device.seen > 300000)
+      if (!readOnly)
+        this.q('INSERT INTO devices VALUES(?,?,?,?,?,0)', u.device, id(), u.uid, u.label, Date.now())
+    } else if (!readOnly && Date.now() - device.seen > 300000)
       this.q('UPDATE devices SET seen=? WHERE device=?', Date.now(), u.device)
     return owner
   }
