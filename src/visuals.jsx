@@ -30,7 +30,7 @@ export function Receipt({ p, msg, error, preview = false }) {
 }
 export function heading(p, page) {
   const e = p.appearance?.easy || p.studio?.easy
-  if (!e?.header || !p.banner || (e.pages?.length && !e.pages.includes(page))) return {}
+  if (e?.framed || e?.film || e?.fx || !e?.header || !p.banner || (e.pages?.length && !e.pages.includes(page))) return {}
   return {
     'data-photo': 'yes',
     style: {
