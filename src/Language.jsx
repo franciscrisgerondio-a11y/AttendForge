@@ -1,5 +1,14 @@
 import React, { useState } from 'react'
 const filipino = {
+  'Saving… Hold the next pass': 'Sine-save… Hintayin muna bago i-scan ang susunod',
+  'Pending confirmation': 'Naghihintay ng kumpirmasyon',
+  Recorded: 'Naitala',
+  'Already scanned': 'Na-scan na',
+  'Recorded with warning': 'Naitala na may babala',
+  Rejected: 'Tinanggihan',
+  'Check the record before retrying': 'Suriin ang tala bago subukan ulit',
+  'Scanner busy. Hold or rescan the next pass.':
+    'Abala ang scanner. Hawakan o i-scan ulit ang susunod na pass.',
   More: 'Higit pa',
   'First check-in': 'Unang pag-check in',
   'Dismiss checklist': 'Itago ang checklist',
