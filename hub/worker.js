@@ -187,9 +187,15 @@ export class Hub extends DurableObject {
       change.log.t,
       JSON.stringify(logs),
       JSON.stringify(keys),
+      this.pageMeter(),
     ]
-    if (fresh) this.q('INSERT INTO activity(base,token,t,logs,keys) VALUES(?,?,?,?,?)', ...args)
-    else this.q('UPDATE activity SET base=?,token=?,t=?,logs=?,keys=? WHERE seq=?', ...args, last.seq)
+    if (fresh) this.q('INSERT INTO activity(base,token,t,logs,keys,meter) VALUES(?,?,?,?,?,?)', ...args)
+    else
+      this.q(
+        'UPDATE activity SET base=?,token=?,t=?,logs=?,keys=?,meter=? WHERE seq=?',
+        ...args,
+        last.seq,
+      )
   }
   // This index is disposable. Rebuild from committed pages after eviction.
   replay(key, scan) {
