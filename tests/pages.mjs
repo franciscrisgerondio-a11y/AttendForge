@@ -104,7 +104,7 @@ try {
       if (sections.includes(view)) {
         await navigate(p, view)
         await p.locator('.track[data-area="' + view + '"]').waitFor()
-        if (view === 'Reports') await p.getByText('140 records').waitFor()
+        if (view === 'Reports') await p.locator('.reportSummary > div').filter({ hasText: /Records\s*140$/ }).waitFor()
       } else {
         await p.evaluate((v) => window.renderView(0, v), view)
         await p.locator('.entry[data-area="' + view + '"]').waitFor()
