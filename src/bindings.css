@@ -371,3 +371,42 @@
     color: var(--pick-scan-warning-fg) !important;
   }
 }
+
+/* Keep camera directions legible against moving light and dark footage. */
+.scanWindow { position: relative; }
+.scanWindow video { object-fit: contain; }
+.scanWindow .frameGuide {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  inset-inline: 0;
+  bottom: 10px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 8px 14px 8px 9px;
+  background: #101827;
+  border: 1px solid #ffffffa6;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #0005;
+  color: white;
+  font: 600 15px/1.25 system-ui, sans-serif;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.scanWindow .frameGuide strong {color:white;}
+.scanWindow .frameGuide span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffdc78;
+  color: #101827;
+  font: 700 25px/1 system-ui, sans-serif;
+}
+.scanWindow .frameGuide[data-move="up"] { top:10px;bottom:auto; }
