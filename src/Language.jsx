@@ -1,5 +1,10 @@
 import React, { useState } from 'react'
 const filipino = {
+  'Scan mode': 'Paraan ng pag-scan',
+  'Show an ID barcode': 'Ipakita ang barcode ng ID',
+  'Barcode image': 'Larawan ng barcode',
+  'No barcode found. Use a close, well-lit photo with both ends visible.':
+    'Walang nakitang barcode. Kunan nang malapit sa maliwanag na lugar at ipakita ang magkabilang dulo.',
   'Move the card left': 'Iusog ang ID pakaliwa',
   'Move the card right': 'Iusog ang ID pakanan',
   'Move the card up': 'Iusog ang ID pataas',
