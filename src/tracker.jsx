@@ -309,13 +309,23 @@ function Analytics({ rows, p, role }) {
   const h = ['Group', 'On time', 'Late', 'Absent', 'Excused', 'Rate', 'Minutes']
   return (
     <Ordered p={p}>
-      <Stats rows={rows} p={p} />
+      <div className="attendanceSummary">
+        <div className="row between wrap">
+          <h2>Attendance summary</h2>
+          <small>{rows.filter(r => r.arrival).length} arrivals · {rows.length} records</small>
+        </div>
+        <Stats rows={rows} p={p} />
+      </div>
       {show('trend') && (
         <div className="card stack">
-          <h3>Attendance trend</h3>
+          <div className="row between wrap">
+            <h2 className="trendTitle">Attendance trend</h2>
+            <small className="targetKey">Target {p.threshold}%</small>
+          </div>
           {sorted.length ? (
             <div
               className="chart"
+              style={{ '--goal': p.threshold + 'px' }}
               data-week={sorted.length <= 7 || undefined}
               role="region"
               aria-label="Attendance trend by date"
@@ -324,7 +334,7 @@ function Analytics({ rows, p, role }) {
               {sorted.map(([k, rs]) => {
                 let s = summary(rs, p.excused)
                 return (
-                  <div key={k}>
+                  <div key={k} title={k + ' · ' + (s.rate == null ? 'No eligible credits' : s.rate + '%')}>
                     <small>{s.rate == null ? '—' : s.rate + '%'}</small>
                     <b style={{ height: (s.rate ?? 0) + 'px' }} />
                     <small>{k.slice(5)}</small>
@@ -335,7 +345,7 @@ function Analytics({ rows, p, role }) {
           ) : (
             <p>Open a session to see attendance here.</p>
           )}
-          <small>Target {p.threshold}% · Average of eligible credits under each session’s rules</small>
+          <small>Average of eligible credits under each session’s rules</small>
         </div>
       )}
       {show('groups') && rows.some((x) => x.g !== 'Everyone') && (
@@ -816,9 +826,22 @@ export function Tracker({
       onChange={(e) => Q(e.target.value)}
     />
   )
+  const sessionPage = s && nav.includes('Scanner') ? 'Scanner' : nav.includes('Sessions') ? 'Sessions' : null
   const content = {
     Overview: () => (
       <>
+        {sessionPage && (
+          <section className="card sessionBar noprint" aria-label="Session shortcuts">
+            <div>
+              <small>{active.length ? active.length + ' open · ' + (s?.day || 'Choose a session') : 'Sessions'}</small>
+              <strong>{s?.name || (active.length ? 'Select a session' : 'No open sessions')}</strong>
+            </div>
+            <button className="primary" onClick={() => {
+              change(sessionPage)
+              onNavigate?.(sessionPage)
+            }}>{sessionPage === 'Scanner' ? 'Open scanner' : 'View sessions'}</button>
+          </section>
+        )}
         <Analytics rows={report} p={p} role={role} />
         {(!role.widgets || role.widgets.includes('trend')) && <Insights rows={report} p={p} />}
       </>
