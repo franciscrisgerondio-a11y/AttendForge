@@ -345,14 +345,7 @@ function Records({ doc, run, change }) {
           >
             Clear filters
           </button>
-          <button
-            className="primary"
-            disabled={!rows.length}
-            onClick={() => run(() => sendCSV('Attendance', attendanceCsv(doc, rows)))}
-          >
-            <Download />
-            Export {rows.length} rows
-          </button>
+          <LocalExport doc={doc} rows={rows} run={run} />
         </div>
       </div>
       <div className="card stack">
