@@ -602,9 +602,7 @@ export class Hub extends DurableObject {
     if (!owner) {
       const role = this.one('SELECT role FROM staff WHERE uid=?', u.uid)?.role
       check(
-        (this.get('roles') || p.roles).some(
-          (r) => r.enabled && r.id === role && r.perm.includes('health'),
-        ),
+        (this.get('roles') || p.roles).some((r) => r.enabled && r.id === role && r.perm.includes('health')),
         'This action is restricted.',
       )
     }
@@ -619,9 +617,7 @@ export class Hub extends DurableObject {
         .sort((a, b) => b.day.localeCompare(a.day))
         .slice(0, 7)
         .map((x) => ({ ...x, legacy: x.day <= this.legacyThrough }))
-      data.samples.unshift(
-        ...this.q('SELECT * FROM spaceSamples WHERE day<>? ORDER BY day', current.day),
-      )
+      data.samples.unshift(...this.q('SELECT * FROM spaceSamples WHERE day<>? ORDER BY day', current.day))
     }
     return { data }
   }
