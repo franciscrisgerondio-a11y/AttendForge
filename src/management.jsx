@@ -4,12 +4,16 @@ import React, { useEffect, useState } from 'react'
 import { Field, Toggle } from './ui.jsx'
 import { check, summary, id } from './model.js'
 import { quota } from './policy.js'
-export async function allRows(api, body) {
+export async function allRows(api, body, active = () => true) {
   let data = [],
     cursor = 0,
     revision
   do {
+    check(active(), 'Selection changed. Open a new preview.')
     const page = await api({ ...body, cursor, revision, export: !!body.export && !cursor })
+    check(active(), 'Selection changed. Open a new preview.')
+    check(!revision || revision === page.revision, 'Attendance changed. Refresh the report.')
+    check(!page.cursor || page.cursor > cursor, 'Report pagination failed. Refresh and retry.')
     data.push(...page.rows)
     revision = page.revision
     cursor = page.cursor
