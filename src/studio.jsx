@@ -1,3 +1,4 @@
+import { Collections } from './Collections.jsx'
 import { Layers } from './Layers.jsx'
 import { Easy, Artwork } from './easy.jsx'
 import { BrandImport } from './brand-import.jsx'
@@ -699,6 +700,7 @@ export function Studio({
         )}
         {tab === 'Easy' && choices.includes('Overview') && <Layers p={p} patch={patch} />}
         <section {...group('Themes')}>
+          <Collections p={p} record={record} Mini={Mini} director={director} />
           <div className="styleNow">
             <div className="miniButton">
               <Mini p={p} />
