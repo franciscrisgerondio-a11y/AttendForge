@@ -377,39 +377,103 @@ export function Year({ state, send }) {
     </details>
   )
 }
-export function Meter({ api, p, state }) {
-  const [stats, S] = useState(null),
-    [samples, sample] = useState([]),
-    [recent, historyRows] = useState([]),
-    [err, E] = useState(''),
-    [selected, choose] = useState(''),
+export function Meter({ api, p, state, cache }) {
+  const [selected, choose] = useState(''),
     [message, show] = useState('')
+  const [, redraw] = React.useReducer((n) => n + 1, 0)
+  const refresh = React.useRef()
+  const utc = () => new Date().toISOString().slice(0, 10)
   useEffect(() => {
-    let done = false
-    async function poll() {
-      if (document.hidden) return
-      try {
-        let v = await api({ action: 'usage' })
-        if (!done) {
-          sample(v.samples || [])
-          S(v.current)
-          historyRows((v.usage || []).filter((row) => row.day !== v.current?.day))
-          E('')
-        }
-      } catch (e) {
-        if (!done) E(e.message)
+    let done = false,
+      timer
+    function poll(force = false, details = false) {
+      if (done) return
+      clearTimeout(timer)
+      const day = utc()
+      if (cache.day !== day)
+        Object.assign(cache, { day, data: null, at: 0, error: '', flight: null, next: 0 })
+      cache.offline = !navigator.onLine
+      if (
+        !document.hidden &&
+        !cache.offline &&
+        !cache.flight &&
+        (Date.now() >= cache.next || (details && !cache.error)) &&
+        (force || Date.now() - cache.at >= 60000)
+      ) {
+        cache.next = Date.now() + 4000
+        const full = details || !!cache.data?.usage
+        const task = Promise.resolve()
+          .then(() => api({ action: 'usage', summary: !full }))
+          .then((v) => {
+            if (day !== utc() || cache.flight !== task) return
+            if (!v.current || v.current.day !== day)
+              throw Error('Check the date on this device and refresh.')
+            cache.data = v
+            cache.at = Date.now()
+            cache.error = ''
+          })
+          .catch((e) => {
+            if (cache.flight !== task) return
+            cache.error = e.message || 'Refresh failed.'
+            cache.next = Date.now() + 5000
+            if (/restricted|revoked|sign in|paused|resume publishing/i.test(cache.error))
+              cache.data = null
+          })
+          .finally(() => {
+            if (cache.flight === task) cache.flight = null
+          })
+        cache.flight = task
+      }
+      redraw()
+      if (cache.flight) cache.flight.then(() => poll())
+      else if (!document.hidden) {
+        const now = Date.now()
+        const midnight = Date.parse(day) + 86400000
+        const next = cache.offline ? midnight : cache.next > now ? cache.next : cache.at + 60000
+        timer = setTimeout(() => poll(), Math.max(50, Math.min(next, midnight) - now))
       }
     }
+    refresh.current = (details = false) => poll(true, details)
+    const resume = () => poll()
+    const events = ['visibilitychange', 'online', 'offline']
+    for (const event of events) window.addEventListener(event, resume)
     poll()
-    let t = setInterval(poll, 60000)
     return () => {
       done = true
-      clearInterval(t)
+      clearTimeout(timer)
+      for (const event of events) window.removeEventListener(event, resume)
     }
-  }, [api])
+  }, [api, cache])
+  const snapshot = cache.day === utc() ? cache.data : null
+  const stats = snapshot?.current,
+    samples = snapshot?.samples || []
+  const recent = (snapshot?.usage || []).filter((row) => row.day !== stats?.day)
+  const err = cache.offline ? 'Offline. Reconnect to refresh.' : cache.error
+  const waiting = !!cache.flight || cache.offline || Date.now() < cache.next
   return (
     <>
       <h3>Free tier usage · tracker only</h3>
+      <div className="row between">
+        <small role="status">
+          {stats ? 'Updated ' + new Date(cache.at).toLocaleTimeString() : 'Estimated tracker activity'}
+          {cache.flight
+            ? ' · Updating…'
+            : stats && Date.now() - cache.at >= 60000
+              ? ' · Out of date'
+              : ''}
+        </small>
+        <button disabled={waiting} onClick={() => refresh.current()}>
+          Refresh
+        </button>
+      </div>
+      {stats?.legacy && (
+        <small>
+          Includes unused allowances reserved before this upgrade. They expire at the daily reset.
+        </small>
+      )}
+      {stats?.resumed && (
+        <small>Restored from the last saved totals. Recent read-only activity may be missing.</small>
+      )}
       {stats && state.caps?.writes && p.hosted && (
         <div className="card stack" role="status">
           <strong>
@@ -432,7 +496,17 @@ export function Meter({ api, p, state }) {
           </small>
         </div>
       )}
-      <Forecast stats={stats} samples={samples} caps={state.caps || quota} recent={recent} />
+      {stats &&
+        (snapshot.usage ? (
+          <Forecast stats={stats} samples={samples} caps={state.caps || quota} recent={recent} />
+        ) : (
+          <button
+            disabled={!!cache.flight || cache.offline || (!!cache.error && waiting)}
+            onClick={() => refresh.current(true)}
+          >
+            Load history and forecast
+          </button>
+        ))}
       {stats ? (
         Object.entries(state.caps || quota).map(([k, max]) => {
           const n = stats[k],
@@ -443,7 +517,7 @@ export function Meter({ api, p, state }) {
                 <strong>
                   {
                     {
-                      requests: 'Measured database calls',
+                      requests: 'Tracker requests',
                       reads: 'SQL rows read',
                       writes: 'SQL rows written',
                       bytes: 'Database bytes',
@@ -461,12 +535,13 @@ export function Meter({ api, p, state }) {
           )
         })
       ) : (
-        <small>{err || 'Only available after deployment.'}</small>
+        <small>{err || 'Loading usage…'}</small>
       )}
       <small>
-        Measured application activity, refreshed every minute. Daily counters reset at midnight UTC.
-        Storage persists. Check the Cloudflare and Firebase consoles for shared limits, retries, other
-        requests, CPU and bandwidth.
+        Estimated activity across staff and maintenance, updated every minute while visible. Tracker
+        requests count operations, not individual SQL queries. Daily counters reset at 00:00 UTC (8 AM
+        Philippine time). Storage persists. Check the Cloudflare and Firebase consoles for shared limits,
+        retries, other requests, CPU and bandwidth.
       </small>
       {err && stats && <p role="alert">Usage may be out of date. {err}</p>}
       {recent.length > 0 && (
@@ -477,7 +552,7 @@ export function Meter({ api, p, state }) {
               <caption>Tracker activity by UTC date</caption>
               <thead>
                 <tr>
-                  {['Date', 'Calls', 'Rows read', 'Rows written'].map((k) => (
+                  {['Date', 'Requests', 'Rows read', 'Rows written'].map((k) => (
                     <th scope="col" key={k}>
                       {k}
                     </th>
@@ -487,7 +562,10 @@ export function Meter({ api, p, state }) {
               <tbody>
                 {recent.map((row) => (
                   <tr key={row.day}>
-                    <th scope="row">{row.day}</th>
+                    <th scope="row">
+                      {row.day}
+                      {row.legacy ? ' · Legacy estimate' : ''}
+                    </th>
                     {['requests', 'reads', 'writes'].map((k) => (
                       <td key={k}>{row[k].toLocaleString()}</td>
                     ))}
