@@ -56,3 +56,61 @@ test('Gmail responses distinguish rejection from ambiguous acceptance', async (t
     mock.mock.restore()
   }
 })
+import { DatabaseSync } from 'node:sqlite'
+import { schema } from '../cloud/engine.js'
+import { qrMail, mailSchema } from '../cloud/qr-mail.js'
+import { deliver } from '../src/deliver.js'
+export function fixture(n = 4) {
+  const db = new DatabaseSync(':memory:')
+  const q = (s, ...a) => db.prepare(s).all(...a)
+  for (const sql of [...schema, ...mailSchema]) q(sql)
+  const students = Array.from({ length: n }, (_, i) => {
+    const x = {
+      id: String(i),
+      name: 'Member ' + i,
+      active: 1,
+      qr: 'AF1-' + crypto.randomUUID(),
+      g: 'A',
+      mailStamp: i.toString(16).toUpperCase().padStart(32, '0'),
+      contactEmail: i + '@example.org',
+    }
+    q('INSERT INTO students VALUES(?,?,?,?,1)', x.id, x.name, x.g, x.qr)
+    q('INSERT INTO qr_contacts VALUES(?,?,?,?)', x.id, x.contactEmail, x.contactEmail, x.mailStamp)
+    return x
+  })
+  const call = (op, b) => qrMail(q, true, { op, ...b })
+  call('start', { draft: draftDefault, targets: students.map((x) => [x.id, x.mailStamp]) })
+  const batch = call('load').batches[0]
+  return {
+    call,
+    batch,
+    students,
+    q,
+    wait: async () => {},
+    stop: { current: false },
+    prepare: async (p, x) => x.id,
+    update: () => {},
+  }
+}
+test('claims reject unauthorized, stale and duplicate sends; pause and recover safely', async () => {
+  const f = fixture(),
+    out = []
+  assert.throws(() => qrMail(f.q, false, { op: 'load' }))
+  f.q("UPDATE students SET qr='replaced' WHERE id='1'")
+  f.q("UPDATE qr_contacts SET email='other@example.org' WHERE student='2'")
+  const send = async (t, id) => {
+    out.push(id)
+    f.stop.current = true
+    return { status: 'Sent' }
+  }
+  await deliver({ ...f, send })
+  assert.deepEqual(out, ['0'])
+  f.stop.current = false
+  await deliver({ ...f, batch: f.call('load').batches[0], send })
+  assert.deepEqual(out, ['0', '3'])
+  assert.deepEqual(
+    f.call('load').batches[0].targets.map((x) => x.status),
+    ['Sent', 'Skipped', 'Skipped', 'Sent'],
+  )
+  assert.throws(() => f.call('claim', { student: '0', batch: f.batch.batch, retry: true }))
+})
