@@ -22,7 +22,7 @@ const click = (name, root = p) => root.getByRole('button', { name, exact: true }
 const val = (label, root = p) =>
   root
     .getByRole(
-      ['Find designs'].includes(label)
+      ['Find a template'].includes(label)
         ? 'searchbox'
         : ['Institution', 'Full name', 'Google account', 'Saved design name'].includes(label)
           ? 'textbox'
@@ -31,7 +31,7 @@ const val = (label, root = p) =>
     )
     .first()
 const expand = (x) => p.locator('.controls summary').filter({ hasText: x }).first().click()
-const browse = () => click('Browse 34 designs')
+const browse = () => click('Template library 120 templates')
 const download = async (name) => {
   const result = p.waitForEvent('download')
   await click(name)
@@ -56,22 +56,25 @@ try {
   await val('Full name').fill('Test Owner')
   await click('Brand & layout')
   await browse()
-  assert.equal(await modal.locator('.designTile').count(), 34)
-  await val('Find designs').fill('clay')
-  assert.equal(await modal.locator('.designTile').count(), 1)
-  await click('Favorite Claymorphism')
-  await val('Find designs').fill('')
-  await val('Design category').selectOption('Favorites')
-  assert.equal(await modal.locator('.designTile').count(), 1)
+  await modal.getByText(/120 templates/).waitFor()
+  for (let i = 0; i < 9; i++) await click('Load more', modal)
+  assert.equal(await modal.locator('.catalogTile').count(), 120)
+  await val('Find a template').fill('Playgroup')
+  assert.equal(await modal.locator('.catalogTile').count(), 1)
+  await click('Favorite Playgroup')
+  await val('Find a template').fill('')
+  await val('Template filter').selectOption('Favorites')
+  assert.equal(await modal.locator('.catalogTile').count(), 1)
   await axe(p, 'dialog')
-  await click('Compare Claymorphism')
+  await click('Preview Playgroup')
+  await click('Compare current')
   await modal.locator('.track[data-skin="clay"]').waitFor()
   assert.equal(await modal.locator('.track').count(), 2)
-  await click('Phone comparison')
+  await val('Preview device').selectOption('2')
   await click('Show sign-in')
   await modal.locator('.entry[data-skin="clay"]').waitFor()
-  await val('Design 1').selectOption('luxe')
-  await click('Dark', modal)
+  await val('Template 2').selectOption('af-boardroom')
+  await val('Preview appearance').selectOption('Dark')
   await modal.locator('.entry.Dark[data-skin="luxe"]').waitFor()
   await click('Show tracker')
   await modal.locator('.track.Dark[data-skin="luxe"]').waitFor()
@@ -79,9 +82,8 @@ try {
     await p.setViewportSize({ width, height: 800 })
     assert.ok(await modal.evaluate((d) => d.scrollWidth <= d.clientWidth + 1), width + ' comparison')
   }
-  await click('Gallery', modal)
-  await click('Light', modal)
-  await click('Apply Claymorphism')
+  await click('Library', modal)
+  await click('Use', modal)
   await p.locator('.track[data-skin="clay"]').waitFor()
   await click('Undo design change')
   await p.locator('.track:not([data-skin])').waitFor()
@@ -117,11 +119,11 @@ try {
   await val('Chart').selectOption('Striped')
   await val('Background').selectOption('Mesh')
   await expand('Per-screen')
-  await val('Screen design').selectOption('liquid')
+  await val('Screen design').selectOption('af-refraction')
   await val('Customize screen').selectOption('Sign in')
-  await val('Screen design').selectOption('pixel')
+  await val('Screen design').selectOption('af-arcade')
   await val('Customize screen').selectOption('Error')
-  await val('Screen design').selectOption('swiss')
+  await val('Screen design').selectOption('af-audit')
   await val('Rendering quality').selectOption('Full quality')
   await click('Scanner', p.locator('.track'))
   await p.locator('.track[data-skin="liquid"][data-quality="Performance"]').waitFor()
@@ -143,16 +145,16 @@ try {
   await click('Brand & layout')
   await click('Studio backup')
   await browse()
-  await val('Design category').selectOption('Favorites')
-  assert.equal(await modal.locator('.designTile').count(), 1)
-  await val('Design category').selectOption('All designs')
+  await val('Template filter').selectOption('Favorites')
+  assert.equal(await modal.locator('.catalogTile').count(), 1)
+  await val('Template filter').selectOption('Any')
   for (const width of [320, 390, 768, 1360]) {
     await p.setViewportSize({ width, height: 785 })
     assert.ok(
       await modal.evaluate(
         (d) =>
           d.scrollWidth <= d.clientWidth + 1 &&
-          [...d.querySelectorAll('.designTile,.tileFoot,.galleryHead,button')].every(
+          [...d.querySelectorAll('.catalogTile,.catalogTools,.modalhead,button')].every(
             (b) => b.scrollWidth <= b.clientWidth + 2,
           ),
       ),
