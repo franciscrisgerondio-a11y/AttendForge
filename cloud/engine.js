@@ -263,6 +263,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
   const args =
     role.scope === 'All' ? [] : [JSON.stringify(groups.filter((g) => config.groups.includes(g)))]
   const stamp = () => set('revision', id())
+  if (act === 'restore' && b.targetRevision !== undefined)
+    check(
+      b.targetRevision === get('revision'),
+      'Target changed. Verify the backup against this tracker again.',
+    )
   if (
     ![
       'report',
@@ -270,6 +275,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       'state',
       'prepare',
       'backupPage',
+      'recoveryInfo',
       'restorePart',
       'restoreCancel',
       'backup',
@@ -1292,6 +1298,25 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         warning,
       }
     }
+    case 'recoveryInfo': {
+      onlyOwner()
+      const fields = Object.fromEntries(
+        tables.map((t) => [t, q('PRAGMA table_info(' + t + ')').map((x) => x.name)]),
+      )
+      const counts = Object.fromEntries(
+        ['students', 'sessions', 'marks'].map((t) => [t, one('SELECT COUNT(*) n FROM ' + t).n]),
+      )
+      return {
+        fields,
+        counts,
+        ownerLabel: config.ownerLabel,
+        groups: config.groups,
+        project: config.id,
+        owner: uid,
+        revision: get('revision'),
+        lastRestore: get('lastRestore'),
+      }
+    }
     case 'backupPage': {
       onlyOwner()
       check(!b.revision || get('revision') === b.revision, 'Tracker changed. Start a fresh backup.')
@@ -1356,13 +1381,17 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     }
     case 'restore': {
       onlyOwner()
-      const d = b.batch
-        ? JSON.parse(
-            q('SELECT payload FROM stage WHERE batch=? ORDER BY part', b.batch)
-              .map((x) => x.payload)
-              .join(''),
-          )
-        : b.data
+      let d = b.data
+      if (b.batch) {
+        const parts = q('SELECT part,payload FROM stage WHERE batch=? ORDER BY part', b.batch)
+        check(
+          parts.length &&
+            (b.parts === undefined || b.parts === parts.length) &&
+            parts.every((row, i) => row.part === i),
+          'Incomplete recovery upload. Start again.',
+        )
+        d = JSON.parse(parts.map((x) => x.payload).join(''))
+      }
       restore(q, config, d, uid)
       if (hosted && d.version === 2) for (const x of d.students) contact(x.id, x.contactEmail)
       if (d.version === 2) {
@@ -1370,9 +1399,39 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           run(q, config, user, { action: 'setStatuses', statuses: d.liveStatuses }, false, now, hosted)
         if ([1, 3, 7].includes(d.offlineDays)) set('offlineDays', d.offlineDays)
       }
-      q('DELETE FROM stage')
+      // Check the stored data inside the transaction, before marking the batch complete.
+      for (const t of ['students', 'sessions', 'marks']) {
+        check(
+          one('SELECT COUNT(*) n FROM ' + t).n === d[t].length,
+          'Restored counts differ. Restore cancelled.',
+        )
+        const sample = d[t][0]
+        if (!sample) continue
+        const row =
+          t === 'marks'
+            ? one('SELECT * FROM marks WHERE sid=? AND student=?', sample.sid, sample.student)
+            : one('SELECT * FROM ' + t + ' WHERE id=?', sample.id)
+        const cols =
+          t === 'students'
+            ? ['qr', 'name']
+            : t === 'sessions'
+              ? ['day', 'name']
+              : ['status', 'arrival', 'departure']
+        check(
+          row && cols.every((k) => row[k] === sample[k]),
+          'Restored sample differs. Restore cancelled.',
+        )
+      }
+      if (d.version === 2)
+        check(
+          JSON.stringify(get('roles')) === JSON.stringify(d.roles) &&
+            one("SELECT uid FROM staff WHERE role='owner'")?.uid === uid,
+          'Staff verification failed.',
+        )
+      if (b.batch) q('DELETE FROM stage WHERE batch=?', b.batch)
+      set('lastRestore', b.batch || null)
       log(d.students.length)
-      return {}
+      return { verified: true }
     }
     default:
       throw Error('Unsupported action')
