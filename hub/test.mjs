@@ -6,7 +6,7 @@ import { defaultStudio, snapshot } from '../src/themes.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const code = process.env.AF_BUILT
-  ? readFileSync('operator/worker.mjs', 'utf8')
+  ? readFileSync((process.env.AF_OPERATOR || 'operator') + '/worker.mjs', 'utf8')
   : (
       await build({
         entryPoints: ['hub/worker.js'],
@@ -21,13 +21,13 @@ const { privateKey, publicKey } = await generateKeyPair('RS256')
 const project = 'demo-attendforge',
   origin = 'https://demo-attendforge.firebaseapp.com'
 const jwk = { ...(await exportJWK(publicKey)), kid: 'local', alg: 'RS256' }
-const mf = new Miniflare(
+const options = (script) =>
   convertV4MiniflareOptions({
     workers: [
       {
         name: 'demo',
         modules: true,
-        script: code,
+        script,
         compatibilityDate: '2026-06-01',
         bindings: {
           MAINT_EMAIL: 'reserved@example.org',
@@ -41,8 +41,10 @@ const mf = new Miniflare(
             : new Response('No network', { status: 500 }),
       },
     ],
-  }),
-)
+  })
+const mf = new Miniflare(options(code))
+if (process.env.AF_SWITCH)
+  mf.upgrade = () => mf.setOptions(options(readFileSync('operator/worker.mjs', 'utf8')))
 const device = id()
 async function request(body, email = 'owner@example.org', aud = project, age = 0) {
   const now = Math.floor(Date.now() / 1000)
