@@ -33,6 +33,7 @@ docs/START-HERE.html
 docs/VERIFICATION.md
 docs/participants.csv
 hub/Update-Windows.cmd
+hub/analytics.js
 hub/auth.js
 hub/build.mjs
 hub/kit.cjs
@@ -161,6 +162,7 @@ src/welcome.jsx
 src/windows.js
 src/workbook.js
 src/workspace.jsx
+tests/analytics.test.js
 tests/advanced.test.js
 tests/android-assets.mjs
 tests/badge-input.mjs
