@@ -1,3 +1,4 @@
+import { mailbox } from '../src/recipient.js'
 import { validWindow, windowWarning } from '../src/windows.js'
 import { verifyPolicy, rule } from '../src/policy.js'
 import { defaults, details, permissible, blocked } from '../src/policy.js'
@@ -14,6 +15,8 @@ import {
 } from './operations.js'
 import { id, clock, check, keys, validRoles, email } from '../src/model.js'
 export const schema = [
+  'CREATE TABLE IF NOT EXISTS qr_contacts(student TEXT PRIMARY KEY,email TEXT,normalized TEXT,stamp TEXT)',
+  'CREATE INDEX IF NOT EXISTS qr_mailbox ON qr_contacts(normalized)',
   'CREATE TABLE IF NOT EXISTS system(k TEXT PRIMARY KEY,v TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS staff(uid TEXT PRIMARY KEY,email TEXT UNIQUE,role TEXT,groupset TEXT)',
   'CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY,email TEXT,role TEXT,groupset TEXT,expires INTEGER,issuer TEXT)',
@@ -24,6 +27,8 @@ export const schema = [
   'CREATE TABLE IF NOT EXISTS audit(t INTEGER,actor TEXT,action TEXT,detail TEXT)',
   'CREATE TABLE IF NOT EXISTS monitor(t INTEGER,kind TEXT,status TEXT)',
   ...extensions,
+  'CREATE TRIGGER IF NOT EXISTS mail_changed AFTER UPDATE OF qr,name,g,active ON students WHEN OLD.qr<>NEW.qr OR OLD.name<>NEW.name OR OLD.g<>NEW.g OR OLD.active<>NEW.active BEGIN UPDATE qr_contacts SET stamp=hex(randomblob(16)) WHERE student=OLD.id; END',
+  'CREATE TRIGGER IF NOT EXISTS mail_removed AFTER DELETE ON students BEGIN DELETE FROM qr_contacts WHERE student=OLD.id; END',
 ]
 const str = (s, len = 100) => {
   check(
@@ -92,6 +97,22 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
   const member = one('SELECT * FROM staff WHERE uid=?', uid)
   const findRole = (rid) => roles.find((r) => r.id === rid && r.enabled)
   const isOwner = owner === uid
+  function contact(code, value) {
+    if (value === undefined) return
+    check(
+      hosted && isOwner && typeof value === 'string' && value.length <= 254 && !/[\r\n]/.test(value),
+      'Check the owner-only QR email field.',
+    )
+    const address = value.trim()
+    if (!address) q('DELETE FROM qr_contacts WHERE student=?', code)
+    else
+      q(
+        'INSERT INTO qr_contacts VALUES(?,?,?,hex(randomblob(16))) ON CONFLICT(student) DO UPDATE SET email=excluded.email,normalized=excluded.normalized,stamp=excluded.stamp WHERE email<>excluded.email',
+        code,
+        address,
+        mailbox(address),
+      )
+  }
   const role = isOwner
     ? { name: config.ownerLabel, id: 'owner', perm: keys, scope: 'All', home: 'Overview' }
     : findRole(member?.role)
@@ -360,6 +381,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         out.students = q(
           'SELECT id,name,g,active' +
             (has('qr') ? ',qr' : '') +
+            (isOwner && hosted
+              ? ",coalesce((select email from qr_contacts where student=students.id),'') as contactEmail"
+              : '') +
             ',profiles.expires' +
             (has('attributes') ? ',profiles.extra' : '') +
             ' FROM students LEFT JOIN profiles ON students.id=profiles.student WHERE ' +
@@ -809,6 +833,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           JSON.stringify(details(config.fields, s.extra)),
           expiry,
         )
+        contact(code, s.contactEmail)
         q('INSERT INTO enrollments VALUES(?,?,?)', year, code, s.g)
         if (config.shared)
           q(
@@ -845,6 +870,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           )
       }
       if (act === 'edit') {
+        contact(b.id, b.contactEmail)
         if (has('attributes'))
           q(
             'UPDATE profiles SET extra=? WHERE student=?',
