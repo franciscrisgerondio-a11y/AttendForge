@@ -6,6 +6,7 @@ export function Kiosk({ barcodes, sid, api, out, title }) {
   const dlg = React.useRef(),
     [pin, lock] = useState(''),
     [msg, set] = useState(''),
+    [status, outcome] = useState('ready'),
     [busy, wait] = useState(false)
   const toggle = (e) => {
     e.preventDefault()
@@ -43,14 +44,17 @@ export function Kiosk({ barcodes, sid, api, out, title }) {
   async function scan(value, source) {
     if (busy) return
     wait(true)
+    outcome('saving')
     try {
       const r = await api(
         source === 'Barcode'
           ? { action: 'manual', sid, out, value }
           : { action: 'scan', sid, out, value, event: id() },
       )
+      outcome(scanOutcome(r))
       set(r.message || 'Attendance recorded')
     } catch (e) {
+      outcome(scanFailure(e))
       set(e.message)
     } finally {
       wait(false)
@@ -83,10 +87,17 @@ export function Kiosk({ barcodes, sid, api, out, title }) {
               <h1>
                 {title} · Check-{out ? 'out' : 'in'}
               </h1>
-              <strong role="status" style={{ fontSize: '1.6rem' }}>
-                {msg || 'Scan a pass'}
-              </strong>
-              <CameraBox barcodes={barcodes} auto isBusy={() => busy} notify={set} onCode={scan} />
+              <ScanResult status={status} message={busy ? null : msg} />
+              <CameraBox
+                barcodes={barcodes}
+                auto
+                isBusy={() => busy}
+                notify={(m) => {
+                  outcome('error')
+                  set(m)
+                }}
+                onCode={scan}
+              />
               {form}
             </div>
           )}
