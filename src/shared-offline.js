@@ -1,3 +1,4 @@
+import { scanTiming } from './scan-feedback.js'
 // Account-scoped device cache. The CryptoKey is non-exportable, but an unlocked
 // browser profile is still a trusted device. Never persist OAuth tokens here.
 import { get, set, update, keys, del } from 'idb-keyval'
