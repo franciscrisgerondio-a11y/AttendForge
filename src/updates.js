@@ -17,14 +17,17 @@ export function useUpdates(enabled, api, tid, revision, refresh, denied, page) {
       pending,
       checking
     const visible = () => !document.hidden && navigator.onLine
+    let scansOnly = true
     function flush() {
       queued = undefined
       if (stopped || !visible() || !pending || pending === refs.current.revision) return
-      if (refs.current.refresh() === false) queued = setTimeout(flush, 450)
+      if (refs.current.refresh(scansOnly) === false) queued = setTimeout(flush, 450)
+      else scansOnly = true
     }
-    function signal(key) {
+    function signal(key, scan = false) {
+      if (key !== refs.current.revision && !scan) scansOnly = false
       pending = key
-      if (!queued && key !== refs.current.revision) queued = setTimeout(flush, 350)
+      if (!queued && key !== refs.current.revision) queued = setTimeout(flush, scan ? 1000 : 350)
     }
     function reset() {
       gen++
@@ -72,7 +75,7 @@ export function useUpdates(enabled, api, tid, revision, refresh, denied, page) {
             ['Students', 'Team', 'Settings', 'Scanner', 'Sessions'].includes(refs.current.page)
           )
             return
-          signal(e.data.replace(/^scan:/, ''))
+          signal(e.data.replace(/^scan:/, ''), e.data.startsWith('scan:'))
         }
         // Periodically re-authorize even when a browser silently drops the connection.
         checking = setTimeout(connect, 240000)
