@@ -580,3 +580,11 @@
     width: 100%;
   }
 }
+.afSpace .afTools > button[aria-haspopup] {width:auto;padding:0 14px}
+.afSpace .afLibraryHead > div:first-child {min-width:0;overflow-wrap:anywhere}
+.afSpace .afLibraryHead {flex-wrap:wrap;gap:12px}
+.afSpace .afLibraryHead small,.afSpace .afCapacity {color:var(--muted)}
+.afSpace .afLibraryHead > .row {gap:8px}
+.afSpace .afTools label {flex:1}
+.afSpace .afTools input {width:100%;min-width:0}
+.afSpace .afLibraryHead + p {margin-top:0}
