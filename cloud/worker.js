@@ -41,6 +41,13 @@ export class Tracker extends DurableObject {
     this.profile = profile
     return profile
   }
+  pending(day) {
+    if (this.pendingDay !== day) {
+      this.pendingDay = day
+      this.pendingCount = 0
+      this.pendingReads = 0
+    }
+  }
   count() {
     const day = new Date().toISOString().slice(0, 10)
     this.pending(day)
