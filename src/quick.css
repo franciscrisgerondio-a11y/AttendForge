@@ -2501,3 +2501,7 @@ body:has(.editor11) {
  .catalogTile[data-moving=true]:is(:hover,:focus-within) .miniPlot i {transform-origin:bottom;animation:storyGrow .6s both}
  .catalogTile[data-moving=true]:is(:hover,:focus-within) .miniTiles {animation:storySlide .4s both}
 }
+.catalogTile:is([data-nav=Top],[data-nav=Bottom]) .mini {display:flex;flex-direction:column}
+.catalogTile[data-nav=Bottom] .mini {flex-direction:column-reverse}
+.catalogTile:is([data-nav=Top],[data-nav=Bottom]) .miniRail {display:flex;flex-direction:row;width:100%;height:27px;justify-content:space-evenly;padding:3px}
+.catalogTile .miniBody {flex:1;width:100%;min-height:0}
