@@ -244,10 +244,7 @@ export class Hub extends DurableObject {
         if (before && rows[0].t >= before) return
         if (student)
           for (const r of rows) {
-            if (
-              ['manual', 'scan'].includes(r.action) &&
-              r.detail.startsWith(' · ' + student + ' · ', 36)
-            )
+            if (['manual', 'scan'].includes(r.action) && r.detail.startsWith(' · ' + student + ' · ', 36))
               r.detail = 'Removed student'
           }
         const logs = JSON.stringify(rows.filter((r) => !before || r.t >= before))
