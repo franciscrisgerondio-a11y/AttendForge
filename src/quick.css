@@ -2166,3 +2166,9 @@ body:has(.editor11) {
 .afBenefits svg {width:26px;height:26px;margin-bottom:14px}
 .afBenefits h2 {font-size:19px;letter-spacing:-.025em}
 .afBenefits p {font-size:15px;margin:8px 0 0}
+@media (max-width:880px) {
+  .afSpace .afWelcome,.afBenefits {grid-template-columns:minmax(0,1fr)}
+  .afSpace .afWelcome {gap:14px}
+  .afBenefits {gap:24px}
+}
+@media(max-width:370px){.afSpace .afWelcome h1{font-size:35px}.afSpace .passLooks button{padding-inline:6px}}
