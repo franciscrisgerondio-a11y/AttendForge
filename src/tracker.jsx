@@ -499,7 +499,13 @@ export function Tracker({
   }
   const send = (action, params = {}, after) =>
     task(async () => {
-      const r = await api({ ...params, action })
+      const single =
+        p.hosted &&
+        action === 'import' &&
+        params.rows?.length === 1 &&
+        state.role.id === 'owner' &&
+        state.sessions?.some((s) => s.g === params.rows[0].g && !s.closed && s.day === today)
+      const r = await api({ ...params, action, ...(single ? { rosterBase: state.revision } : {}) })
       if (r.sid) I(r.sid)
       D(null)
       resultType(['scan', 'manual'].includes(action) ? scanOutcome(r) : r.warning ? 'error' : 'success')
@@ -510,18 +516,40 @@ export function Tracker({
       }
       if (after) await after(r)
       if (action === 'roles') dirty.current = false
-      if (action !== 'scan') reload()
+      const patched = single && appendMember(state, r.added)
+      if (patched && page === 'Students') S(patched)
+      else if (action !== 'scan' && !r.unchanged) reload()
     }, ['scan', 'manual'].includes(action))
   const loading = useRef(false)
   const dirty = useRef(false)
+  const live = useRef({}),
+    fetching = useRef(false)
   const updated = useUpdates(
     !!p.hosted && !local && !preview,
     api,
     p.id,
     state?.revision,
-    () => {
-      if (lock.current || loading.current) return false
-      reload()
+    (scanOnly) => {
+      if (lock.current || loading.current || fetching.current) return false
+      const view = live.current
+      if (scanOnly && view.revision && ['Overview', 'Reports'].includes(page) && can('records')) {
+        fetching.current = true
+        api({ action: 'liveRows', since: view.revision, from, to })
+          .then((delta) => {
+            if (view !== live.current) return
+            if (delta.reset || delta.cursor || !delta.rows) return reload()
+            const byKey = new Map(delta.rows.map((r) => [JSON.stringify([r.sid, r.student]), r]))
+            view.revision = delta.revision
+            A((rows) => rows.map((r) => byKey.get(JSON.stringify([r.sid, r.student])) || r))
+            S((s) => (s ? { ...s, revision: delta.revision } : s))
+          })
+          .catch(() => {
+            if (view === live.current) reload()
+          })
+          .finally(() => {
+            fetching.current = false
+          })
+      } else reload()
     },
     (msg) => {
       S(null)
@@ -643,9 +671,17 @@ export function Tracker({
   }, [rev, api, syncGeneration])
   useEffect(() => {
     let alive = true
+    const view = (live.current = {})
     if (!state?.role || !can('records')) A([])
     if ((page === 'Overview' || page === 'Reports') && from && to && from <= to && can('records'))
-      allRows(api, { action: 'report', from, to }, () => alive)
+      allRows(
+        api,
+        { action: 'report', from, to },
+        () => alive,
+        (revision) => {
+          if (alive) view.revision = revision
+        },
+      )
         .then((r) => {
           if (alive) A(r)
         })
@@ -2580,7 +2616,7 @@ export function Tracker({
                           try {
                             while (done < form.rows.length) {
                               const rows = form.rows.slice(done, done + 100)
-                              await api({ action: 'import', rows })
+                              await api({ action: 'import', rows, remaining: form.rows.length - done })
                               done += rows.length
                               M(done + ' of ' + form.rows.length + ' members added')
                             }
