@@ -2910,3 +2910,10 @@ dialog:has(.searchPanel) {
 .captureReader input { min-width:0; flex:1; font-size:16px; }
 .captureReader button { min-height:44px; }
 .offlineBacklog { margin-top:8px; font-size:.9rem; font-variant-numeric:tabular-nums; }
+@container (max-width: 340px) {
+  .captureActions { grid-template-columns:1fr; }
+}
+@container (min-width: 740px) {
+  .captureActions { grid-template-columns:1.4fr 1fr 1fr; }
+  .captureDesk .captureActions > button.primary { grid-column:auto; }
+}
