@@ -122,7 +122,7 @@ export async function access(origin, browser) {
   assert.ok(cards.length > 20000)
   await button(page, 'Close').click()
   await button(page, 'Reports').click()
-  await page.getByText('140 records').waitFor()
+  await page.locator('.reportSummary > div').filter({ hasText: /Records\s*140$/ }).waitFor()
   const report = await page.pdf({ format: 'A4', printBackground: true })
   if (process.env.PDF_CHECKS) {
     for (const [pdf, mode] of [
