@@ -2283,3 +2283,12 @@ body:has(.editor11) {
 .motionBench .chart {width:90%;min-height:94px;height:100px}
 .benchActions {display:flex;align-items:center;gap:8px}
 .benchActions select {flex:1;min-width:0}
+
+/* Summit • 9 second product film */
+.afSpace .afWelcome { padding-block:clamp(36px,5vw,70px); }
+.afWelcome > div:first-child { position:relative; z-index:1; }
+.afSpace .afWelcome .passDemo { position:static; background:none; border:none; box-shadow:none; }
+.afSpace .passDemo .summitSky {
+  position:absolute; width:100%; height:100%; inset:0; pointer-events:none; z-index:-1;
+}
+.passStage:before { display:none }
