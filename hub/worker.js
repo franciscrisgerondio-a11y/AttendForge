@@ -1249,6 +1249,7 @@ export class Hub extends DurableObject {
   }
   maintain(at, alerts = []) {
     this.init()
+    const previousWriteCount = this.totals?.day === day() ? this.totals.writes : null
     const p = this.get('configuration')
     if (!p || this.get('deleted')) return false
     const before = this.get('revision')
@@ -1272,15 +1273,8 @@ export class Hub extends DurableObject {
           }
           this.claimIndex = null
         }
-        this.q(
-          'INSERT OR IGNORE INTO spaceSamples VALUES(?,?)',
-          day(),
-          this.ctx.storage.sql.databaseSize,
-        )
-        this.q(
-          'DELETE FROM spaceSamples WHERE day<?',
-          new Date(at - 30 * dayMs).toISOString().slice(0, 10),
-        )
+        this.q('INSERT OR IGNORE INTO spaceSamples VALUES(?,?)', day(), this.ctx.storage.sql.databaseSize)
+        this.q('DELETE FROM spaceSamples WHERE day<?', new Date(at - 30 * dayMs).toISOString().slice(0, 10))
       }
       this.set('heartbeat', { at, alerts })
       const previous = this.one(
@@ -1293,9 +1287,15 @@ export class Hub extends DurableObject {
           'Scheduled maintenance',
           alerts.length ? 'Check required' : 'OK',
         )
-      if (!previous || at - previous.t >= 3600000)
-        this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
-      this.usage()
+      if (!previous || at - previous.t >= 3600000) this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
+      const measured = this.usage()
+      if (previousWriteCount !== null) {
+        const old = this.maintenanceCost
+        this.maintenanceCost = {
+          day: measured.day,
+          writes: (old?.day === measured.day ? old.writes : 0) + measured.writes - previousWriteCount,
+        }
+      }
     })
     if (before !== this.get('revision')) this.notify()
     return this.members()
