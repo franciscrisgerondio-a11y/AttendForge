@@ -396,7 +396,7 @@ export function sharedStore(uid, route, network, active, notify) {
         throw e
       }
     }
-    if (['watch', 'revision'].includes(a) || !tid) {
+    if (['watch', 'revision', 'qrMail'].includes(a) || !tid) {
       try {
         return await remote(body)
       } catch (e) {
