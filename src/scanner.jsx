@@ -31,6 +31,7 @@ export function CameraBox({
   quick = false,
   barcodes = quick,
   paused = false,
+  isBusy,
   auto = false,
   feedback,
 }) {
@@ -83,6 +84,9 @@ export function CameraBox({
     [code, enter] = useState(''),
     [front, flip] = useState(false)
   cb.current = onCode
+  const busy = useRef(isBusy),
+    processing = useRef(false)
+  busy.current = isBusy
   const buffer = useRef(null),
     badgeBuffer = useRef(null)
   const [zoom, Z] = useState(null)
@@ -182,7 +186,25 @@ export function CameraBox({
             if (!stop) list(d.filter((x) => x.kind === 'videoinput'))
           })
           .catch(() => {})
+        // Keep the stream alive while saving. A card seen during a pending
+        // write must not be marked as handled before it can be submitted.
+        async function deliver(hit) {
+          processing.current = true
+          try {
+            await cb.current(hit.value, hit.barcode ? 'Barcode' : 'QR', true)
+          } catch (error) {
+            if (!stop) report.current(error?.message || 'Could not save this scan. Try again.')
+          } finally {
+            processing.current = false
+          }
+        }
+        let failedFrames = 0
         function scanFrame() {
+          if (processing.current || busy.current?.()) return
+          if (v.paused && !document.hidden && v.srcObject === stream) {
+            v.play().catch(() => {})
+            return
+          }
           if (!v.videoWidth || v.readyState < 2) return
           try {
             if (lastMode !== selected.current) {
@@ -190,6 +212,7 @@ export function CameraBox({
               previousHint = visibleHint = ''
             }
             const hit = decode(v, v.videoWidth, v.videoHeight)
+            failedFrames = 0
             if (!hit.value) {
               guidance(hit.hint)
               if (hit.hint) absentSince = null
@@ -205,9 +228,10 @@ export function CameraBox({
             const key = (hit.barcode ? 'id:' : 'qr:') + hit.value
             if (key !== held.current) {
               held.current = key
-              cb.current(hit.value, hit.barcode ? 'Barcode' : 'QR')
+              void deliver(hit)
             }
           } catch {
+            if (++failedFrames < 5) return
             start(false)
             warn('Video could not be read. Try the other camera or choose a QR image.')
           }
@@ -636,6 +660,7 @@ export function Offline({ p, api, uid, close }) {
           )}
           <CameraBox
             notify={notify}
+            isBusy={() => busy.current}
             onCode={(value) =>
               task(async () => {
                 const t = clock(box.zone || p.zone)
