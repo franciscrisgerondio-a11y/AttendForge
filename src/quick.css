@@ -2673,8 +2673,8 @@ dialog.templateDialog .modalhead {
 
 /* Hosted controls are siblings of the tracker, outside its local palette. */
 @media screen {
+  .hubBar.Light, .hubBar.Light ~ :is(dialog,.hubPage), .hubOffline.Light { color-scheme: light }
   .hubBar.Light {
-    color-scheme: light;
     background: #edf4f1;
     border-bottom: 1px solid var(--line);
   }
