@@ -154,7 +154,7 @@ export function CameraBox({
           try {
             const hit = decode(v, v.videoWidth, v.videoHeight)
             if (!hit) {
-              if (++absent >= (barcodes ? 7 : 3)) held.current = ''
+              if (++absent >= (barcodes ? 11 : 3)) held.current = ''
               return
             }
             absent = 0
@@ -168,7 +168,7 @@ export function CameraBox({
             warn('Video could not be read. Try the other camera or choose a QR image.')
           }
         }
-        timer = setInterval(scanFrame, barcodes ? 100 : 230)
+        timer = setInterval(scanFrame, barcodes ? 65 : 230)
         scanFrame()
       } catch (e) {
         if (!stop) {
