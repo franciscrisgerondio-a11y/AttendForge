@@ -67,7 +67,7 @@
   [data-picks~='legend'] .card:has(.chart) > small {
     color: var(--pick-legend) !important;
   }
-  [data-picks~='grid-line'] .chart {
+  [data-picks~='grid-line'] .chart:not(.trendPlot) {
     background: repeating-linear-gradient(
       0deg,
       transparent 0 31px,
