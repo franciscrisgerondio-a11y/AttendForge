@@ -77,6 +77,9 @@ export function CameraBox({
     badgeBuffer = useRef(null)
   const [zoom, Z] = useState(null)
   const [guide, showGuide] = useState('')
+  const [mode, setMode] = useState('auto')
+  const selected = useRef('auto')
+  const scanBadges = barcodes && mode !== 'qr'
   function decode(source, w, h) {
     function frame(limit, ref = buffer) {
       const canvas = (ref.current ??= document.createElement('canvas'))
@@ -97,6 +100,7 @@ export function CameraBox({
       () => (Math.max(w, h) > 900 ? frame(2048, badgeBuffer) : image),
       barcodes,
       source === video.current,
+      selected.current,
     )
   }
   useEffect(() => {
@@ -112,7 +116,8 @@ export function CameraBox({
       stop = false,
       absentSince = null,
       previousHint = '',
-      visibleHint = ''
+      visibleHint = '',
+      lastMode = selected.current
     function guidance(hint, force = false) {
       // Ignore a single shaky frame. Clear immediately on a confirmed read.
       if ((force || hint === previousHint) && hint !== visibleHint) {
@@ -170,6 +175,10 @@ export function CameraBox({
         function scanFrame() {
           if (!v.videoWidth || v.readyState < 2) return
           try {
+            if (lastMode !== selected.current) {
+              lastMode = selected.current
+              previousHint = visibleHint = ''
+            }
             const hit = decode(v, v.videoWidth, v.videoHeight)
             if (!hit.value) {
               guidance(hit.hint)
@@ -198,7 +207,7 @@ export function CameraBox({
           if (stop) return
           const began = performance.now()
           scanFrame()
-          const interval = barcodes ? (held.current ? 65 : 40) : 100
+          const interval = barcodes && selected.current !== 'qr' ? (held.current ? 65 : 40) : 100
           if (!stop) timer = setTimeout(next, Math.max(12, interval - (performance.now() - began)))
         }
         next()
@@ -219,10 +228,29 @@ export function CameraBox({
   }, [front, active, device, paused, barcodes])
   return (
     <div className="stack">
+      {barcodes && (
+        <div role="group" aria-label={tr('Scan mode')} className="afScanMode">
+          {Object.entries({ auto: 'Auto', barcode: 'Barcode', qr: 'QR' }).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={mode === key}
+              onClick={() => {
+                if (selected.current === key) return
+                selected.current = key
+                setMode(key)
+                showGuide('')
+              }}
+            >
+              {tr(label)}
+            </button>
+          ))}
+        </div>
+      )}
       {(active || quick) && (
         <div className={'scanWindow' + (quick ? ' quickCamera' : '')}>
           {active && !paused && <video ref={video} muted playsInline autoPlay />}
-          {active && ready && !paused && barcodes && guide && (
+          {active && ready && !paused && scanBadges && guide && (
             <div
               className="frameGuide"
               role="status"
@@ -248,8 +276,10 @@ export function CameraBox({
                   <strong>{tr(active && !paused ? 'Opening camera…' : 'Ready to scan')}</strong>
                   {(!active || paused) && (
                     <span>
-                      {barcodes
-                        ? tr('Show a QR code or ID barcode')
+                      {scanBadges
+                        ? mode === 'barcode'
+                          ? tr('Show an ID barcode')
+                          : tr('Show a QR code or ID barcode')
                         : 'Place a QR code inside the frame'}
                     </span>
                   )}
@@ -260,7 +290,7 @@ export function CameraBox({
         </div>
       )}
       {feedback}
-      {barcodes && (!quick || active) && (
+      {scanBadges && (!quick || active) && (
         <small>
           {tr(
             'For ID barcodes, hold the card steady and fill the camera width. Keep both ends visible.',
@@ -334,7 +364,12 @@ export function CameraBox({
           {front ? 'Use rear camera' : 'Use front camera'}
         </button>
         <label className="btn">
-          <ImageUp /> {barcodes ? tr('QR or barcode image') : 'QR image'}
+          <ImageUp />{' '}
+          {scanBadges
+            ? mode === 'barcode'
+              ? tr('Barcode image')
+              : tr('QR or barcode image')
+            : 'QR image'}
           <input
             className="afFileInput"
             type="file"
@@ -360,14 +395,20 @@ export function CameraBox({
                         }
                         img.src = url
                       })
-                let c = decode(pic, pic.width, pic.height)
-                pic.close?.()
+                let c
+                try {
+                  c = decode(pic, pic.width, pic.height)
+                } finally {
+                  pic.close?.()
+                }
                 if (c.value) cb.current(c.value, c.barcode ? 'Barcode' : 'Image')
                 else if (c.hint) notify(tr('Barcode cut off. Retake the photo with both ends visible.'))
                 else
                   notify(
-                    barcodes
-                      ? 'No QR or barcode found. Use a sharp photo showing the whole code.'
+                    scanBadges
+                      ? mode === 'barcode'
+                        ? tr('No barcode found. Use a close, well-lit photo with both ends visible.')
+                        : 'No QR or barcode found. Use a sharp photo showing the whole code.'
                       : 'QR code not found',
                   )
               } catch {
@@ -382,13 +423,23 @@ export function CameraBox({
           className="row"
           onSubmit={(e) => {
             e.preventDefault()
-            if (code.trim()) cb.current(code.trim(), 'Manual')
+            if (code.trim())
+              cb.current(
+                code.trim(),
+                scanBadges && mode === 'barcode'
+                  ? 'Barcode'
+                  : barcodes && mode === 'qr'
+                    ? 'QR'
+                    : 'Manual',
+              )
             enter('')
           }}
         >
           <input
-            aria-label="QR credential"
-            aria-description="Use a USB scanner or paste the QR value"
+            aria-label={scanBadges && mode === 'barcode' ? tr('Member ID') : 'QR credential'}
+            aria-description={
+              scanBadges && mode === 'barcode' ? undefined : 'Use a USB scanner or paste the QR value'
+            }
             placeholder={tr('Scan or paste')}
             value={code}
             onChange={(e) => enter(e.target.value)}
