@@ -399,7 +399,7 @@ Member ID,Member Name,Group,QR email
 <h3>Example • a late-arrival register</h3>
 <ol>
 <li>Open <strong>Reports → Report filters &amp; columns</strong>. Select Late and the columns you need, for example date, session, member ID, name, arrival and status.</li>
-<li>Open <strong>Report tools and layouts → My report layouts</strong>. Check the current view, enter “Late arrivals” and select <strong>Save layout</strong>. An empty list means no layouts have been saved on this device.</li>
+<li>Open <strong>My report layouts</strong>. Check the current view, enter “Late arrivals” and select <strong>Save layout</strong>. An empty list means no layouts have been saved on this device.</li>
 <li>Next week, choose the new dates and group, then select <strong>Apply Late arrivals</strong>. It restores columns, year, session and status. Current dates, group and search stay in place. Check the session if it changed.</li>
 </ol>
 <h3>Choose the right output</h3>
@@ -454,13 +454,13 @@ Member ID,Member Name,Group,QR email
 <h3>Download a shared backup</h3>
 <ol>
 <li>Connect to the service as owner and sign in again if prompted. Sync every working device and check for pending changes. Pause new entries during the backup.</li>
-<li>Open <strong>Settings → Encrypted attendance backup → Download backup</strong>. Choose a passphrase of at least 12 characters. Store the .afbackup file and passphrase separately.</li>
+<li>Open <strong>Settings → Backup and recovery → Download backup</strong>. Choose a passphrase of at least 12 characters. Store the .afbackup file and passphrase separately.</li>
 <li>Record which tracker and date it belongs to. Check that the file was saved. Keep copies away from the public site and from devices used by visitors.</li>
 </ol>
 <h3>Schedule local safety copies</h3>
 <p>In <strong>Settings → Automatic backups</strong>, choose a schedule or <strong>Back up now</strong>. The most recent five encrypted copies are held in that browser. Scheduled copies require the tracker to be open, visible, online and recently authenticated as owner. Download a separate backup before clearing storage.</p>
 <h3>Restore with care</h3>
-<p>Use <strong>Restore to empty roster</strong> with the original owner, matching tracker ID and compatible groups. A new tracker with the same title may have a different ID. The restore is not a merge. Keep the original file if any check fails.</p>
+<p>Choose <strong>Verify backup file</strong>. Review the counts and choose <strong>Restore to empty roster</strong> with the original owner, matching tracker ID and compatible groups. A new tracker with the same title may have a different ID. The restore is not a merge. Keep the original file if any check fails.</p>
 <p>Verify members, staff, roles, QR credentials, sessions and history. Recheck family links, portal access, device permissions and backups. The file excludes hosting credentials and pending offline work. Portal links, blocks and claims are not portable.</p>
 <aside><b>Different recovery tools</b>Quick Attendance uses .afquick. Cloud service recovery can replace the whole database. If using a provider recovery point, stop writes, synchronize, close sessions, save the latest backup and keep staff signed out until verification is complete.</aside>
 </article>
