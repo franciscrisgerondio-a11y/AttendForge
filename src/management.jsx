@@ -33,16 +33,48 @@ export async function archive(api, progress = () => {}) {
   }
   return data
 }
-export async function recover(api, data) {
+export async function recover(api, data, { signal, progress = () => {}, revision } = {}) {
+  const target = await inspectBackup(api, data)
+  check(emptyTarget(target), 'Restore requires an empty roster and session history.')
+  check(revision === undefined || revision === target.revision, 'Target changed. Verify the file again.')
   const batch = id(),
-    json = JSON.stringify(data)
-  check(json.length <= 20000000, 'Backup too large for web restore. Use provider recovery.')
+    json = JSON.stringify(data),
+    parts = Math.ceil(json.length / 150000)
+  let committed = false
+  const stop = () => check(!signal?.aborted, 'Cancelled before commit. No attendance was replaced.')
   try {
-    for (let i = 0; i < json.length; i += 150000)
-      await api({ action: 'restorePart', batch, part: i / 150000, chunk: json.slice(i, i + 150000) })
-    return await api({ action: 'restore', batch })
+    for (let part = 0; part < parts; part++) {
+      stop()
+      progress(part, parts, 'Uploading')
+      await api({
+        action: 'restorePart',
+        batch,
+        part,
+        chunk: json.slice(part * 150000, (part + 1) * 150000),
+      })
+    }
+    stop()
+    progress(parts, parts, 'Applying and verifying')
+
+    try {
+      await api({ action: 'restore', batch, parts, targetRevision: target.revision })
+      committed = true
+    } catch (error) {
+      const info = await api({ action: 'recoveryInfo' }).catch(() => null)
+      if (!info)
+        throw Error('Restore outcome unknown. Reconnect and check the destination before retrying.')
+      if (info.lastRestore !== batch)
+        throw Error(error.message + ' Check the destination before retrying.')
+      committed = true
+    }
+    const info = await api({ action: 'recoveryInfo' }).catch(() => null)
+    check(
+      info?.lastRestore === batch && Object.entries(info.counts).every(([k, n]) => data[k].length === n),
+      'Restore submitted. Could not verify the destination counts. Refresh and check the tracker before retrying.',
+    )
+    return info.counts
   } catch (e) {
-    await api({ action: 'restoreCancel', batch }).catch(() => {})
+    if (!committed) await api({ action: 'restoreCancel', batch }).catch(() => {})
     throw e
   }
 }
