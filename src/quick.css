@@ -2585,3 +2585,56 @@ dialog.templateDialog .modalhead {
 }
 .editor11[data-tone=Dark] .studioEditor :is(small,.field>span,.advanced7 summary svg):not(.track *, .entry *, .mini *, .note *, .pass *) {color:var(--muted)}
 
+/* Shared workspace controls and sample artwork have separate palettes. */
+.afSpace .afShelf > :is(.afHelp,button) {
+  height:44px;
+  padding-block:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  border:1px solid var(--line);
+  background:var(--paper);
+  color:var(--ink);
+}
+.afSpace .afShelf .afMode { width:44px; padding:0 }
+.afSpace .afShelf :is(button,.afHelp):hover {background:color-mix(in srgb,var(--ink) 7%,var(--paper))}
+.afSpace .afActions > button { min-height:50px; padding-block:10px }
+.afSpace .afActions button:not(.afMain) {background:#f5fffa;color:#103830}
+.afSpace .afActions button:not(.afMain):hover {background:#d4f3e6}
+.afSpace .afMain { background:#ffda8d; color:#102d29 }
+.afSpace .afMain:hover:not(:disabled) { background:#ffe4ad; color:#102d29 }
+.afSpace .afMeter progress {width:min(32%,200px)}
+.afSpace .afTools {gap:10px}
+.afSpace .afTools > button {width:44px; height:44px; padding:0}
+.afSpace .afTools label {height:44px}
+.afSpace .afFilter {padding:3px; border-radius:14px}
+.afSpace .afFilter button {min-height:36px; border-radius:10px}
+.afSpace .libraryBar :is(button,select) {height:44px}
+.afSpace .afProjects .afIcon {color:#006557; background:#daf5ec; align-items:center;justify-content:center}
+.afSpace .afProjects .afIcon svg {color:inherit; width:21px;height:21px;flex:none}
+.afSpace.Dark .afProjects .afIcon {color:#9bf2d3;background:#174942}
+.afSpace .afProjects .projectTile .pinTracker:not([aria-pressed=true]) {background:transparent;color:var(--muted);border-color:var(--line)}
+.afSpace .afProjects .projectTile .pinTracker:hover {border-color:currentColor}
+.afSpace .afProjects .projectTile button:first-child {background:transparent;color:var(--ink)}
+.afSpace .projectTile:has(button:first-child:hover) {border-color:var(--accent)}
+.afSpace.Dark .projectTile:has(button:first-child:hover) {border-color:#82ddc3}
+.afSpace .afTools :is(button,select,input),.afSpace footer select {font-size:14px}
+.afSpace footer {
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  gap:12px;
+  background:transparent;
+  border-top:1px solid var(--line);
+}
+.afSpace footer > select {justify-self:start; width:auto; min-height:44px}
+.afSpace footer > button {justify-self:end; padding-inline:8px; min-height:44px}
+.afSpace footer > span {text-align:center}
+.afSpace.Dark footer button:hover {background:var(--paper)}
+.afSpace .storyText article {background:transparent}
+.afSpace.Dark .storyLinks button[aria-pressed=true] {background:var(--mist);color:#0d342e}
+.afSpace.Dark .storyLinks button:hover {background:#26483f;color:#f2fffb}
+.afSpace.Dark .storyEnd button {background:var(--sun);color:#102d29}
+.afSpace.Dark :focus-visible {outline-color:#8ce7d3}
+.afSpace .storyText article:focus-visible {outline-offset:-3px}
+.afSpace :is(.proofSheet,.filmReport,.passFace) {color-scheme:light}
