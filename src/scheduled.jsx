@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { get, update } from 'idb-keyval'
 import { askUser } from './ask.js'
-import { archive, recover } from './management.jsx'
+import { archive } from './management.jsx'
 import { save } from './ui.jsx'
 import { seal } from './scanner.jsx'
 export async function snapshots(key, fetchData, now = Date.now(), force = false) {
