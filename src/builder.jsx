@@ -907,7 +907,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 3.4.0</summary>
+              <summary>Updates & recovery · 3.5.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -992,7 +992,7 @@ import { quickPackage } from './quick-package.js'
 import { blank } from './quick-store.js'
 import { participant, mark } from './quick-data.js'
 import { snapshot } from './themes.js'
-const workTools={Easy:PanelsTopLeft,Themes:Layers,Brand:Palette,Layout:Settings2,Screens:Monitor,Motion:Activity,'QR cards':ScanLine,More:Folder}
+const workTools={Easy:PanelsTopLeft,Themes:Layers,Brand:Palette,Media:ImagePlus,Layout:Settings2,Screens:Monitor,Motion:Activity,'QR cards':ScanLine,More:Folder}
 function LocalDesign({ doc, shared, cancel, commit }) {
   const [selected, onSelect] = useState(''),
     [point, aim] = useState(false)
@@ -1109,7 +1109,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
       <header className="editTop">
         <button className="deskOnly" aria-label="Compact tool rail" aria-pressed={rail} onClick={()=>setRail(!rail)}><Layers/></button>
         <Drawer mode={p.mode} label="Design menu" title={'Design Studio'}>
-          {['Easy', 'Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
+          {Object.keys(workTools).map((k) => (
             <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
               {k}
             </button>
