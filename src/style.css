@@ -3141,4 +3141,9 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
   .track .toolInbox:not([open]) > summary { display: flex; }
   .track .toolInbox:not([open]) { display: block; }
   .track:not([data-script=Pixel]) .trackerHeading h1 { line-height: 1.4; }
+  :is(.track,.entry).Dark a:not(.btn,.google) { color: var(--active-ink) }
+  :is(.track,.entry).Dark .note.warn a:not(.btn) { color: inherit }
+  :is(.track,.entry) :is(button,.btn,input,textarea,select) {
+    transition-property: transform, scale, box-shadow, border-color;
+  }
 }
