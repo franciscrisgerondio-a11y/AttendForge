@@ -16,7 +16,26 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const block = 25000000,
   pool = 4500000000
 // Existing trackers retain their original allowance. Grow reservations on demand.
-const budgets = { requests: 2000, reads: 200000, writes: 4000 }
+const budgets = { requests: 16000, reads: 1000000, writes: 20000 }
+const writePool = 80000
+const dayMs = 86400000
+const light = new Set([
+  'state',
+  'liveRows',
+  'profile',
+  'usage',
+  'dashboard',
+  'revision',
+  'audit',
+  'report',
+  'backupPage',
+  'backup',
+  'recoveryInfo',
+  'prepare',
+  'claimPass',
+])
+const reserveError =
+  'Not enough shared capacity. Keep pending entries on this device. Check Usage before starting more work.'
 const day = () => new Date().toISOString().slice(0, 10)
 const hub = (env, key) => env.HUB.get(env.HUB.idFromName(key))
 const index = (env) => hub(env, 'directory')
@@ -76,6 +95,28 @@ export class Hub extends DurableObject {
       'CREATE TABLE IF NOT EXISTS daily_grant(tid TEXT PRIMARY KEY,day TEXT,n INTEGER) WITHOUT ROWID',
     )
     this.directoryReady = true
+  }
+  // One serialized high-water mark per tracker. Retries, device count and
+  // Worker restarts cannot multiply a grant. Old dates expire at UTC midnight.
+  grant(tid, date, need) {
+    this.directory()
+    if (date !== day() || !Number.isSafeInteger(need) || need < 1 || need > budgets.writes) return 0
+    return this.ctx.storage.transactionSync(() => {
+      const used = this.one(
+        'SELECT coalesce(sum(n),0) n FROM daily_grant WHERE day=? AND tid<>?',
+        date,
+        tid,
+      ).n
+      const n = Math.min(writePool - used, Math.ceil(need / 1000) * 1000)
+      if (n < need) return 0
+      this.q(
+        'INSERT INTO daily_grant VALUES(?,?,?) ON CONFLICT(tid) DO UPDATE SET day=excluded.day,n=excluded.n WHERE day<>excluded.day OR n<excluded.n',
+        tid,
+        date,
+        n,
+      )
+      return n
+    })
   }
   capacity() {
     this.directory()
@@ -254,6 +295,19 @@ export class Hub extends DurableObject {
     this.q('CREATE TABLE IF NOT EXISTS revocations (uid TEXT PRIMARY KEY, stamp INTEGER)')
     this.q('CREATE TABLE IF NOT EXISTS spaceSamples(day TEXT PRIMARY KEY,bytes INTEGER)')
     this.initialized = true
+  }
+  current() {
+    const date = day()
+    if (this.totals?.day !== date) {
+      this.totals = this.one('SELECT * FROM usage WHERE day=?', date) || {
+        day: date,
+        requests: 0,
+        reads: 0,
+        writes: 0,
+      }
+      this.ceiling = { ...this.totals }
+    }
+    return { ...this.totals, bytes: this.ctx.storage.sql.databaseSize }
   }
   usage() {
     const t = this.current()
@@ -1115,7 +1169,17 @@ export default {
       if (action === 'watch') return reply(await hub(env, tid).watch(u))
       if (!['restorePart', 'design', 'quickMigration'].includes(action) && raw.length > 600000)
         return fail('Request too large.', 413)
-      const result = await hub(env, tid).execute(u, { ...body, action }, access.bytes)
+      const tracker = hub(env, tid)
+      let allowance = access.allowance || 0
+      let date = access.date
+      let result = await tracker.execute(u, { ...body, action }, access.bytes, allowance, date)
+      for (let i = 0; result.requested && i < 3; i++) {
+        date = result.date
+        allowance = await directory.grant(tid, date, result.requested)
+        if (!allowance) return reply({ error: reserveError })
+        result = await tracker.execute(u, { ...body, action }, access.bytes, allowance, date)
+      }
+      if (result.requested) return reply({ error: reserveError })
       if (result.near) {
         await directory.expandSpace(tid, result.near)
         delete result.near
