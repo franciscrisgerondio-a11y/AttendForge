@@ -913,7 +913,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 4.2.0</summary>
+              <summary>Updates & recovery · 4.2.1</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
