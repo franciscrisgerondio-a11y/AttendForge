@@ -3,7 +3,7 @@ import { Parts } from './Parts.jsx'
 import { MediaDesk } from './MediaDesk.jsx'
 import { Atelier } from './Atelier.jsx'
 import { MotionDesk } from './MotionDesk.jsx'
-import { Collections } from './Collections.jsx'
+import { catalog, buildLook } from './catalog.js'
 import { Layers } from './Layers.jsx'
 import { Easy, Artwork } from './easy.jsx'
 import { BrandImport } from './brand-import.jsx'
@@ -11,66 +11,38 @@ import { PaletteManager, MotionEditor, ScreenOverrides, DeviceTuning, Jump } fro
 import React, { useEffect, useState } from 'react'
 import { get, set as put } from 'idb-keyval'
 import {
-  LayoutGrid,
   Palette,
-  Sun,
-  Moon,
   Shuffle,
-  Heart,
   Check,
   Upload,
   ImagePlus,
   Undo2,
   Redo2,
-  ArrowLeft,
-  ArrowRight,
   RotateCcw,
-  Columns2,
-  Wand2,
-  Monitor,
-  Smartphone,
-  Tablet,
   LockKeyhole,
   Download,
   ScanLine,
   BarChart3,
   House,
-  Search,
   ShieldCheck,
   Trash2,
   Bookmark,
 } from 'lucide-react'
-import { Field, Modal, Toggle, save } from './ui.jsx'
+import { Field, Toggle, save } from './ui.jsx'
 import { CardDesigner } from './design.jsx'
 import { processImage } from './generate.js'
 import { Welcome } from './welcome.jsx'
 import { layouts, colors, themeRatio, id, initial } from './model.js'
-import {
-  options,
-  extras,
-  ranges,
-  screens,
-  byId,
-  presets,
-  qualityModes,
-  keys,
-  snapshot,
-  families,
-  institutions,
-} from './themes.js'
+import { options, extras, ranges, screens, byId, qualityModes, keys, snapshot } from './themes.js'
 import {
   checkTheme as checkThemeForEdit,
   applyPreset,
   compile,
   edit,
-  institutionDesign,
   importDesign,
-  palette,
   resetKey,
   resolved,
-  shuffle,
   report,
-  suggested,
 } from './theme-engine.js'
 
 const labels = {
@@ -97,7 +69,7 @@ const labels = {
   feedback: 'Scan feedback',
 }
 const name = (k) => labels[k] || k[0].toUpperCase() + k.slice(1)
-const title = (p) => byId(p.studio.id)?.name || 'Original'
+const title = (p) => p.title || 'My design'
 const display = (p) => ({ ...p, appearance: compile(p) })
 const initialPrefs = { favorites: [], recent: [], saved: [] }
 const prefKey = 'attendforge/studio/library-v1'
@@ -139,291 +111,6 @@ function Mini({ p }) {
     </div>
   )
 }
-function PaletteDots({ p }) {
-  return (
-    <div className="pigments" aria-hidden="true">
-      {palette(p).map((v, i) => (
-        <i key={i} style={{ background: v }} />
-      ))}
-    </div>
-  )
-}
-const aliases = {
-  soft: 'soft ui',
-  pop: 'comic pop art',
-  steam: 'steampunk',
-  riso: 'grain noise',
-  minimal: 'minimalism',
-  swiss: 'editorial',
-  neo: 'neo brutalism',
-  wave: 'retro synthwave',
-  luxe: 'dark mode',
-  flat2: 'semi flat',
-  bauhaus: 'bauhaus',
-}
-function Gallery({ p, onApply, prefs, change, Sample, close, startCompare = false }) {
-  const [q, search] = useState(''),
-    [tone, mood] = useState('All tones'),
-    [cost, power] = useState('All costs'),
-    [category, filter] = useState('All designs'),
-    [mode, light] = useState(
-      p.studio.locks.includes('mode') || p.studio.manual.includes('mode') ? p.mode : 'Preset',
-    ),
-    [appearance, prefer] = useState('Any appearance'),
-    [device, size] = useState(1),
-    [login, showLogin] = useState(false)
-  const [view, choose] = useState(
-    startCompare ? [p.studio.id, presets.find((t) => t.id !== p.studio.id).id] : [],
-  )
-  const ids = suggested(p).map((x) => x.id)
-  const favorites = prefs.favorites
-  const list = presets.filter(
-    (t) =>
-      [t.name, t.category, t.description, aliases[t.id]]
-        .join(' ')
-        .toLowerCase()
-        .includes(q.trim().toLowerCase()) &&
-      (tone === 'All tones' || t.tone === tone) &&
-      (cost === 'All costs' || cost === t.cost) &&
-      (appearance === 'Any appearance' || appearance === t.preferred) &&
-      (category === 'All designs' ||
-        category === t.category ||
-        (category === 'Favorites' && favorites.includes(t.id)) ||
-        (category === 'Recent' && prefs.recent.includes(t.id)) ||
-        (category === 'Suggested' && ids.includes(t.id))),
-  )
-  if (category === 'Recent') list.sort((a, b) => prefs.recent.indexOf(a.id) - prefs.recent.indexOf(b.id))
-  if (category === 'Suggested') list.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-  const candidate = (k) => {
-    const next = k === 'original' || k === p.studio.id ? p : applyPreset(p, k)
-    if (k === 'original' || p.studio.locks.includes('mode') || mode === 'Preset') return next
-    return { ...next, mode }
-  }
-  const chooseMode = (next) => light(next)
-  const apply = (k) => {
-    if (k === 'original') return close()
-    onApply(candidate(k))
-    close()
-  }
-  const choices = [
-    { value: 'original', label: 'Current design' },
-    ...presets.map((t) => ({ value: t.id, label: t.name })),
-  ]
-  return (
-    <Modal
-      wide
-      title={view.length === 2 ? 'Compare designs' : view.length ? 'Design preview' : 'Design gallery'}
-      close={close}
-    >
-      <div className="designShelf">
-        <div className="galleryHead">
-          {view.length ? (
-            <button onClick={() => choose([])}>
-              <ArrowLeft /> Gallery
-            </button>
-          ) : (
-            <label className="styleSearch">
-              <Search />
-              <input
-                type="search"
-                aria-label="Find designs"
-                placeholder="Search 34 designs"
-                value={q}
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-          )}
-          <div className="row switchMode">
-            {['Preset', 'Light', 'Dark'].map((v, i) => (
-              <button
-                key={v}
-                aria-pressed={mode === v}
-                disabled={p.studio.locks.includes('mode') && v !== p.mode}
-                onClick={() => chooseMode(v)}
-              >
-                {i === 2 ? <Moon /> : i === 1 ? <Sun /> : null}
-                {v}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={() =>
-              choose(
-                view.length === 2
-                  ? [view[1]]
-                  : ['original', view[0] || ids.find((k) => k !== p.studio.id)],
-              )
-            }
-          >
-            <Columns2 />
-            {view.length === 2 ? 'Single view' : 'Compare'}
-          </button>
-        </div>
-        {view.length ? (
-          <>
-            <div className="row wrap compareControls">
-              {[Monitor, Tablet, Smartphone].map((Icon, i) => (
-                <button
-                  key={i}
-                  aria-label={['Desktop', 'Tablet', 'Phone'][i] + ' comparison'}
-                  aria-pressed={device === i}
-                  onClick={() => size(i)}
-                >
-                  <Icon />
-                </button>
-              ))}
-              <button onClick={() => showLogin(!login)}>
-                {login ? 'Show tracker' : 'Show sign-in'}
-              </button>
-              <small>Interactive sample · fictional records</small>
-            </div>
-            <div className={'compareGrid ' + (view.length === 1 ? 'one' : '')}>
-              {view.map((k, i) => {
-                const design = candidate(k)
-                return (
-                  <section key={i} className="comparePane">
-                    <div className="row between">
-                      <select
-                        aria-label={'Design ' + (i + 1)}
-                        value={k}
-                        onChange={(e) => choose(view.map((v, j) => (i === j ? e.target.value : v)))}
-                      >
-                        {choices.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                      {k !== 'original' && (
-                        <button className="primary" onClick={() => apply(k)}>
-                          Apply
-                        </button>
-                      )}
-                    </div>
-                    <div className={'frame dev' + device}>
-                      {login ? (
-                        <div className="loginDemo">
-                          <Welcome p={display(design)} />
-                        </div>
-                      ) : (
-                        <Sample
-                          p={design}
-                          rid="owner"
-                          large={false}
-                          device={device}
-                          exit={() => choose([])}
-                        />
-                      )}
-                    </div>
-                  </section>
-                )
-              })}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="filterBar">
-              {[
-                [
-                  category,
-                  filter,
-                  ['All designs', ...families, 'Suggested', 'Favorites', 'Recent'],
-                  'Design category',
-                ],
-                [tone, mood, ['All tones', 'Professional', 'Playful'], 'Design tone'],
-                [cost, power, ['All costs', 'Low', 'Medium', 'High'], 'Rendering cost'],
-                [appearance, prefer, ['Any appearance', 'Light', 'Dark'], 'Preferred appearance'],
-              ].map(([v, set, choices, label]) => (
-                <select key={label} value={v} aria-label={label} onChange={(e) => set(e.target.value)}>
-                  {choices.map((n) => (
-                    <option key={n}>{n}</option>
-                  ))}
-                </select>
-              ))}
-            </div>
-            <div className="row between wrap">
-              <small role="status">
-                {list.length} of 34 designs · {p.layout} layout
-              </small>
-              <small>
-                {p.studio.locks.length ? 'Locks are active. ' : ''}Preview with your colors and
-                overrides.
-              </small>
-            </div>
-            {!list.length && (
-              <div className="note">No matches. Try another filter or save a favorite.</div>
-            )}
-            <div className="designGrid">
-              {list.map((t) => {
-                const design = candidate(t.id),
-                  fav = favorites.includes(t.id)
-                return (
-                  <article
-                    key={t.id}
-                    className={'designTile ' + (p.studio.id === t.id ? 'selected' : '')}
-                  >
-                    <Mini p={design} />
-                    <div className="tileBody">
-                      <div className="row between">
-                        <div>
-                          <small>{t.category}</small>
-                          <h3>{t.name}</h3>
-                        </div>
-                        <button
-                          className="favButton"
-                          aria-pressed={fav}
-                          aria-label={'Favorite ' + t.name}
-                          onClick={() =>
-                            change({
-                              favorites: fav
-                                ? favorites.filter((x) => x !== t.id)
-                                : [t.id, ...favorites],
-                            })
-                          }
-                        >
-                          <Heart fill={fav ? 'currentColor' : 'none'} />
-                        </button>
-                      </div>
-                      <p>{t.description}</p>
-                      <div className="row between">
-                        <PaletteDots p={design} />
-                        <small>{t.cost} effects cost</small>
-                      </div>
-                      <div className="tileFoot">
-                        <button aria-label={'Preview ' + t.name} onClick={() => choose([t.id])}>
-                          Preview
-                        </button>
-                        <button
-                          aria-label={'Compare ' + t.name}
-                          onClick={() => choose(['original', t.id])}
-                        >
-                          <Columns2 />
-                        </button>
-                        <button
-                          className="primary"
-                          aria-label={(p.studio.id === t.id ? 'Active ' : 'Apply ') + t.name}
-                          onClick={() => apply(t.id)}
-                        >
-                          {p.studio.id === t.id ? (
-                            <>
-                              <Check /> Active
-                            </>
-                          ) : (
-                            'Apply'
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
-  )
-}
 export function Studio({
   p,
   set,
@@ -438,8 +125,7 @@ export function Studio({
   onSelect,
 }) {
   const group = (key) => ({ 'data-group': key, hidden: !!tab && tab !== key, className: 'studioGroup' })
-  const [gallery, browse] = useState(''),
-    [prefs, store] = useState(initialPrefs),
+  const [prefs, store] = useState(initialPrefs),
     [ready, loaded] = useState(false),
     [screen, focus] = useState('Scanner'),
     [label, type] = useState('')
@@ -457,8 +143,7 @@ export function Studio({
   const current = byId(s.id)
   const props = { ...byId('flat2').detail, ...current?.detail, ...s.edits }
   if (!current && !s.edits.background) props.background = 'Solid'
-  const grades = report(p),
-    suggestions = suggested(p)
+  const grades = report(p)
   useEffect(() => {
     let active = true
     get(prefKey)
@@ -507,7 +192,6 @@ export function Studio({
     director.show(v)
   }
   const panel = { p, patch, director, notify }
-  const useStyle = (key) => record(applyPreset(p, key))
   const undo = (from, to) => {
     if (history[from].length) {
       history[to].push(snapshot(p))
@@ -588,7 +272,7 @@ export function Studio({
       }
     record(next)
   }
-  const image = (k, text) => {
+  const image = (k, text, whole = false) => {
     const src = k === 'image' ? s.image : p[k]
     return (
       <div className="stack slim" key={k}>
@@ -616,7 +300,7 @@ export function Studio({
                 }
                 if (k === 'image') {
                   diff.background = 'Image'
-                  diff.easy = { ...s.easy, wall: true }
+                  diff.easy = { ...s.easy, wall: whole }
                 }
                 patch(diff)
               } catch (err) {
@@ -644,7 +328,12 @@ export function Studio({
                       : pg,
                   ]),
                 )
-              patch({ image: '', background: 'Solid', ...(a ? { advanced: { ...a, pages } } : {}) })
+              patch({
+                image: '',
+                easy: { ...s.easy, wall: false },
+                background: 'Solid',
+                ...(a ? { advanced: { ...a, pages } } : {}),
+              })
             }}
           >
             Remove {k === 'image' ? 'background' : k}
@@ -679,7 +368,7 @@ export function Studio({
         <div className="row between">
           <h3>
             <Palette />
-            {tab ? tab : 'Design Studio'}
+            {tab === 'Easy' ? 'Design' : tab || 'Design Studio'}
           </h3>
           <div className="row slimTools">
             <button
@@ -706,46 +395,21 @@ export function Studio({
           </div>
         )}
         <Jump notify={notify} reveal={selectTab} />
-        {tab === 'Library' && <Library {...{ p, record, change, prefs, ready, Mini, warn }} />}
-        {(!tab || tab === 'Easy' || tab === 'Themes') && (
-          <Atelier {...{ p, record, Mini, Sample, prefs, change }} />
-        )}
+        {tab === 'Saved' && <Library {...{ p, record, change, prefs, ready, Mini, warn }} />}
+        {(!tab || tab === 'Easy') && <Atelier {...{ p, record, Mini, Sample, prefs, change }} />}
         {tab === 'Components' && <Parts {...{ p, patch, selected, onSelect, choices, director }} />}
         {tab === 'Easy' && (
-          <Easy
-            {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
-          />
+          <Easy {...{ p, patch, record, director, choices, selectTab, selected, onSelect }} />
         )}
         {tab === 'Easy' && choices.includes('Overview') && (
           <Layers p={p} patch={patch} director={director} />
         )}
-        <section {...group('Themes')}>
-          <Collections p={p} record={record} Mini={Mini} director={director} />
-          <div className="styleNow">
-            <div className="miniButton">
-              <Mini p={p} />
-            </div>
-            <div className="row between">
-              <div>
-                <small>Current design</small>
-                <h3>{title(p)}</h3>
-              </div>
-              <PaletteDots p={p} />
-            </div>
-            <button className="primary" onClick={() => browse('all')}>
-              <LayoutGrid /> Browse 34 designs <ArrowRight />
-            </button>
-            <div className="row">
-              <button onClick={() => browse('compare')}>
-                <Columns2 />
-                Compare
-              </button>
-              <button onClick={() => record(shuffle(p))}>
-                <Shuffle />
-                Surprise me
-              </button>
-            </div>
-          </div>
+        <section {...group('More')}>
+          <button
+            onClick={() => record(buildLook(p, catalog[Math.floor(Math.random() * catalog.length)]))}
+          >
+            <Shuffle /> Surprise me
+          </button>
           <div className="row between wrap">
             <button onClick={clear}>
               <RotateCcw />
@@ -792,8 +456,8 @@ export function Studio({
             {pickColor('secondary', s.secondary || current?.secondary || '#309fbe')}
           </div>
           <small>
-            Image colors and manual choices carry over when you try another preset. Lock a color to keep
-            it during a shuffle or reset.
+            Image colors and manual choices carry over when you try another template. Lock a color to
+            keep it when you reset the style.
           </small>
           {grades.passed ? (
             <small>
@@ -808,28 +472,6 @@ export function Studio({
           <Toggle value={s.whiteLabel} onChange={(v) => patch({ whiteLabel: v })}>
             White label · only your branding
           </Toggle>
-          {optionsGroup(
-            'Institution presets & suggestions',
-            <>
-              <Field
-                label="Institution type"
-                value={s.institution}
-                options={Object.keys(institutions)}
-                onChange={(v) => patch({ institution: v })}
-              />
-              <button onClick={() => record(institutionDesign(p, s.institution))}>
-                <Wand2 />
-                Apply {s.institution.toLowerCase()} preset
-              </button>
-              <small>Recommended for your palette, appearance and institution</small>
-              {suggestions.map((t) => (
-                <button className="row between" key={t.id} onClick={() => useStyle(t.id)}>
-                  {t.name}
-                  <PaletteDots p={applyPreset(p, t.id)} />
-                </button>
-              ))}
-            </>,
-          )}
           <PaletteManager {...panel} />
         </section>
         <section {...group('Motion')}>
@@ -939,23 +581,26 @@ export function Studio({
                 label="Screen design"
                 options={[
                   { value: '', label: 'Use main style' },
-                  ...presets.map((t) => ({ value: t.id, label: t.name })),
+                  ...(s.screens[screen] ? [{ value: 'custom', label: 'Custom appearance' }] : []),
+                  ...catalog.map((t) => ({ value: t.id, label: t.name })),
                 ]}
-                value={s.screens[screen] || ''}
+                value={s.screens[screen] ? 'custom' : ''}
                 onChange={(v) => {
                   const changes = { ...s.screens }
-                  if (v) changes[screen] = v
+                  if (v === 'custom') return
+                  if (v) changes[screen] = catalog.find((t) => t.id === v).base
                   else delete changes[screen]
                   patch({ screens: changes }, { screen })
                 }}
               />
               <small>
-                Screen designs keep your branding and manual overrides. Scanners always reduce effects.
+                Copy only the visual style of a template to this screen. Layout and motion stay
+                unchanged. Scanners always reduce effects.
               </small>
               <ScreenOverrides key={screen} {...panel} screen={screen} />
               {Object.entries(s.screens).map(([n, k]) => (
                 <button key={n} onClick={() => chooseScreen(n)}>
-                  {n} · {byId(k)?.name}
+                  {n} · Custom appearance
                 </button>
               ))}
               {grades.screens > 0 && (
@@ -1025,87 +670,83 @@ export function Studio({
               </small>
             </>,
           )}
-          <h3>Design library</h3>
-          <Field
-            label="Saved design name"
-            maxLength={56}
-            value={label}
-            onChange={type}
-            placeholder={title(p)}
-          />
-          <button
-            disabled={!ready}
-            onClick={() => {
-              change({
-                saved: [
-                  { label: label.trim() || title(p), key: id(), theme: snapshot(p) },
-                  ...prefs.saved,
-                ].slice(0, 60),
-              })
-              type('')
-            }}
-          >
-            <Bookmark /> Save locally
-          </button>
-          <small>
-            Up to 60 saved designs stay on this device. Export a theme file to keep a separate copy.
-          </small>
-          {prefs.saved.map((item) => (
-            <div className="row between" key={item.key}>
-              <button
-                onClick={() => {
-                  try {
-                    record({ ...p, ...importDesign(item.theme, p) })
-                  } catch (e) {
-                    warn(e.message)
-                  }
-                }}
-              >
-                {item.label}
-              </button>
-              <button
-                aria-label={'Remove ' + item.label}
-                onClick={() => change({ saved: prefs.saved.filter((x) => x.key !== item.key) })}
-              >
-                <Trash2 />
-              </button>
-            </div>
-          ))}
-          <div className="row wrap">
-            <button onClick={() => save('Theme.json', JSON.stringify(snapshot(p)))}>
-              <Download /> Save theme
-            </button>
-            <label className="btn">
-              <Upload /> Load theme
-              <input
-                type="file"
-                accept=".json"
-                hidden
-                onChange={async (e) => {
-                  try {
-                    const f = e.target.files[0]
-                    e.target.value = ''
-                    if (!f) return
-                    if (f.size > 7200000) throw Error('Choose a theme smaller than 7.2 MB.')
-                    record({ ...p, ...importDesign(JSON.parse(await f.text()), p) })
-                  } catch (err) {
-                    warn(err.message)
-                    notify(err.message)
-                  }
-                }}
+          {!tab && (
+            <>
+              <h3>Saved designs</h3>
+              <Field
+                label="Saved design name"
+                maxLength={56}
+                value={label}
+                onChange={type}
+                placeholder={title(p)}
               />
-            </label>
-          </div>
+              <button
+                disabled={!ready}
+                onClick={() => {
+                  change({
+                    saved: [
+                      { label: label.trim() || title(p), key: id(), theme: snapshot(p) },
+                      ...prefs.saved,
+                    ].slice(0, 60),
+                  })
+                  type('')
+                }}
+              >
+                <Bookmark /> Save locally
+              </button>
+              <small>
+                Up to 60 saved designs stay on this device. Export a theme file to keep a separate copy.
+              </small>
+              {prefs.saved.map((item) => (
+                <div className="row between" key={item.key}>
+                  <button
+                    onClick={() => {
+                      try {
+                        record({ ...p, ...importDesign(item.theme, p) })
+                      } catch (e) {
+                        warn(e.message)
+                      }
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                  <button
+                    aria-label={'Remove ' + item.label}
+                    onClick={() => change({ saved: prefs.saved.filter((x) => x.key !== item.key) })}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              ))}
+              <div className="row wrap">
+                <button onClick={() => save('Theme.json', JSON.stringify(snapshot(p)))}>
+                  <Download /> Save theme
+                </button>
+                <label className="btn">
+                  <Upload /> Load theme
+                  <input
+                    type="file"
+                    accept=".json"
+                    hidden
+                    onChange={async (e) => {
+                      try {
+                        const f = e.target.files[0]
+                        e.target.value = ''
+                        if (!f) return
+                        if (f.size > 7200000) throw Error('Choose a theme smaller than 7.2 MB.')
+                        record({ ...p, ...importDesign(JSON.parse(await f.text()), p) })
+                      } catch (err) {
+                        warn(err.message)
+                        notify(err.message)
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </>
+          )}
         </section>
       </div>
-      {gallery && (
-        <Gallery
-          {...{ p, prefs, change, Sample }}
-          startCompare={gallery === 'compare'}
-          onApply={record}
-          close={() => browse('')}
-        />
-      )}
     </>
   )
 }
