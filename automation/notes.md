@@ -1,3 +1,5 @@
+Health reuses recent estimates for one minute. Use Refresh for a newer reading or load history and forecast on demand. Shared tracker writes now carry saved totals across restarts. Recent read-only activity may be lost on restart. Older reservations remain in estimates until 00:00 UTC (8 AM Philippine time). Storage does not reset. Check provider dashboards for account usage.
+
 Shared trackers now save each scan together with its retry record and audit history. Concurrent first pass claims can share a write. Repeat views still check permission. Sign out from the tracker header and look for “You’re signed out” before leaving a shared device. Sync pending scans before changing accounts or updating. Old records stay in place. Keep a verified backup before upgrading and use the updated Worker to read new activity.
 
 Team attendance uses smaller updates and shared daily write reservations. Invite each officer as a Scanner for their assigned groups. Check Usage before a large import or second session. Keep blue pending scans on the original device until synchronized. Usage estimates include occasional accounting writes. The daily reset does not clear storage.
