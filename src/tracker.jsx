@@ -499,13 +499,14 @@ export function Tracker({
       return
     }
     lock.current = true
+    resultType(scan ? 'saving' : '')
     B(true)
     M('')
     try {
       await fn()
     } catch (e) {
       if (scan) scanCue(p, true)
-      resultType('error')
+      resultType(scan ? scanFailure(e) : 'error')
       M(e.message)
     } finally {
       if (scan) bump((n) => n + 1)
@@ -518,11 +519,11 @@ export function Tracker({
       const r = await api({ ...params, action })
       if (r.sid) I(r.sid)
       D(null)
-      resultType(r.warning ? 'error' : 'success')
+      resultType(['scan', 'manual'].includes(action) ? scanOutcome(r) : r.warning ? 'error' : 'success')
       M(r.message || 'Saved')
       if (['scan', 'manual'].includes(action)) {
-        scanCue(p, !!r.warning)
-        if (!r.warning && !preview && state.role.id === 'owner') finishSetup()
+        scanCue(p, r.pending || r.review ? 'pending' : !!r.warning)
+        if (!r.pending && !r.review && !preview && state.role.id === 'owner' && !dismissed) finishSetup()
       }
       if (after) await after(r)
       if (action === 'roles') dirty.current = false
@@ -802,10 +803,12 @@ export function Tracker({
         <select
           value={sid || ''}
           onChange={(e) => {
+            M('')
+            resultType('')
             I(e.target.value)
             O(false)
           }}
-          disabled={!active.length}
+          disabled={busy || !active.length}
         >
           {!s && <option value="">{active.length ? 'Select a session' : 'No open sessions'}</option>}
           {active.map((item) => (
@@ -1328,6 +1331,14 @@ export function Tracker({
               <Gate key={sid + out} sid={sid} tid={p.id} out={out} api={api} />
             )}
             <CameraBox
+              feedback={
+                <ScanResult
+                  status={result || 'ready'}
+                  message={p.appearance?.easy?.private && result === 'success' ? null : msg}
+                  session={s.name}
+                  tr={tr}
+                />
+              }
               barcodes={can('manual')}
               isBusy={() => lock.current}
               tr={tr}
@@ -2361,7 +2372,7 @@ export function Tracker({
           </div>
         )}
         {preview && request?.sample}
-        {!modal && (
+        {!modal && !['pending', 'saving', 'duplicate', 'retry', 'warning'].includes(result) && (
           <Receipt
             key={'receipt-' + attempt}
             p={p}
@@ -2370,7 +2381,7 @@ export function Tracker({
             preview={preview}
           />
         )}
-        {msg && !modal && (
+        {msg && !modal && !(page === 'Scanner' && s) && (
           <div key={attempt} className="note" role="status" data-result={result || undefined}>
             {msg}
           </div>
