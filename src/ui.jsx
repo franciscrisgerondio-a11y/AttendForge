@@ -161,7 +161,7 @@ export function Navigation({ label, selected, children, layout }) {
   )
 }
 
-export function Modal({ title, children, close, wide = false }) {
+export function Modal({ title, children, close, wide = false, variant = '' }) {
   const titleId = React.useId()
   const ref = useRef()
   React.useLayoutEffect(() => {
@@ -178,7 +178,7 @@ export function Modal({ title, children, close, wide = false }) {
     <dialog
       aria-labelledby={titleId}
       ref={ref}
-      className={wide ? 'wide' : ''}
+      className={[wide ? 'wide' : '', variant].filter(Boolean).join(' ')}
       onCancel={(e) => {
         e.preventDefault()
         close()
