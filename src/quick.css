@@ -2523,3 +2523,8 @@ body:has(.editor11) {
 .savedLook .savedThumb .mini {width:100%}
 .savedLook button[aria-pressed=true]{color:white;background:#006856}
 .editor11 .personalLibrary .afFileInput {position:absolute;width:1px;height:1px;opacity:0}
+@media(min-width:831px) and (max-width:1079px) {
+ .editor11 .editGroups {grid-template-columns:repeat(3,minmax(0,1fr));max-height:150px;overflow:auto}
+}
+.editor11 .editGroups button:focus-visible {outline:3px solid #ffcf6e;outline-offset:-3px}
+.editor11 .previewTools select {max-width:100%}
