@@ -363,3 +363,78 @@
 .afSpace .afPref p {
   overflow-wrap: anywhere;
 }
+.afSky {
+  transform: translateY(var(--skyY, 0px));
+}
+.afRange {
+  transform: translateY(var(--ridgeY, 0px));
+}
+@keyframes afGlide {
+  to {
+    transform: translate(55px, -8px);
+  }
+}
+@keyframes afShimmer {
+  to {
+    opacity: 0.3;
+  }
+}
+@keyframes afTurn {
+  from {
+    transform: rotate(7deg) translate(6%, -4%);
+    opacity: 0.6;
+  }
+}
+@keyframes afShine {
+  0%,
+  65% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+@keyframes afArrive {
+  from {
+    opacity: 0.35;
+    transform: translateY(13px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .afHorizon[data-still='false'] .afFlock {
+    animation: afGlide 11s ease-in-out infinite alternate;
+  }
+  .afHorizon[data-still='false'] .afClouds {
+    animation: afGlide 18s ease-in-out infinite alternate-reverse;
+  }
+  .afHorizon[data-still='false'] .afRipple {
+    animation: afShimmer 2s ease-in-out infinite alternate;
+  }
+  .afHorizon[data-still='false'] .afTicketFace {
+    animation: afTurn 0.38s cubic-bezier(0.2, 0.75, 0.2, 1);
+  }
+  .afHorizon[data-still='false'] .afTicketFace:after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(110deg, transparent 35%, #fff9, transparent 65%);
+    animation: afShine 7s infinite;
+  }
+  .afSpace[data-motion='on'] .afResume svg,
+  .afSpace[data-motion='on'] .pinTracker svg {
+    transition: transform 0.2s;
+  }
+  .afSpace[data-motion='on'] .afResume:hover svg {
+    transform: translateX(4px);
+  }
+  .afSpace[data-motion='on'] .pinTracker[aria-pressed='true'] svg {
+    transform: rotate(32deg);
+  }
+  @supports (animation-timeline: view()) {
+    .afSpace[data-motion='on'] :is(.projectTile, .afExtras) {
+      animation: afArrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 78%;
+    }
+  }
+}
