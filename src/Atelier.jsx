@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { Heart, ArrowLeft, Layers, Play } from 'lucide-react'
+import { Welcome } from './welcome.jsx'
+import { compile } from './theme-engine.js'
 import { Modal } from './ui.jsx'
 import { catalog, buildLook } from './catalog.js'
 export function Atelier({ p, record, Mini, Sample, prefs, change }) {
@@ -9,7 +11,9 @@ export function Atelier({ p, record, Mini, Sample, prefs, change }) {
     [style, tune] = useState('Any'),
     [limit, more] = useState(12),
     [view, show] = useState([]),
-    [phone, size] = useState(false)
+    [device, size] = useState(1),
+    [login, showLogin] = useState(false),
+    [tone, setTone] = useState('')
   const favorites = prefs.stars || []
   const designs = catalog.filter(
     (t) =>
@@ -26,7 +30,17 @@ export function Atelier({ p, record, Mini, Sample, prefs, change }) {
   )
   function close() {
     show([])
+    setTone('')
+    showLogin(false)
     setOpen(false)
+  }
+  function preview(next) {
+    show(next)
+    document.querySelector('dialog.templateDialog[open]')?.scrollTo(0, 0)
+  }
+  function candidate(t) {
+    const look = t ? buildLook(p, t) : p
+    return tone ? { ...look, mode: tone } : look
   }
   function apply(t) {
     record(buildLook(p, t))
@@ -35,21 +49,44 @@ export function Atelier({ p, record, Mini, Sample, prefs, change }) {
   return (
     <>
       <button className="catalogLaunch" onClick={() => setOpen(true)}>
-        <Layers /> Explore {catalog.length} templates
+        <Layers /> Template library <span>{catalog.length} templates</span>
       </button>
       {open && (
-        <Modal title="Template library" close={close} wide>
+        <Modal title="Template library" close={close} wide variant="templateDialog">
           {view.length ? (
             <div className="stack">
-              <div className="row wrap">
-                <button onClick={() => show([])}>
+              <div className="row wrap previewActions">
+                <button onClick={() => preview([])}>
                   <ArrowLeft /> Library
                 </button>
-                <button onClick={() => size(!phone)}>{phone ? 'Tablet' : 'Phone'} preview</button>
+                <select
+                  aria-label="Preview device"
+                  value={device}
+                  onChange={(e) => size(+e.target.value)}
+                >
+                  {['Desktop', 'Tablet', 'Phone'].map((label, i) => (
+                    <option key={label} value={i}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Preview appearance"
+                  value={tone}
+                  onChange={(e) => setTone(e.target.value)}
+                >
+                  <option value="">Template default</option>
+                  <option>Light</option>
+                  <option>Dark</option>
+                </select>
+                <button onClick={() => showLogin(!login)}>
+                  {login ? 'Show tracker' : 'Show sign-in'}
+                </button>
                 <button onClick={() => show(view.length === 1 ? [null, ...view] : [view[1]])}>
                   {view.length === 1 ? 'Compare current' : 'Single view'}
                 </button>
               </div>
+              {tone && <small>Preview only. Using a template keeps its default appearance.</small>}
               <div className={'compareGrid ' + (view.length === 1 ? 'one' : '')}>
                 {view.map((t, i) => (
                   <section key={i} className="comparePane">
@@ -81,15 +118,21 @@ export function Atelier({ p, record, Mini, Sample, prefs, change }) {
                         </button>
                       )}
                     </div>
-                    <div className={'frame dev' + (phone ? 2 : 1)}>
-                      <Sample
-                        key={t?.id || 'old'}
-                        p={t ? buildLook(p, t) : p}
-                        rid="owner"
-                        large={false}
-                        device={phone ? 2 : 1}
-                        exit={() => show([])}
-                      />
+                    <div className={'frame dev' + device}>
+                      {login ? (
+                        <div className="loginDemo">
+                          <Welcome p={{ ...candidate(t), appearance: compile(candidate(t)) }} />
+                        </div>
+                      ) : (
+                        <Sample
+                          key={(t?.id || 'old') + tone}
+                          p={candidate(t)}
+                          rid="owner"
+                          large={false}
+                          device={device}
+                          exit={() => preview([])}
+                        />
+                      )}
                     </div>
                   </section>
                 ))}
@@ -121,6 +164,17 @@ export function Atelier({ p, record, Mini, Sample, prefs, change }) {
                 </select>
               </div>
               <p role="status">{designs.length} templates · Preview with your branding</p>
+              {!designs.length && (
+                <button
+                  onClick={() => {
+                    search('')
+                    filter('All')
+                    tune('Any')
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
               <div className="catalogGrid">
                 {designs.slice(0, limit).map((t) => {
                   const liked = favorites.includes(t.id),
@@ -133,14 +187,10 @@ export function Atelier({ p, record, Mini, Sample, prefs, change }) {
                       data-chart={t.chart}
                       data-moving={design.motion && t.moving}
                     >
-                      <button
-                        className="catalogPreview"
-                        onClick={() => show([t])}
-                        aria-label={'Preview ' + t.name}
-                      >
+                      <div className="catalogPreview" aria-hidden="true">
                         {p.banner && <img alt="" src={p.banner} loading="lazy" />}
                         <Mini p={design} />
-                      </button>
+                      </div>
                       <div className="row between">
                         <b>{t.name}</b>
                         <button
@@ -159,7 +209,11 @@ export function Atelier({ p, record, Mini, Sample, prefs, change }) {
                         {t.group} · {t.layout} · {t.profile} {t.moving ? '· Motion' : ''}
                       </small>
                       <div className="row">
-                        <button onClick={() => show([t])}>
+                        <button
+                          className="previewChoice"
+                          aria-label={'Preview ' + t.name}
+                          onClick={() => preview([t])}
+                        >
                           <Play /> Preview
                         </button>
                         <button onClick={() => apply(t)}>Use</button>
