@@ -23,7 +23,7 @@ import { Finder } from './Finder.jsx'
 import { Guide } from './Guide.jsx'
 import { Checks } from './duplicates.jsx'
 import { useCopies } from './scheduled.jsx'
-import { Drawer, Mode, useMode } from './controls.jsx'
+import { Drawer, Mode, useMode, inMode } from './controls.jsx'
 import { askUser } from './ask.js'
 import { SessionOptions } from './session-options.jsx'
 import { Receipt, heading } from './visuals.jsx'
@@ -327,8 +327,11 @@ function Analytics({ rows, p, role, tr }) {
             <h2 className="trendTitle">{tr('Attendance trend')}</h2>
           </div>
           {sorted.length ? (
-            <TrendChart percentage label="Attendance trend by date"
-              points={sorted.map(([date, records]) => [date, summary(records, p.excused).rate])} />
+            <TrendChart
+              percentage
+              label="Attendance trend by date"
+              points={sorted.map(([date, records]) => [date, summary(records, p.excused).rate])}
+            />
           ) : (
             <p>Open a session to see attendance here.</p>
           )}
@@ -374,6 +377,7 @@ export function Tracker({
   api,
   logout,
   profileChanged,
+  colorMode,
   syncGeneration = 0,
   connection,
   blocked,
@@ -411,18 +415,9 @@ export function Tracker({
     status: '',
   })
   const [result, resultType] = useState('')
-  const originalProject = p
-  const [mode, toggleMode] = useMode(p, preview)
-  p = screenProject(
-    mode === p.mode
-      ? p
-      : {
-          ...p,
-          mode,
-          appearance: p.alternate ? { ...p.alternate, image: p.appearance?.image } : p.appearance,
-        },
-    page,
-  )
+  const [mode, toggleMode] = useMode(p, preview, colorMode)
+  const originalProject = inMode(p, mode)
+  p = screenProject(originalProject, page)
   const visual = useAppearance(p, page, brandStyle(p), !!state?.role && !local)
   const lock = useRef(false),
     today = clock(p.zone).date,
@@ -1607,7 +1602,10 @@ export function Tracker({
                   {state.statuses
                     ?.filter((y) => y.name === x.status)
                     .map((y) => (
-                      <b key={y.name} style={{ color: y.color }}>
+                      <b
+                        key={y.name}
+                        style={{ color: `color-mix(in srgb, ${y.color} 30%, currentColor)` }}
+                      >
                         {y.icon}{' '}
                       </b>
                     ))}
@@ -1895,7 +1893,9 @@ export function Tracker({
           <p>Scoring applies to new sessions. Use Correct in Reports to set a status.</p>
           {state.statuses?.map((item, i) => (
             <div className="row wrap" key={item.name}>
-              <span style={{ color: item.color }}>{item.icon}</span>
+              <span style={{ color: `color-mix(in srgb, ${item.color} 30%, currentColor)` }}>
+                {item.icon}
+              </span>
               {item.name} · {item.exclude ? 'Excluded' : item.credit + '%'}
               <button
                 onClick={() =>
@@ -2153,7 +2153,7 @@ export function Tracker({
           <Mode mode={mode} toggle={toggleMode} />
           <div>
             <small className="row" title={role.description}>
-              <RoleIcon color={role.color} />
+              <RoleIcon color={`color-mix(in srgb, ${role.color} 35%, currentColor)`} />
               {role.name} · {state.email}
             </small>
             <h1>{tr(page) || 'No pages assigned'}</h1>
