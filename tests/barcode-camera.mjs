@@ -1,3 +1,4 @@
+import QRCode from 'qrcode'
 import { chromium, firefox, webkit } from '@playwright/test'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
@@ -28,6 +29,17 @@ const draw = async (pattern) =>
     const png = c.toDataURL()
     if (c.captureStream) {
       window.tracks = []
+      window.replaceCard = async (src) => {
+        const image = new Image()
+        image.src = src
+        await image.decode()
+        ctx.save()
+        ctx.resetTransform()
+        ctx.fillStyle = 'white'
+        ctx.fillRect(0, 0, c.width, c.height)
+        ctx.drawImage(image, (c.width - image.width) / 2, (c.height - image.height) / 2)
+        ctx.restore()
+      }
       Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
         configurable: true,
         value: async () => {
@@ -36,7 +48,7 @@ const draw = async (pattern) =>
           window.tracks.push(track)
           const timer = setInterval(() => {
             if (track.readyState === 'ended') clearInterval(timer)
-            else ctx.fillRect(-2 * pattern.length, -90, 4, 180)
+            else ctx.fillRect(-630, -300, 1, 1)
           }, 75)
           return stream
         },
@@ -72,6 +84,8 @@ try {
   if (!(await p.getByRole('button', { name: 'Scan', exact: true }).isVisible())) await click('Menu')
   await click('Scan')
   for (const [i, [type, text, pattern]] of examples.entries()) {
+    if (engine === 'chromium' && i === 1) continue
+    const second = engine === 'chromium' && i === 0 ? await draw(examples[1][2]) : null
     const image = await draw(pattern)
     if (!i && engine === 'chromium') {
       await click('Start camera')
@@ -81,6 +95,21 @@ try {
         .waitFor()
       await p.waitForTimeout(1200)
       assert.doesNotMatch(await p.locator('body').innerText(), /Already recorded/)
+      await p.evaluate(
+        (src) => window.replaceCard(src),
+        await QRCode.toDataURL('unrecognized', { width: 480 }),
+      )
+      await p
+        .getByText(/Unknown QR code/)
+        .first()
+        .waitFor()
+      await p.evaluate((src) => window.replaceCard(src), 'data:image/png;base64,' + second)
+      await p
+        .getByText(/Ava 1 · Checked in/)
+        .first()
+        .waitFor()
+      assert.equal(await p.evaluate(() => tracks.length), 1)
+      console.log('PASS continuous Code 128 → unknown QR → Code 39')
       await click('Stop camera')
       await p.waitForFunction(() => tracks.every((x) => x.readyState === 'ended'))
     } else {
