@@ -548,7 +548,9 @@ export function sharedStore(uid, route, network, active, notify) {
         if (a === 'open') saved.change.day = clock(p.zone, at).date
         if (['scan', 'manual'].includes(a)) saved.device = at
         if (['close', 'correct', 'deleteGroup'].includes(a)) saved.change.base = s.revision
+        const start = performance.now()
         await store.write(queue(), [{ body: saved, at }])
+        if (['scan', 'manual'].includes(a)) scanTiming('localWrite', start)
         try {
           const online = { ...b, change: { ...b.change } }
           if (/^daily:\d{4}-\d{2}-\d{2}:/.test(online.sid)) {
@@ -556,7 +558,9 @@ export function sharedStore(uid, route, network, active, notify) {
             online.change.day = online.sid.slice(6, 16)
             delete online.sid
           }
+          const sent = performance.now()
           const result = await remote(online)
+          if (['scan', 'manual'].includes(a)) scanTiming('ack', sent)
           await del(queue())
           return result
         } catch (e) {
