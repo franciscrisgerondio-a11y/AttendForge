@@ -35,3 +35,18 @@ test('One batch uses UTC boundaries, the SQLite datasets and correct aggregates'
   })
   assert.equal(s.objects.get('a').writes, 8)
 })
+test('Missing days, malformed values and duplicate object IDs never become zero', async () => {
+  const row = { dimensions: { objectId: 'ab' }, sum: { rowsRead: 1 } }
+  const s = await analytics(env, now, async () =>
+    reply({
+      objects: [row, row],
+      sql: [{ dimensions: { date: dates[0] }, sum: { rowsRead: 0, rowsWritten: -1 } }],
+      storage: groups.concat(groups),
+      requests: [],
+    }),
+  )
+  assert.deepEqual(s.metrics.reads, [null, 0])
+  assert.deepEqual(s.metrics.writes, [null, null])
+  assert.deepEqual(s.metrics.bytes, [null, null])
+  assert.equal(s.objects.get('ab'), null)
+})
