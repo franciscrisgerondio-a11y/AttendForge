@@ -1,0 +1,47 @@
+{
+  "previous": "4.3.8",
+  "oldest": "1.0.0",
+  "fixtures": {
+    "4.3.8": {
+      "sha256": "99ba58acd99f469f1d9e69a7958a6e075271f922a5f203ae7b5ed270e529b32b",
+      "capabilities": [
+        "contacts",
+        "portal"
+      ]
+    },
+    "4.2.0": {
+      "sha256": "89edc0a7163dda84cdac8a145842af9c2fc1b46ceffa7696c213e5ee6fb76002",
+      "capabilities": [
+        "contacts",
+        "portal"
+      ]
+    }
+  },
+  "paths": [
+    "worker.mjs",
+    "setup.mjs",
+    "Update-Windows.cmd",
+    "update.mjs",
+    "kit.cjs",
+    "Setup-Windows.cmd",
+    "START-HERE.md",
+    "sw-template.js",
+    "site/guide.html",
+    "site/web-cinema.mp4",
+    "site/web-vertical.mp4",
+    "site/index.html",
+    "site/icon.png",
+    "site/icon192.png",
+    "site/app.css",
+    "site/auth.js",
+    "site/builder.js",
+    "site/manifest.webmanifest",
+    "site/install.js",
+    "site/THIRD-PARTY.txt",
+    "site/_headers"
+  ],
+  "media": {
+    "web-vertical.mp4": "afbec96a78b06f08c1b6df45a3a61f796bf734245085fdff8550d148a5f24525",
+    "web-cinema.mp4": "d1e7c953a79883dfe051879a332223897f960168b2b45718182f354862f9f021"
+  }
+}
