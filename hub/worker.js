@@ -730,7 +730,8 @@ export class Hub extends DurableObject {
           const names = [...new Set([...extra, ...body.seed.people.map((x) => x.group)].filter(Boolean))]
           check(
             names.every(
-              (g) => typeof g === 'string' && !Object.hasOwn(Object.prototype, g) && !/[<>\x00-\x1f]/.test(g),
+              (g) =>
+                typeof g === 'string' && !Object.hasOwn(Object.prototype, g) && !/[<>\x00-\x1f]/.test(g),
             ),
             'Invalid group name.',
           )
