@@ -397,10 +397,7 @@ export class Hub extends DurableObject {
     this.directory()
     return this.ctx.storage.transactionSync(() => {
       const now = Date.now()
-      for (const { tid } of this.q(
-        'SELECT tid FROM projects WHERE ready=0 AND created<?',
-        now - 3600000,
-      ))
+      for (const { tid } of this.q('SELECT tid FROM projects WHERE ready=0 AND created<?', now - 3600000))
         this.finish(tid, false)
       const old = this.one(
         'SELECT p.tid,a.slug FROM projects p LEFT JOIN aliases a ON a.tid=p.tid WHERE creator=? AND draft=?',
