@@ -16,7 +16,7 @@ try {
     stdin: {
       resolveDir: process.cwd(),
       contents:
-        "import {deliver} from './src/deliver.js';import {decoded} from './src/gmail.js';import {letter,sample,draftDefault} from './src/qr-letter.js';Object.assign(window,{deliver,decoded,letter,sample,draftDefault})",
+        "import {deliver} from './tests/legacy-delivery.js';import {decoded} from './tests/legacy-message.js';import {letter,sample,draftDefault} from './src/qr-letter.js';Object.assign(window,{deliver,decoded,letter,sample,draftDefault})",
     },
     bundle: true,
     write: false,
@@ -43,8 +43,8 @@ try {
   const total = await p.evaluate(
     async ({ batch, students, brand }) => {
       let i = 0
-      window.fetch = async (url, options) => {
-        const mime = atob(JSON.parse(options.body).raw.replaceAll('-', '+').replaceAll('_', '/'))
+      const send = async (_, raw) => {
+        const mime = atob(raw.replaceAll('-', '+').replaceAll('_', '/'))
         const x = students[i]
         if (
           !mime.startsWith('To: ' + x.contactEmail + '\r\n') ||
@@ -62,10 +62,11 @@ try {
         )
           throw Error('QR mismatch ' + i)
         i++
-        return new Response(JSON.stringify({ id: 'simulated' }))
+        return { status: 'Sent' }
       }
       await deliver({
         call,
+        send,
         brand,
         batch,
         students,
