@@ -937,7 +937,7 @@ export function Jump({ notify, reveal }) {
     return () => document.removeEventListener('keydown', key)
   }, [])
   const list = [
-    'Browse 34 designs',
+    'Template library',
     'Your brand',
     'Page headers',
     'Whole tracker background',
