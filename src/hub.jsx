@@ -64,12 +64,19 @@ async function request(user, tid, body) {
   check(r.ok && result.data, 'Unable to reach the service. Try again.')
   return result.data
 }
-export function Publish({ project, doc, address, setAddress }) {
+export function Publish({ project, doc, address, setAddress, wizard }) {
   const [localSlug, localChange] = useState('')
   const slug = address ?? localSlug,
     onChange = setAddress || localChange
   const [busy, B] = useState(false),
     [msg, M] = useState('')
+  const warning = React.useRef()
+  useEffect(() => {
+    if (msg && wizard) {
+      warning.current?.focus()
+      warning.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [msg])
   if (!service)
     return (
       <div className="note">
@@ -80,10 +87,33 @@ export function Publish({ project, doc, address, setAddress }) {
       </div>
     )
   async function publish() {
-    if (busy) return
+    if (busy || wizard?.lock.current) return
+    if (wizard) {
+      wizard.lock.current = true
+      wizard.working(true)
+    }
     B(true)
     M('')
     try {
+      const key = slug.trim().toLowerCase()
+      if (wizard && key)
+        check(
+          key.length >= 3 &&
+            key.length <= 32 &&
+            /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key) &&
+            ![
+              'api',
+              'admin',
+              'shared',
+              'login',
+              'settings',
+              'help',
+              'local',
+              'support',
+              'attendforge',
+            ].includes(key),
+          'Choose an available address with 3–32 letters, numbers or single hyphens. Start with a letter.',
+        )
       const before = service.auth.currentUser
       const stale = Date.now() - Date.parse(before?.metadata?.lastSignInTime) > 270000
       const user = stale || !before ? await service.login() : before
@@ -120,6 +150,10 @@ export function Publish({ project, doc, address, setAddress }) {
       M(e.message)
     } finally {
       B(false)
+      if (wizard) {
+        wizard.lock.current = false
+        wizard.working(false)
+      }
     }
   }
   return (
@@ -129,7 +163,10 @@ export function Publish({ project, doc, address, setAddress }) {
         maxLength={32}
         placeholder="e.g. robotics-club"
         value={slug}
-        onChange={(v) => onChange(v.toLowerCase())}
+        onChange={(v) => {
+          M('')
+          onChange(v.toLowerCase())
+        }}
         help={
           slug
             ? link(slug)
@@ -149,12 +186,23 @@ export function Publish({ project, doc, address, setAddress }) {
           shared link on every device.
         </small>
       )}
-      <button className="primary" disabled={busy} onClick={publish}>
-        <Cloud />
-        {busy ? 'Publishing…' : 'Publish & share'}
-      </button>
+      {wizard ? (
+        wizard.publishSlot &&
+        createPortal(
+          <button key="publish" type="button" className="primary" disabled={busy} onClick={publish}>
+            <Cloud />
+            {busy ? 'Publishing…' : 'Publish tracker'}
+          </button>,
+          wizard.publishSlot,
+        )
+      ) : (
+        <button className="primary" disabled={busy} onClick={publish}>
+          <Cloud />
+          {busy ? 'Publishing…' : 'Publish & share'}
+        </button>
+      )}
       {msg && (
-        <p className="note warn" role="alert">
+        <p ref={warning} tabIndex={-1} className="note warn" role="alert">
           {msg}
         </p>
       )}
