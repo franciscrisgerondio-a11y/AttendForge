@@ -35,6 +35,7 @@ export async function test(mf, origin, token, request) {
         headers: {
           Origin: origin,
           Authorization: req.headers.authorization,
+          'X-AF-Portal': req.headers['x-af-portal'] || '',
           'Content-Type': 'application/json',
         },
         body: Buffer.concat(chunks).toString(),
@@ -191,6 +192,22 @@ export async function test(mf, origin, token, request) {
         await click('Enable portal', dialog)
         const link = await dialog.getByLabel('Portal link').inputValue()
         const key = new URLSearchParams(new URL(link).hash.slice(1)).get('pass')
+        const appearance = async (key, extra = '') => {
+          const res = await mf.dispatchFetch(origin + '/api', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json', 'X-AF-Portal': 'appearance' },
+            body: JSON.stringify({ tid, key, extra }),
+          })
+          assert.match(res.headers.get('cache-control'), /no-store/)
+          return res.json()
+        }
+        const publicData = await appearance(key)
+        assert.ok(publicData.theme?.title)
+        assert.deepEqual(Object.keys(publicData), ['theme'])
+        for (const name of ['card', 'members', 'students', 'owner', 'roles', 'message', 'key'])
+          assert.equal(name in publicData.theme, false)
+        assert.ok((await appearance(crypto.randomUUID())).error)
+        assert.ok((await appearance(key, 'x'.repeat(513))).error)
         const claim = (account = 'guest@example.org') =>
           request({ tid, action: 'claimPass', key, student: '002', email: 'other@example.org' }, account)
         assert.ok((await claim('unknown@example.org')).error)
@@ -245,6 +262,7 @@ export async function test(mf, origin, token, request) {
         p.once('dialog', (d) => d.accept())
         await click('Disable portal', dialog)
         await see('Enable portal')
+        assert.ok((await appearance(key)).error)
         assert.ok((await claim()).error)
         await click('Enable portal', dialog)
         assert.notEqual(await dialog.getByLabel('Portal link').inputValue(), link)
@@ -667,8 +685,10 @@ export async function test(mf, origin, token, request) {
       for (const width of [320, 390, 768, 1024, 1440]) {
         await first.setViewportSize({ width, height: 820 })
         for (const label of [
-          'Easy',
-          'Themes',
+          'Design',
+          'Media',
+          'Components',
+          'Saved',
           'Brand',
           'Layout',
           'Motion',
@@ -702,7 +722,7 @@ export async function test(mf, origin, token, request) {
         await click('QR cards', first.locator('.afDrawer'))
       }
       assert.equal(await first.getByLabel('QR pattern').inputValue(), 'Dots')
-      console.log('40 design panel width checks passed')
+      console.log('50 design panel width checks passed')
 
       await first.setViewportSize({ width: 420, height: 840 })
       await snap('design', first, btn(first, 'Apply design'))
