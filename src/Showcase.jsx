@@ -230,28 +230,171 @@ export function Showcase() {
     </aside>
   )
 }
-export function Highlights() {
+const chapters = [
+  [
+    Users,
+    'Start a roster',
+    'Import members or invite them to register. Give each staff member just the access they need.',
+  ],
+  [
+    CloudOff,
+    'Scan offline',
+    'Open your tracker online first. If the signal drops, the next check-in stays on this device until it can sync.',
+  ],
+  [
+    ChartColumn,
+    'See who’s missing',
+    'Reconnect to sync the queue. Check the session totals, find absences and export the report.',
+  ],
+]
+function Proof({ index }) {
   return (
-    <section className="afBenefits" aria-label="Features">
-      {[
-        [Users, 'Start a roster', 'Import members or invite them to register. Assign staff by role.'],
-        [
-          CloudOff,
-          'Scan offline',
-          'Open your tracker online first. Queue check-ins offline and sync when reconnected.',
-        ],
-        [
-          ChartColumn,
-          'See who’s missing',
-          'Review attendance by session and group, then export the records.',
-        ],
-      ].map(([Icon, title, copy]) => (
-        <div key={title}>
-          <Icon aria-hidden="true" />
-          <h2>{title}</h2>
-          <p>{copy}</p>
+    <div className="proofSheet" aria-hidden="true">
+      <div className="proofHead">
+        <b>Summit Club</b>
+        <span>Sample</span>
+      </div>
+      <div className="proofBody" key={index}>
+        {index === 0 ? (
+          <>
+            <strong>50 members</strong>
+            {['Mia Santos', 'Leo Reyes', 'Ana Cruz'].map((name, i) => (
+              <div className="proofRow" key={name}>
+                <b>
+                  {name
+                    .split(' ')
+                    .map((a) => a[0])
+                    .join('')}
+                </b>
+                {name}
+                <small>0{18 + i}</small>
+              </div>
+            ))}
+          </>
+        ) : index === 1 ? (
+          <>
+            <strong>1 pending</strong>
+            <div className="proofQueue">
+              <CloudOff />
+              <div>
+                <b>Mia Santos</b>
+                <br />
+                Saved on this device
+              </div>
+            </div>
+            <div className="proofRow">
+              Morning session<small>08:15</small>
+            </div>
+          </>
+        ) : (
+          <>
+            <strong>48 of 50</strong>
+            <div className="proofGraph">
+              {[72, 87, 81, 91, 96].map((rate, i) => (
+                <i key={i} style={{ height: rate + '%', '--delay': i * 55 + 'ms' }} />
+              ))}
+            </div>
+            <div className="proofRow">
+              <Check />
+              Synced<small>2 absent</small>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+export function Highlights() {
+  const root = React.useRef(null)
+  const [index, select] = useState(0)
+  useEffect(() => {
+    const el = root.current
+    const chapters = Array.from(el.querySelectorAll('article'))
+    const simple = matchMedia('(prefers-reduced-motion: reduce), (max-height: 580px)')
+    let frame = 0,
+      current = -1
+    function draw() {
+      frame = 0
+      if (simple.matches) {
+        el.style.removeProperty('--journey')
+        return
+      }
+      const narrow = innerWidth <= 760
+      const y = innerHeight * (narrow ? 0.69 : 0.5)
+      const first = chapters[0].getBoundingClientRect()
+      const last = chapters[2].getBoundingClientRect()
+      const progress = Math.max(
+        0,
+        Math.min(1, (y - first.top - first.height / 2) / Math.max(1, last.top - first.top)),
+      )
+      const next = Math.round(2 * progress)
+      if (next !== current) {
+        select(next)
+        current = next
+      }
+      el.style.setProperty('--journey', progress.toFixed(4))
+    }
+    const queue = () => {
+      if (!frame) frame = requestAnimationFrame(draw)
+    }
+    const resize = new ResizeObserver(queue)
+    resize.observe(el)
+    document.addEventListener('scroll', queue, { passive: true, capture: true })
+    window.addEventListener('resize', queue)
+    simple.addEventListener('change', queue)
+    draw()
+    return () => {
+      resize.disconnect()
+      document.removeEventListener('scroll', queue, true)
+      window.removeEventListener('resize', queue)
+      simple.removeEventListener('change', queue)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+  return (
+    <section className="sessionStory" aria-label="Features">
+      <div className="storyHeading">
+        <small>HOW IT WORKS</small>
+        <h2>One morning at Summit Club</h2>
+      </div>
+      <div ref={root} className="storyTrack">
+        <div className="storyStage" aria-hidden="true">
+          <svg viewBox="0 0 480 480" preserveAspectRatio="xMidYMid slice">
+            <circle cx="366" cy="178" r="103" fill="#ffce73" className="journeySun" />
+            <path fill="#73b7a3" d="M0 240L125 109L353 337L480 205V480H0Z" />
+            <path fill="#287366" d="M0 335L270 245L480 116V480H0Z" />
+            <path fill="#0a4039" d="M0 223L342 395L480 322V480H0Z" />
+            <path
+              stroke="white"
+              opacity=".7"
+              strokeWidth="3"
+              strokeDasharray="6 8"
+              fill="none"
+              d="M-10 301Q94 465 265 408T490 174"
+            />
+          </svg>
+          <Proof index={index} />
+          <div className="storyRail">
+            <i />
+          </div>
         </div>
-      ))}
+        <div className="storyText">
+          {chapters.map(([Icon, title, copy], i) => (
+            <article key={title} data-active={index === i}>
+              <div>
+                <div className="storyStep">
+                  <Icon aria-hidden="true" />0{i + 1} / 03
+                </div>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </div>
+              <div className="inlineProof">
+                <Proof index={i} />
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
     </section>
   )
 }
