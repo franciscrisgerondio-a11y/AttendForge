@@ -2555,11 +2555,12 @@ input[type='checkbox'] {
   outline-offset: -4px;
 }
 .track .trackerTools {
+  align-items: stretch;
   gap: 8px;
 }
 .track .trackerTools > :is(.toolTour, .toolSearch, select),
 .track .toolInbox > summary {
-  min-height: 44px;
+  min-height: max(44px, 2.75rem);
   min-width: 44px;
   padding: 8px 12px;
   display: inline-flex;
@@ -2681,13 +2682,20 @@ dialog:has(.searchPanel) {
 }
 .track .toolInbox:not([open]) > summary {
   line-height: 1.35;
-  min-height: 42px;
-}
-.track .toolInbox:not([open]) {
-  line-height: 0;
-}
-.track .toolInbox:not([open]) > summary {
+  min-height: 44px;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--btn);
+  background: var(--paper);
   vertical-align: middle;
+}
+.track .trackerTools > .toolInbox:not([open]) {
+  height: max(44px, 2.75rem);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  line-height: 0;
 }
 .track main .reportActions {
   align-items: center;
