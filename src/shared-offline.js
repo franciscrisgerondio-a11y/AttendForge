@@ -438,6 +438,14 @@ export function sharedStore(uid, route, network, active, notify) {
         throw e
       }
     }
+    if (['restore', 'restorePart'].includes(a)) {
+      return locked(queue(), async () => {
+        verify()
+        check(!(await readQueue()).length, 'Sync pending changes before recovery.')
+        check(navigator.onLine, 'Reconnect before recovery.')
+        return remote(body)
+      })
+    }
     if (
       (a === 'bulkRoster' && body.kind !== 'edit') ||
       (!['state', 'report'].includes(a) && !Object.hasOwn(perms, a))
