@@ -3151,3 +3151,12 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
     color: white;
   }
 }
+
+.track dialog.qrMail {width:min(940px,96vw);overflow-wrap:anywhere}
+.qrMail .mailStack,.qrMail .mailCols {display:grid;gap:16px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
+.qrMail .mailList {max-height:28vh;overflow:auto}
+.qrMail .mailList>* {display:block;padding:9px 0;border-bottom:1px solid var(--line)}
+.qrMail .mailList input {width:auto;margin-right:10px}
+.qrMail iframe {width:100%;height:min(56vh,560px);border:1px solid var(--line);border-radius:10px}
+.qrMail :is(select,textarea,input:not([type=checkbox])) {width:100%;min-width:0;max-width:100%}
+@media(min-width:760px){.qrMail .mailCols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
