@@ -907,7 +907,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 3.1.0</summary>
+              <summary>Updates & recovery · 3.2.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -992,6 +992,7 @@ import { quickPackage } from './quick-package.js'
 import { blank } from './quick-store.js'
 import { participant, mark } from './quick-data.js'
 import { snapshot } from './themes.js'
+const workTools={Easy:PanelsTopLeft,Themes:Layers,Brand:Palette,Layout:Settings2,Screens:Monitor,Motion:Activity,'QR cards':ScanLine,More:Folder}
 function LocalDesign({ doc, shared, cancel, commit }) {
   const [selected, onSelect] = useState(''),
     [point, aim] = useState(false)
@@ -1001,12 +1002,17 @@ function LocalDesign({ doc, shared, cancel, commit }) {
     [zoom, expand] = useState(false)
   const panel = useRef(null),
     root = useRef(null)
+  const [rail,setRail]=useState(false)
+  const [inspector,setInspector]=useState(true)
+  const [wide,setWide]=useState(382)
+  const [scale,setScale]=useState(100)
   const [split, setSplit] = useState(54)
   const [before, compare] = useState(false)
   const selectTab = (k) => {
     compare(false)
     aim(false)
     setSplit((v) => Math.min(54, v))
+    setInspector(true)
     pick(k)
     if (panel.current) panel.current.scrollTop = 0
   }
@@ -1097,10 +1103,11 @@ function LocalDesign({ doc, shared, cancel, commit }) {
   return (
     <div
       ref={root}
-      style={{ '--canvas-size': split + '%' }}
+      data-rail={rail} data-panel={inspector} style={{ '--canvas-size': split + '%','--panelSize':wide+'px','--designZoom':scale/100 }}
       className={'qDesign editor11' + (zoom ? ' zoom11' : '')}
     >
       <header className="editTop">
+        <button className="deskOnly" aria-label="Compact tool rail" aria-pressed={rail} onClick={()=>setRail(!rail)}><Layers/></button>
         <Drawer mode={p.mode} label="Design menu" title={'Design Studio'}>
           {['Easy', 'Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
             <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
@@ -1112,7 +1119,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
           {p.logo ? (
             <img className="studioLogo" width="32" height="32" src={p.logo} alt="" />
           ) : (
-            <Palette />
+            <Mark />
           )}
           <strong>Design Studio</strong>
           <small>{p.title}</small>
@@ -1139,7 +1146,13 @@ function LocalDesign({ doc, shared, cancel, commit }) {
         </button>
       </header>
       <div className="editSide">
-        <div className="splitTools">
+        <input className="inspectorSize" type="range" aria-label="Inspector width" min="340" max="520" step="10" value={wide} onChange={e=>setWide(Number(e.target.value))}/>
+        <div className="splitTools" onPointerDown={e=>{
+          if(e.target!==e.currentTarget)return
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }} onPointerMove={e=>{
+          if(e.currentTarget.hasPointerCapture(e.pointerId) && e.target===e.currentTarget) setSplit(Math.min(72,Math.max(28,Math.round((e.clientY-56)/innerHeight*100))))
+        }}>
           <button
             aria-label="More editing space"
             disabled={split <= 28}
@@ -1165,9 +1178,9 @@ function LocalDesign({ doc, shared, cancel, commit }) {
           </button>
         </div>
         <nav className="editGroups" aria-label="Design categories">
-          {['Easy', 'Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
-            <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
-              {k}
+          {Object.entries(workTools).map(([k,Icon]) => (
+            <button key={k} aria-label={k} title={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
+              <Icon aria-hidden="true"/><span>{k}</span>
             </button>
           ))}
         </nav>
@@ -1215,6 +1228,10 @@ function LocalDesign({ doc, shared, cancel, commit }) {
         </div>
         <div className="previewTools">
           <strong>Live preview</strong>
+          <select className="deskOnly canvasScale" aria-label="Canvas zoom" value={scale} onChange={e=>setScale(+e.target.value)}>
+            {[60,75,85,100,115,125].map(n=><option key={n} value={n}>{n}%</option>)}
+          </select>
+          {!zoom && <button className="deskOnly" aria-label="Toggle inspector" aria-pressed={inspector} onClick={()=>setInspector(!inspector)}><PanelsTopLeft/></button>}
           {!cardSample && (
             <button
               className="pickTool"
