@@ -302,6 +302,7 @@ export class Hub extends DurableObject {
         date,
         n,
       )
+      this.sharedWarning = { date, high: used + n >= writePool * 0.85 }
       return n
     })
   }
