@@ -3118,4 +3118,16 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
   .track.Dark .amber { background: #493412; color: #ffda92 }
   .track.Dark .red { background: #512332; color: #ffbcc9 }
   .track.Dark .slate { background: #303c50; color: #e0e8f6 }
+  :is(.track,.entry,.quickHome,.afSpace).Dark .note:not(.warn) {
+    background: color-mix(in srgb, var(--active-ink, var(--ink)) 9%, var(--paper));
+    color: var(--ink);
+  }
+  :is(.track,.entry,.quickHome,.afSpace).Dark .note.warn,
+  .editor11[data-tone=Dark] .note.warn:not(.track *, .entry *) {
+    background: #402f16;
+    color: #ffe1a8;
+  }
+  :is(.track,.entry) .note :is(button:not(.primary,.danger),input,select,textarea) {
+    color: var(--ink);
+  }
 }
