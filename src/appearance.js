@@ -78,12 +78,29 @@ export function useAppearance(p, screen, style, mounted = true) {
     ],
   )
   const e = p.appearance?.easy || {}
-  const custom={}
-  for(const k of ['cardCorner','cardInset','barWidth','barGap','buttonHeight','buttonCorner','rowPadding','inputCorner','frameWidth']){
-    if(e[k]!=null)custom['--part-'+k]=e[k]+(k==='barWidth'?'%':'px')
+  const custom = {}
+  for (const k of [
+    'cardCorner',
+    'cardInset',
+    'barWidth',
+    'barGap',
+    'buttonHeight',
+    'buttonCorner',
+    'rowPadding',
+    'inputCorner',
+    'frameWidth',
+  ]) {
+    if (e[k] != null) custom['--part-' + k] = e[k] + (k === 'barWidth' ? '%' : 'px')
   }
-  const parts={'data-parts':Object.keys(custom).map(k=>k.slice(7)).join(' '),'data-rule':e.cardRule,'data-marker':e.navMarker,'data-lens':e.frameShape}
-  custom['--guideTone']=['white','#70ffcd','#ffcf6e'][e.frameTone||0]
+  const parts = {
+    'data-parts': Object.keys(custom)
+      .map((k) => k.slice(7))
+      .join(' '),
+    'data-rule': e.cardRule,
+    'data-marker': e.navMarker,
+    'data-lens': e.frameShape,
+  }
+  custom['--guideTone'] = ['white', '#70ffcd', '#ffcf6e'][e.frameTone || 0]
   const wall = e.wall && p.appearance.image
   const extra = wall
     ? {
@@ -95,10 +112,11 @@ export function useAppearance(p, screen, style, mounted = true) {
       }
     : {}
   if (!active || active.legacy)
-    return { ...parts, style: { ...style, ...extra,...custom }, 'data-wall': wall ? 'yes' : undefined }
+    return { ...parts, style: { ...style, ...extra, ...custom }, 'data-wall': wall ? 'yes' : undefined }
   const image = active.attrs['data-bg'] === 'Image' && p.appearance.image
   return {
-    ...active.attrs,...parts,
+    ...active.attrs,
+    ...parts,
     'data-wall': wall ? 'yes' : undefined,
     'data-tempo': e.speed || 100,
     ref,
@@ -109,7 +127,8 @@ export function useAppearance(p, screen, style, mounted = true) {
     'data-camera': scan ? 'on' : 'off',
     style: {
       ...style,
-      ...active.vars,...custom,
+      ...active.vars,
+      ...custom,
       ...extra,
       ...(size.scale ? { '--af-scale': String(size.scale / 100) } : {}),
       ...(size.spacing
