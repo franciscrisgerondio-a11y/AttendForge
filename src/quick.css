@@ -2609,7 +2609,7 @@ dialog.templateDialog .modalhead {
 .afSpace .afTools > button {width:44px; height:44px; padding:0}
 .afSpace .afTools label {height:44px}
 .afSpace .afFilter {padding:3px; border-radius:14px}
-.afSpace .afFilter button {min-height:36px; border-radius:10px}
+.afSpace .afFilter button {min-height:44px; border-radius:10px}
 .afSpace .libraryBar :is(button,select) {height:44px}
 .afSpace .afProjects .afIcon {color:#006557; background:#daf5ec; align-items:center;justify-content:center}
 .afSpace .afProjects .afIcon svg {color:inherit; width:21px;height:21px;flex:none}
@@ -2648,7 +2648,7 @@ dialog.templateDialog .modalhead {
   .afSpace .afShelf .afHelp {padding-inline:8px}
   .afSpace .afShelf .afIdentity {gap:5px;font-size:17px}
   .afSpace .afShelf .afIdentity svg {width:30px;height:30px}
-  .afSpace .afFilter button {min-height:44px}
+
   .afSpace .afProjects .projectTile button:first-child {gap:12px}
 }
 @media(max-width:355px) {
@@ -2672,3 +2672,7 @@ dialog.templateDialog .modalhead {
 .editor11[data-tone=Dark] .editGroups button:not([aria-pressed=true]) {border-color:transparent;background:transparent}
 .editor11[data-tone=Dark] .studioEditor :focus-visible {outline-color:#85dbc6}
 .catalogLaunch span {font-size:12px;white-space:nowrap}
+@media(min-width:761px){
+  .afSpace .afTools > button {width:52px;height:52px}
+  .afSpace .afTools label {height:52px}
+}
