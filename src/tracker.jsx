@@ -1,3 +1,4 @@
+import { validAddress } from './recipient.js'
 import { TrendChart } from './TrendChart.jsx'
 import { Emblem, Reel } from './Reel.jsx'
 import { GroupAssignment } from './GroupAssignment.jsx'
@@ -719,6 +720,7 @@ export function Tracker({
   const active = sessions.filter((s) => !s.closed),
     s = active.find((s) => s.id === sid),
     owner = role.id === 'owner',
+    mailOwner = owner && p.hosted && !local && !preview,
     defaultGroup = groups.includes(state.defaultGroup) ? state.defaultGroup : groups[0],
     grouped = groups.some((g) => g !== 'Everyone'),
     gopt = groups.map((g) => (g === 'Everyone' ? { label: 'No group', value: g } : g))
@@ -1025,6 +1027,17 @@ export function Tracker({
                             id: x.id?.trim() || id().slice(0, 12),
                             name: x.name?.trim() || x['full name']?.trim() || x.id?.trim(),
                             g: x.group?.trim() || defaultGroup,
+                            ...(mailOwner
+                              ? {
+                                  contactEmail: (
+                                    x['qr email'] ??
+                                    x.email ??
+                                    x['email address'] ??
+                                    x['e-mail'] ??
+                                    ''
+                                  ).trim(),
+                                }
+                              : {}),
                             extra: details(
                               state.fields,
                               Object.fromEntries(
@@ -1062,6 +1075,7 @@ export function Tracker({
                       {
                         id: 'S-101',
                         name: 'Sample Member',
+                        ...(mailOwner ? { 'QR email': '' } : {}),
                         ...(grouped
                           ? { group: csvSafe(groups[0] === 'Everyone' ? '' : groups[0]) }
                           : {}),
@@ -2406,6 +2420,7 @@ export function Tracker({
                       </>
                     )}
                     {f('name', 'Member name')}
+                    {mailOwner && f('contactEmail', 'QR email (optional · owner only)')}
                     {(groups.length > 1 || groups[0] !== 'Everyone') && f('g', 'Group', gopt)}
                     {(modal === 'Add member' || can('attributes')) &&
                       state.fields.map((x) => (
@@ -2443,10 +2458,24 @@ export function Tracker({
                 )}
                 {modal === 'Import members' && (
                   <Table
-                    headers={['ID', 'Name', ...(grouped ? ['Group'] : [])]}
+                    headers={[
+                      'ID',
+                      'Name',
+                      ...(mailOwner ? ['QR email'] : []),
+                      ...(grouped ? ['Group'] : []),
+                    ]}
                     rows={form.rows.map((x) => [
                       x.id,
                       x.name,
+                      ...(mailOwner
+                        ? [
+                            !x.contactEmail
+                              ? 'Missing'
+                              : validAddress(x.contactEmail)
+                                ? x.contactEmail
+                                : 'Check address',
+                          ]
+                        : []),
                       ...(grouped ? [x.g === 'Everyone' ? '—' : x.g] : []),
                     ])}
                   />
