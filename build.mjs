@@ -87,6 +87,7 @@ const quick = {
     ornaments() +
     Object.values(typefaces).join('') +
     read('src/quick.css') +
+    read('src/horizon.css') +
     '</style></head><body><div id="root"></div><script id="configuration" type="application/json">AF_QUICK_CONFIG</script><script>' +
     quickJS.replace(/<\/script/gi, '<\\/script') +
     '</script></body></html>',
@@ -121,6 +122,7 @@ const html =
   ornaments() +
   read('src/studio.css') +
   read('src/quick.css') +
+  read('src/horizon.css') +
   Object.values(typefaces).join('') +
   '</style></head><body><div id="root"></div><script>' +
   app.replace(/<\/script/gi, '<\\/script') +
