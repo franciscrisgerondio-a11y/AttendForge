@@ -4,6 +4,9 @@ import { Mode, useMode } from './controls.jsx'
 import { ConfirmRemoval } from './remove.jsx'
 import React, { useEffect, useState } from 'react'
 import {
+  Pin,
+  LayoutGrid,
+  List,
   Trash2,
   Plus,
   ArrowUpRight,
@@ -26,6 +29,16 @@ import {
 import { Mark, Modal } from './ui.jsx'
 
 import { Install } from './mobile.jsx'
+function useMemoPrefs(key, current) {
+  return React.useMemo(() => {
+    if (current[key]) return current[key]
+    try {
+      return JSON.parse(localStorage.getItem(key)) || {}
+    } catch {
+      return {}
+    }
+  }, [key, current])
+}
 export function Workspace({ user, ready, account, busy, msg, login, logout, refresh, create, remove }) {
   const [tr, language] = useLanguage()
   const [mode, toggle] = useMode({ id: 'workspace', mode: 'Light' })
@@ -43,11 +56,29 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
       window.removeEventListener('offline', change)
     }
   }, [])
+  const prefKey = 'af-library/' + (user?.uid || user?.email || 'guest')
+  const [preferences, savePreferences] = useState({})
+  const prefs = useMemoPrefs(prefKey, preferences)
+  const pins = Array.isArray(prefs.pins) ? prefs.pins : []
+  const recent = Array.isArray(prefs.recent) ? prefs.recent : []
+  const changePrefs = (patch) => {
+    const next = { ...prefs, ...patch }
+    savePreferences({ [prefKey]: next })
+    try {
+      localStorage.setItem(prefKey, JSON.stringify(next))
+    } catch {}
+  }
   const projects = account?.items || []
   const items = projects.filter(
     (item) =>
       (filter === 'All' || (filter === 'Owned') === item.owner) &&
       [item.title, item.slug].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  const rank = (id) => (recent.includes(id) ? recent.indexOf(id) : recent.length)
+  items.sort(
+    (a, b) =>
+      Number(pins.includes(b.tid)) - Number(pins.includes(a.tid)) ||
+      (prefs.sort === 'Name' ? a.title.localeCompare(b.title) : rank(a.tid) - rank(b.tid)),
   )
   const local = () => {
     location.hash = 'local'
@@ -107,35 +138,35 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         )}
         {!user ? (
           <>
-          <section className="afWelcome">
-            <div>
-              <span className="afKicker">
-                <ScanLine /> {tr('QR ATTENDANCE')}
-              </span>
-              <h1>
-                {tr('Attendance,')}
-                <br />
-                <em>{tr('organized.')}</em>
-              </h1>
-              <p>
-                {tr(
-                  'Start a roster, scan QR codes and see check-ins from every device. Participants don’t need accounts.',
-                )}
-              </p>
-              <div className="afActions">
-                <button className="afMain" disabled={!ready || busy || !online} onClick={login}>
-                  <UserRound />
-                  {ready ? tr('Continue with Google') : tr('Connecting…')}
-                </button>
-                <button onClick={local}>{tr('Use on this device')}</button>
+            <section className="afWelcome">
+              <div>
+                <span className="afKicker">
+                  <ScanLine /> {tr('QR ATTENDANCE')}
+                </span>
+                <h1>
+                  {tr('Attendance,')}
+                  <br />
+                  <em>{tr('organized.')}</em>
+                </h1>
+                <p>
+                  {tr(
+                    'Start a roster, scan QR codes and see check-ins from every device. Participants don’t need accounts.',
+                  )}
+                </p>
+                <div className="afActions">
+                  <button className="afMain" disabled={!ready || busy || !online} onClick={login}>
+                    <UserRound />
+                    {ready ? tr('Continue with Google') : tr('Connecting…')}
+                  </button>
+                  <button onClick={local}>{tr('Use on this device')}</button>
+                </div>
+                <small>
+                  {tr('Sign in to create or join a shared tracker. No installation required.')}
+                </small>
               </div>
-              <small>
-                {tr('Sign in to create or join a shared tracker. No installation required.')}
-              </small>
-            </div>
-            <Showcase />
-          </section>
-          <Highlights />
+              <Showcase />
+            </section>
+            <Highlights />
           </>
         ) : (
           <>
@@ -146,6 +177,13 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 </span>
                 <h1>{tr('My trackers')}</h1>
                 <p>{user.email}</p>
+                {account && (
+                  <div className="libraryCounts">
+                    <span>{projects.filter((x) => x.owner).length} owned</span>
+                    <span>{projects.filter((x) => !x.owner).length} joined</span>
+                    <span>{projects.filter((x) => pins.includes(x.tid)).length} pinned</span>
+                  </div>
+                )}
               </div>
               <button
                 className="afMain"
@@ -194,13 +232,49 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 <RefreshCw />
               </button>
             </div>
+            {!!projects.length && (
+              <div className="libraryBar">
+                <b role="status">
+                  {items.length} {items.length === 1 ? 'tracker' : 'trackers'}
+                </b>
+                <select
+                  aria-label="Sort trackers"
+                  value={prefs.sort || 'Recent'}
+                  onChange={(e) => changePrefs({ sort: e.target.value })}
+                >
+                  <option value="Recent">Recent first</option>
+                  <option value="Name">Name A–Z</option>
+                </select>
+                <button
+                  aria-label="Grid view"
+                  aria-pressed={!prefs.list}
+                  onClick={() => changePrefs({ list: false })}
+                >
+                  <LayoutGrid />
+                </button>
+                <button
+                  aria-label="List view"
+                  aria-pressed={!!prefs.list}
+                  onClick={() => changePrefs({ list: true })}
+                >
+                  <List />
+                </button>
+              </div>
+            )}
             {busy ? (
               <p role="status">{tr('Updating trackers…')}</p>
             ) : items.length ? (
-              <div className="afProjects">
+              <div className="afProjects" data-view={prefs.list ? 'list' : 'grid'}>
                 {items.map((item) => (
                   <article key={item.tid} className="projectTile">
-                    <button onClick={() => (location.hash = 't=' + (item.slug || item.tid))}>
+                    <button
+                      onClick={() => {
+                        changePrefs({
+                          recent: [item.tid, ...recent.filter((id) => id !== item.tid)].slice(0, 50),
+                        })
+                        location.hash = 't=' + (item.slug || item.tid)
+                      }}
+                    >
                       <span className="afIcon">{item.owner ? <UserRound /> : <Users />}</span>
                       <span>
                         <strong>{item.title}</strong>
@@ -212,6 +286,21 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                       </span>
                       <ChevronRight />
                     </button>
+                    <button
+                      className="pinTracker"
+                      title="Pin to top on this device"
+                      aria-label={'Pin ' + item.title}
+                      aria-pressed={pins.includes(item.tid)}
+                      onClick={() =>
+                        changePrefs({
+                          pins: pins.includes(item.tid)
+                            ? pins.filter((id) => id !== item.tid)
+                            : [...pins, item.tid],
+                        })
+                      }
+                    >
+                      <Pin />
+                    </button>
                     {item.owner && (
                       <button
                         aria-label={'Delete tracker ' + item.title}
@@ -220,7 +309,6 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                         onClick={() => choose(item)}
                       >
                         <Trash2 />
-                        Delete
                       </button>
                     )}
                   </article>
@@ -277,7 +365,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         </section>
         <footer style={{ flexWrap: 'wrap' }}>
           {language}
-          <span>AttendForge · 2.4.0</span>
+          <span>AttendForge · 2.4.1</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -312,7 +400,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-2.4.0-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-2.4.1-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
