@@ -94,6 +94,7 @@ export function checkTheme(p) {
   if (s.easy !== undefined) {
     const e = s.easy
     const safe = {
+      framed:'b',once:'b',fx:[0,3],focusX:[0,100],crop:[100,250],soften:[0,12],wash:[0,85],clipStart:[0,60],clipEnd:[0,60],playRate:[25,200],logoStyle:[0,3],logoSeconds:[1,10],
       header: 'b',
       wall: 'b',
       quiet: 'b',
@@ -109,6 +110,7 @@ export function checkTheme(p) {
     check(
       object(e) &&
         Object.entries(e).every(([k, v]) =>
+          ['film','gif','strip'].includes(k) ? typeof v==='string' && (v==='' || (v.length<=(k==='film'?961000:440000) && (k==='film'?/^data:video\/(mp4|webm);base64,[a-zA-Z0-9+/]+={0,2}$/:/^data:image\/(gif|webp|png);base64,[a-zA-Z0-9+/]+={0,2}$/).test(v))) :
           k === 'layers'
             ? inside(v, [0, 1, 2, 3, 4]) && v.length === 5
             : k === 'pages'
