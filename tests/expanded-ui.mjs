@@ -41,7 +41,7 @@ export async function expandedUI(origin, browser, engine) {
         await p.setViewportSize({ width, height: 800 })
         for (const name of [
           'Overview',
-          'Students',
+          'Members',
           'Sessions',
           'Scanner',
           'Reports',

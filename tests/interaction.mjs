@@ -34,7 +34,7 @@ export async function mobile(origin, chrome) {
         if (await button(page, 'Menu').isVisible()) await button(page, 'Menu').tap()
         await button(page, name).tap()
       }
-      for (const view of ['Students', 'Scanner', 'Reports', 'Settings']) {
+      for (const view of ['Members', 'Scanner', 'Reports', 'Settings']) {
         await navigate(view)
         await page.getByRole('heading', { name: view, exact: true }).first().waitFor()
         assert.ok(
@@ -42,7 +42,7 @@ export async function mobile(origin, chrome) {
           device + ' ' + view,
         )
       }
-      await navigate('Students')
+      await navigate('Members')
       await page.locator('tr').filter({ hasText: 'S-120' }).getByRole('button', { name: 'QR' }).tap()
       const png = await page.locator('.cards .idbody>img').getAttribute('src')
       await button(page, 'Close').tap()
@@ -83,15 +83,15 @@ export async function access(origin, browser) {
   page.setDefaultTimeout(10000)
   await page.goto(origin + '/lab')
   await page.getByText('Attendance trend').waitFor()
-  const students = button(page, 'Students')
+  const students = button(page, 'Members')
   await students.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('heading', { name: 'Students', exact: true }).waitFor()
-  const add = button(page, 'Add student')
+  await page.getByRole('heading', { name: 'Members', exact: true }).waitFor()
+  const add = button(page, 'Add member')
   await add.focus()
   assert.ok(await add.evaluate((el) => getComputedStyle(el).transitionDuration === '0s'))
   await page.keyboard.press('Space')
-  const dialog = page.getByRole('dialog', { name: 'Add student' })
+  const dialog = page.getByRole('dialog', { name: 'Add member' })
   await dialog.waitFor()
   assert.ok(await dialog.evaluate((d) => d.contains(document.activeElement)))
   for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
