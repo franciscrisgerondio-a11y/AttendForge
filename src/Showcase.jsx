@@ -99,18 +99,20 @@ export function Showcase({ look, setLook }) {
       setPhase(0)
     }
     let inView = true
-    const update = () => show(inView && !document.hidden)
+    const update = () => show(inView && !document.hidden && !document.querySelector('.afTheater[open]'))
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting
       update()
     })
     observer.observe(stage.current)
     media.addEventListener('change', change)
+    document.addEventListener('afFilmState', update)
     document.addEventListener('visibilitychange', update)
     update()
     return () => {
       observer.disconnect()
       media.removeEventListener('change', change)
+      document.removeEventListener('afFilmState', update)
       document.removeEventListener('visibilitychange', update)
     }
   }, [])
