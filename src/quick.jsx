@@ -46,8 +46,9 @@ import {
 } from './quick-data.js'
 import { removeLocal, read, write, unlock, recent, blank, fromBackup } from './quick-store.js'
 import { Badge } from './design.jsx'
-import { presets, snapshot } from './themes.js'
-import { compile, applyPreset } from './theme-engine.js'
+import { snapshot } from './themes.js'
+import { catalog, buildLook } from './catalog.js'
+import { compile } from './theme-engine.js'
 import { useAppearance } from './appearance.js'
 import { brandStyle, screenProject } from './tracker.jsx'
 const label = (p) => p.name || p.id
@@ -176,7 +177,7 @@ function Passes({ people, project, run }) {
   }
   return (
     <div className="stack">
-      <div className="row wrap noPaper">
+      <div className="row wrap noPaper passActions">
         <button className="primary" disabled={!codes.length} onClick={() => run(download)}>
           <Download />
           {people.length === 1 ? 'Download PNG' : 'Download ZIP'}
@@ -537,17 +538,27 @@ function SettingsPanel({ remove, doc, change, design, backup, download, cloud, l
             Brand & layout
           </button>
         )}
-        <Field
-          label="Design"
-          options={presets.map((t) => ({ label: t.name, value: t.id }))}
-          value={doc.design.studio.id}
-          onChange={(v) =>
-            change(
-              (d) => ({ ...d, design: snapshot(applyPreset({ ...initial(), ...d.design }, v)) }),
-              'Design applied',
-            )
-          }
-        />
+        {!design && (
+          <Field
+            label="Template library"
+            options={[
+              { label: 'Choose a template', value: '' },
+              ...catalog.map((t) => ({ label: t.name, value: t.id })),
+            ]}
+            value=""
+            onChange={(v) => {
+              const template = catalog.find((t) => t.id === v)
+              if (template)
+                change(
+                  (d) => ({
+                    ...d,
+                    design: snapshot(buildLook({ ...initial(), ...d.design }, template)),
+                  }),
+                  template.name + ' applied',
+                )
+            }}
+          />
+        )}
         {download && (
           <>
             <button onClick={() => download(false)}>
@@ -1090,7 +1101,12 @@ export function QuickBoard({
         )}
       </main>
       {modal && (
-        <Modal title={modal.type} close={close} wide={modal.type === 'QR cards'}>
+        <Modal
+          title={modal.list?.length === 1 ? 'Member QR' : modal.type}
+          close={close}
+          wide={modal.list?.length > 1}
+          variant={modal.list?.length === 1 ? 'memberPass' : ''}
+        >
           {warn && notification}
           {modal.type === 'Delete tracker' && (
             <ConfirmRemoval title={doc.options.title} local remove={remove} cancel={close} />
