@@ -138,7 +138,7 @@ try {
     await call({ action: 'accept', tid, code }, 'staff@example.org')
     const session = (await call({ action: 'state', tid })).sessions[0]
     await call({ action: 'scan', value: 'original-card', sid: session.id, event: id(), tid })
-    const hasContacts = /4\.[12]\./.test(process.argv[2])
+    const hasContacts = /4\.[123]\./.test(process.argv[2])
     let priorKey
     if (hasContacts) {
       const oldRow = (await call({ action: 'state', tid })).students[0]
@@ -151,7 +151,7 @@ try {
         contactEmail: 'pass@example.org',
       })
     }
-    if (/4\.2\./.test(process.argv[2])) {
+    if (/4\.[23]\./.test(process.argv[2])) {
       priorKey = (
         await call({
           action: 'managePass',
@@ -163,7 +163,11 @@ try {
         })
       ).key
     }
+    const before = await call({ action: 'profile', tid })
     await mf.setOptions(options(current))
+    const after = await call({ action: 'profile', tid })
+    assert.deepEqual(after.studio, before.studio)
+    assert.equal(after.title, before.title)
     if (hasContacts) {
       const config = await call({ action: 'managePass', op: 'load', tid })
       assert.equal(config.key, priorKey || '')
@@ -201,8 +205,20 @@ try {
       assert.ok(!(await call({ action: 'profile', tid })).studio.easy.film)
       console.log('Hosted media save, staff profile, routine state separation and removal passed.')
     }
+    if (process.env.CHECK_ROLLBACK) {
+      await mf.setOptions(options(old))
+      const prior = await call({ action: 'state', tid: 'upgrade-test' }, 'staff@example.org')
+      assert.equal(prior.students[0].qr, 'original-card')
+      assert.equal(prior.role.id, design.roles[0].id)
+      assert.equal(
+        (await call({ action: 'report', from: session.day, to: session.day, tid })).rows[0].status,
+        'Present',
+      )
+      assert.deepEqual((await call({ action: 'profile', tid })).studio, before.studio)
+      console.log('Previous Worker read the upgraded tracker, saved design, permissions and attendance.')
+    }
     console.log(
-      'Local Previous release → 4.3.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
+      'Local Previous release → current Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
     )
   } finally {
     await mf.dispose()
