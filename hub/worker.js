@@ -217,6 +217,15 @@ export class Hub extends DurableObject {
     this.reads = this.writes = 0
     return { ...v, bytes: this.ctx.storage.sql.databaseSize }
   }
+  saveDesign(project) {
+    const easy=project.studio?.easy
+    this.set('bannerVideo',easy?.film||'')
+    if(easy?.film){
+      const {film,...rest}=easy
+      project={...project,studio:{...project.studio,easy:rest}}
+    }
+    this.set('configuration',project)
+  }
   start(u, tid, body) {
     this.init()
     return protect(() =>
@@ -269,7 +278,7 @@ export class Hub extends DurableObject {
           new TextEncoder().encode(JSON.stringify(p)).length <= 1600000,
           'Reduce your logo or banner size.',
         )
-        this.set('configuration', p)
+        this.saveDesign(p)
         run(this.q, p, u, { action: 'activate' }, true)
         if (body.seed?.people?.length) {
           check(p.shared, 'Import Quick data into a daily tracker.')
@@ -470,6 +479,8 @@ export class Hub extends DurableObject {
             )
           }
           if (a === 'profile' || a === 'accept') {
+            const film=this.get('bannerVideo')
+            if(film&&p.studio?.easy)p.studio.easy.film=film
             return {
               data: {
                 ...snapshot(p),
@@ -547,7 +558,7 @@ export class Hub extends DurableObject {
               'Reduce your images.',
             )
             const version = op?.key || id()
-            this.set('configuration', updated)
+            this.saveDesign(updated)
             this.set('designVersion', version)
             this.set('revision', id())
             q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, 'design', 'Updated appearance')
