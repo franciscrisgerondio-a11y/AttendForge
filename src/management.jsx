@@ -420,7 +420,7 @@ function Resource({ name, amount, limit, warning }) {
     </div>
   )
 }
-function AccountMetrics({ report, load, waiting }) {
+function AccountMetrics({ report, load, waiting, history }) {
   const [ref, set] = useState({})
   return (
     <details className="afAccount">
@@ -434,25 +434,28 @@ function AccountMetrics({ report, load, waiting }) {
       </button>
       {report?.unavailable && (
         <p role="status">
-          Provider unavailable. Check the analytics permissions and configuration. Any previous results below
-          are stale.
+          Provider unavailable. {report.reason || 'Check the analytics permissions and configuration.'}{' '}
+          {report.staleAt && 'The last successful sample below is stale.'}
         </p>
       )}
       {report?.directory && (
         <p>
           Directory activity since {new Date(report.directory.since).toLocaleString()} ·{' '}
-          {report.directory.reads.toLocaleString()} SQL reads and {report.directory.writes.toLocaleString()}{' '}
-          writes. About {(report.directory.admissions + report.directory.routes).toLocaleString()} admission
-          and routing calls. Other RPCs, alarms, retries and sockets are outside this estimate. These samples
+          {report.directory.reads.toLocaleString()} SQL reads and{' '}
+          {report.directory.writes.toLocaleString()} writes. About{' '}
+          {(report.directory.admissions + report.directory.routes).toLocaleString()} admission and
+          routing calls. Other RPCs, alarms, retries and sockets are outside this estimate. These samples
           reset on directory restart.
         </p>
       )}
       {report?.metrics && (
         <>
           <p>
-            Sampled {new Date(report.at).toUTCString()}. Analytics can lag or use sampling. Account requests
-            are an estimate. Storage is the reported peak.
+            Sampled {new Date(report.staleAt || report.at).toUTCString()}. Analytics can lag or use
+            sampling. Account requests are an estimate. Storage is the reported SQL peak. Warm directory
+            results are cached for up to one hour.
           </p>
+          <PreviousComparison report={report} history={history} />
           {['Partial day', 'Previous UTC day'].map((period, i) => (
             <details key={period}>
               <summary>
@@ -465,22 +468,36 @@ function AccountMetrics({ report, load, waiting }) {
                     k === 'requests'
                       ? 'Durable Object requests'
                       : k === 'bytes'
-                        ? 'Peak storage (bytes)'
-                        : metricNames[k]
+                        ? 'Peak SQL storage (bytes)'
+                        : k === 'duration'
+                          ? 'Duration (GB-seconds)'
+                          : metricNames[k]
                 const entered = ref[key] ?? ''
-                const compare = entered !== '' && Number.isSafeInteger(+entered) && +entered >= 0
+                const compare =
+                  !report.unavailable &&
+                  entered !== '' &&
+                  (k === 'duration' ? Number.isFinite(+entered) : Number.isSafeInteger(+entered)) &&
+                  +entered >= 0
                 return (
                   <div className="stack afResource" key={key}>
                     <strong>
-                      {label} · {n == null ? 'Unavailable' : n.toLocaleString()}
+                      {label} ·{' '}
+                      {n == null
+                        ? 'Unavailable'
+                        : k === 'duration'
+                          ? n.toLocaleString(undefined, { maximumSignificantDigits: 10 })
+                          : n.toLocaleString()}
                     </strong>
-                    {n != null && (
+                    {n == null && <small>{report.issues?.[k] || 'No data returned.'}</small>}
+                    {n != null && !report.unavailable && (
                       <>
                         <label>
                           Matching account total
                           <input
                             type="number"
                             min="0"
+                            step={k === 'duration' ? 'any' : 1}
+                            aria-label={'Matching account total for ' + label + ' · ' + period}
                             value={entered}
                             onChange={(e) => set({ ...ref, [key]: e.target.value })}
                           />
@@ -488,7 +505,9 @@ function AccountMetrics({ report, load, waiting }) {
                         {compare && (
                           <small>
                             Provider minus reference · {(n - entered).toLocaleString()}{' '}
-                            {+entered > 0 ? '(' + (((n - entered) * 100) / entered).toFixed(2) + '%)' : ''}
+                            {+entered > 0
+                              ? '(' + (((n - entered) * 100) / entered).toFixed(2) + '%)'
+                              : ''}
                           </small>
                         )}
                       </>
