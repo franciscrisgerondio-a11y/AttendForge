@@ -5,7 +5,11 @@ import { build } from 'esbuild'
 const source = process.argv[2]
 if (!source) throw Error('Pass the path to a WebP card image')
 const bundle = await build({
-  entryPoints: ['src/id-barcode.js'],
+  stdin: {
+    contents:
+      "export {readBadge} from './src/id-barcode.js'; export {scanFramePixels} from './src/scan-frame.js'",
+    resolveDir: process.cwd(),
+  },
   bundle: true,
   write: false,
   globalName: 'af',
@@ -19,6 +23,19 @@ try {
       window.im = new Image()
       im.src = src
       await im.decode()
+      const preview = document.createElement('canvas')
+      const ctx = preview.getContext('2d', { willReadFrequently: true })
+      window.liveFrame = (f) => {
+        const scale = Math.min(1, 900 / Math.max(f.width, f.height))
+        let image = f
+        if (scale < 1) {
+          preview.width = Math.round(f.width * scale)
+          preview.height = Math.round(f.height * scale)
+          ctx.drawImage(window.lastFrame, 0, 0, preview.width, preview.height)
+          image = ctx.getImageData(0, 0, preview.width, preview.height)
+        }
+        return af.scanFramePixels(image, () => f, true, true)
+      }
       window.make = (s, a, b, x = 640, y = 360) => {
         let c = document.createElement('canvas')
         c.width = portrait ? Math.ceil((a === 90 ? im.height : im.width) * s) : 1280
@@ -30,6 +47,7 @@ try {
         g.rotate((a * Math.PI) / 180)
         g.filter = 'blur(' + b + 'px)'
         g.drawImage(im, (-im.width * s) / 2, (-im.height * s) / 2, im.width * s, im.height * s)
+        window.lastFrame = c
         return g.getImageData(0, 0, c.width, c.height)
       }
       window.answer = expected || af.readBadge(make(1, 0, 0))
@@ -42,7 +60,7 @@ try {
     },
   )
   const results = await p.evaluate(
-    ({ challenge, portrait }) => {
+    ({ challenge, portrait, live }) => {
       let correct = 0,
         wrong = 0,
         ms = [],
@@ -62,7 +80,7 @@ try {
             for (let off of portrait ? [false] : [false, true]) {
               const f = off ? make(s, a, b, 390, 242) : make(s, a, b)
               let t = performance.now(),
-                v = af.readBadge(f)
+                v = live ? liveFrame(f).value : af.readBadge(f)
               ms.push(performance.now() - t)
               tot++
               if (v === answer) correct++
@@ -82,7 +100,11 @@ try {
         miss: miss.slice(0, 18),
       }
     },
-    { challenge: process.argv.includes('--challenge'), portrait: process.argv.includes('--portrait') },
+    {
+      live: process.argv.includes('--live'),
+      challenge: process.argv.includes('--challenge'),
+      portrait: process.argv.includes('--portrait'),
+    },
   )
   // Keep the original misses in the benchmark. Separately verify the
   // counterfactual with the entire code visible, at identical scale and blur.
@@ -90,8 +112,8 @@ try {
     const checked = await p.evaluate(() =>
       [0, 0.6, 1].every(
         (blur) =>
-          af.readBadge(make(2, 90, blur, 390, 242)) === undefined &&
-          af.readBadge(make(2, 90, blur, 390, 306)) === answer,
+          liveFrame(make(2, 90, blur, 390, 242)).hint === 'down' &&
+          liveFrame(make(2, 90, blur, 390, 306)).value === answer,
       ),
     )
     if (!checked) throw Error('Clipped or re-centered control failed')
