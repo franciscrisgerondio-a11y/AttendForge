@@ -2709,4 +2709,11 @@ dialog.templateDialog .modalhead {
   .hubBar.Dark ~ .afPending button { background: #503b17; color: #ffe6ad; border-color: #c69b53 }
   .hubBar.Dark ~ .afPending button:hover:enabled { background: #654a1e }
   body:has(.hubBar.Dark, .hubOffline.Dark) { background: #101b1b }
+  .quickBoard.Dark > nav button.current { border-color: var(--active-ink) }
+  .editor11[data-tone=Dark] button.chosen:not(.track *, .entry *),
+  .editor11[data-tone=Dark] button.chosen:hover:not(.track *, .entry *) {
+    color: #d3fff1;
+    border-color: #87e5cb;
+    background: #214940;
+  }
 }
