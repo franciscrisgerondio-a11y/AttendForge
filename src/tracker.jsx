@@ -525,6 +525,19 @@ export function Tracker({
   const dirty = useRef(false)
   const live = useRef({}),
     fetching = useRef(false)
+  const healthCache = React.useMemo(
+    () => ({}),
+    [
+      api,
+      p.id,
+      state?.uid,
+      state?.role?.id,
+      JSON.stringify(state?.role?.perm),
+      JSON.stringify(state?.groups),
+    ],
+  )
+  const pendingScans = useRef(false)
+  const overview = useRef()
   const updated = useUpdates(
     !!p.hosted && !local && !preview,
     api,
@@ -532,6 +545,12 @@ export function Tracker({
     state?.revision,
     (scanOnly) => {
       if (lock.current || loading.current || fetching.current) return false
+      overview.current = null
+      if (scanOnly && page === 'Health') {
+        pendingScans.current = true
+        return true
+      }
+      pendingScans.current = false
       const view = live.current
       if (scanOnly && view.revision && ['Overview', 'Reports'].includes(page) && can('records')) {
         fetching.current = true
@@ -671,24 +690,69 @@ export function Tracker({
     }
   }, [rev, api, syncGeneration])
   useEffect(() => {
+    A([])
+  }, [page, from, to])
+  useEffect(() => {
+    if (updated !== 'Live') overview.current = null
+  }, [updated])
+  useEffect(() => {
     let alive = true
     const view = (live.current = {})
+    // Only reuse an unchanged Overview across a short detour through Health.
+    // Live pushes invalidate it before any scan or access update is processed.
+    const saved = overview.current
+    if (page !== 'Health') overview.current = null
     if (!state?.role || !can('records')) A([])
-    if ((page === 'Overview' || page === 'Reports') && from && to && from <= to && can('records'))
-      allRows(
-        api,
-        { action: 'report', from, to },
-        () => alive,
-        (revision) => {
-          if (alive) view.revision = revision
-        },
-      )
+    if (pendingScans.current) return
+    if ((page === 'Overview' || page === 'Reports') && from && to && from <= to && can('records')) {
+      const reuse =
+        page === 'Overview' &&
+        saved &&
+        updated === 'Live' &&
+        saved.cache === healthCache &&
+        saved.base === state?.revision &&
+        saved.rev === rev &&
+        saved.syncGeneration === syncGeneration &&
+        saved.from === from &&
+        saved.to === to &&
+        Date.now() - saved.at < 60000
+      const entry = reuse
+        ? saved
+        : {
+            cache: healthCache,
+            rev,
+            syncGeneration,
+            base: state?.revision,
+            from,
+            to,
+            at: Date.now(),
+          }
+      if (page === 'Overview' && entry.base) overview.current = entry
+      // A rapid return may find the first page still in flight. Share its
+      // promise, and drop it as soon as its authorization or revision changes.
+      if (!entry.task) {
+        entry.task = allRows(
+          api,
+          { action: 'report', from, to },
+          () => alive || overview.current === entry,
+          (revision) => {
+            entry.revision = revision
+          },
+        )
+      }
+      entry.task
         .then((r) => {
-          if (alive) A(r)
+          if (entry.revision !== entry.base && overview.current === entry) overview.current = null
+          if (alive) {
+            view.revision = entry.revision
+            A(r)
+          }
         })
         .catch((e) => {
+          if (overview.current === entry) overview.current = null
           if (alive) M(e.message)
         })
+    }
     return () => {
       alive = false
     }
@@ -704,8 +768,12 @@ export function Tracker({
     JSON.stringify(state?.groups),
   ])
   useEffect(() => {
-    A([])
-  }, [page, from, to])
+    if (page !== 'Health' && pendingScans.current) {
+      pendingScans.current = false
+      reload()
+    }
+  }, [page])
+
   useEffect(() => {
     if (!preview || !state?.role || !request?.view) return
     const list = available(state.role)
@@ -1837,7 +1905,7 @@ export function Tracker({
     ),
     Health: () => (
       <div className="card stack">
-        <Meter api={api} p={p} state={state} />
+        <Meter cache={healthCache} api={api} p={p} state={state} />
         <h3>Automated maintenance</h3>
         {state.heartbeat && <p>Last scheduled run · {new Date(state.heartbeat.at).toLocaleString()}</p>}
         {!!state.heartbeat?.alerts?.length && (
