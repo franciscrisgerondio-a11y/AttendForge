@@ -1,3 +1,7 @@
+AttendForge 2.3.0 • Member groups and camera
+96 unit tests passed. Chromium simulated a mobile CSV import without a group column, empty-group filtering, bulk reassignment and a different default for new entries. Shared Worker tests covered owner permissions, rename, delete and offline reassignment through reconnect with unchanged QR credentials.
+Code 39 photo benchmark in Chromium, 252 combinations of scale, blur, angle and position. Correct reads rose from 40 to 201 with zero incorrect values observed. Severe blur at small scales remains a limitation. Physical camera speed and focus vary by device.
+
 AttendForge 2.2.4 • Low-resolution Code 39 recovery
 The previous release failed to decode the supplied card image. The new fallback uses sharpened grayscale rows, edge-weighted thresholding and interpolated edges. Three separate rows must match before accepting a recovery. The original decoder still handles clear frames first.
 Verified the original photo offline through image selection and roster matching in Chromium, Firefox and WebKit. Chromium simulated live video passed locally and on a shared tracker with a conflicting QR value, single pending mark and reconnect. All 36 scale and angle samples matched. Physical camera testing remains outstanding. No personal test image or decoded student number is included in the distribution.
