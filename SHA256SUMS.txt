@@ -1,3 +1,3 @@
-3755758a9473d7058c2de53dd68fb66e23903d410d23b06dfc902377bc308fdb  AttendForge.html
-94aa681dbc71bbe385defe09758fd8c4c8242fe60cd846b2ed7b4d97264318b5  AttendForge-2.3.3-Guide.html
-b808dcbe241bc8abfe28b4e9b87d64bd25a6da0873666fe48025923b970edf86  AttendForge-2.3.3-Cloud.zip
+c29e589c18fb03fcc1fecc122f4f24af54dfed576bf69a3c2e19f6dee7a1c335  AttendForge.html
+3675be8329f6602ea7c46422e83fb48c2478abbf2849372193c6c1edfdd0c1c8  AttendForge-2.3.4-Guide.html
+bab4c802d12b4172dfe06a59d7e31ef0bceeedaaeff4c7a77b70b94a5dd9ac1a  AttendForge-2.3.4-Cloud.zip
