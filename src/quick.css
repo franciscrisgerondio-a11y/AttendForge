@@ -2518,3 +2518,8 @@ body:has(.editor11) {
 .partTabs {display:flex;flex-wrap:wrap;gap:6px}
 .partTabs button[aria-pressed=true]{background:#006856;color:white}
 .partDesk input[type=range]{width:100%;accent-color:#006856}
+.savedLook {border:1px solid #cfdfd9;padding:10px;border-radius:14px}
+.savedLook .savedThumb {display:grid;text-align:left;width:100%;padding:0 0 12px;justify-content:stretch;overflow:hidden;border:0}
+.savedLook .savedThumb .mini {width:100%}
+.savedLook button[aria-pressed=true]{color:white;background:#006856}
+.editor11 .personalLibrary .afFileInput {position:absolute;width:1px;height:1px;opacity:0}
