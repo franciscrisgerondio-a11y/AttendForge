@@ -25,7 +25,18 @@ const code39 = new Code39Reader()
 const fractions = [0.5, 0.52, 0.48, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.16, 0.84]
 export function readBadge(image) {
   const lines = [false, true].map((vertical) => findStripes(image, vertical))
-  return readRows(image, false, lines) ?? readRows(image, true, lines)
+  // Try the strongest rows first, preserving the full search for difficult frames.
+  const votes = Array.from({ length: 4 }, () => new Map())
+  for (const early of [true, false]) {
+    const code =
+      readRows(image, false, lines, early, votes) ?? readRows(image, true, lines, early, votes)
+    if (code) return code
+    if (early) {
+      const symbol = blurred(image, lines)
+      if (symbol && votes.every((tally) => [...tally.keys()].every((value) => value === symbol)))
+        return symbol
+    }
+  }
 }
 // Find narrow bands even when a small card falls between the usual scan lines.
 // Count alternating changes rather than brightness so blank margins do not matter.
@@ -53,7 +64,7 @@ function findStripes({ data, width, height }, vertical) {
   }
   return rows
 }
-function readRows({ data, width, height }, recovery, lines) {
+function readRows({ data, width, height }, recovery, lines, early, tallies) {
   // Two independent scan lines must agree. Sample both orientations for rotated IDs.
   for (const vertical of [false, true]) {
     const length = vertical ? height : width,
@@ -62,10 +73,11 @@ function readRows({ data, width, height }, recovery, lines) {
     const gray = new Uint8ClampedArray(length)
     const bin = recovery ? null : new Binarizer(new Luminance(gray, length, 1))
     const bits = recovery ? new BitArray(length * 4) : null
-    const votes = new Map()
+    const votes = tallies[+vertical + 2 * recovery]
     const usual = fractions.map((f) => Math.floor(span * f))
     const extra = lines[+vertical]
-    for (const cross of new Set([...usual.slice(0, 3), ...extra, ...usual.slice(3)])) {
+    const candidates = [...new Set([...usual.slice(0, 3), ...extra, ...usual.slice(3)])]
+    for (const cross of early ? candidates.slice(0, 9) : candidates.slice(9)) {
       if (cross >= span) continue
       let dark = 255,
         light = 0
@@ -161,5 +173,196 @@ function sharpened(gray, bits, threshold, radius) {
     } catch {
       /* No complete symbol on this scan line. */
     }
+  }
+}
+// Compare the grayscale signal with Code 39 symbols before thresholding can erase
+// thin spaces. Use the same alphabet and widths as the standard decoder.
+// Include one adjacent bar on either side of internal characters to account
+// for optical blur. Start and stop have a clear margin at their outer edge.
+const bins = 32
+const sentinel = Code39Reader.ALPHABET_STRING.length
+function alphabet(ratio, spread, edge = 0) {
+  return [...Code39Reader.CHARACTER_ENCODINGS, Code39Reader.ASTERISK_ENCODING].map((mask) => {
+    const row = new Float32Array(bins)
+    let x = -2 / (7 + 3 * ratio)
+    for (let bit = 10; bit >= -2; bit--) {
+      const end = x + (bit >= 0 && bit < 9 && (mask >> bit) & 1 ? ratio : 1) / (7 + 3 * ratio)
+      if (!(bit & 1) && !(edge === 1 && bit === 10) && !(edge === 2 && bit === -2))
+        for (let j = 0; j < bins; j++) {
+          for (let k = 0; k < 8; k++) {
+            const d = ((j + 0.5) / bins - x - ((end - x) * (k + 0.5)) / 8) / spread
+            row[j] -= Math.exp((-d * d) / 2) * (end - x)
+          }
+        }
+      x = end
+    }
+    let sum = 0,
+      norm = 0
+    for (let v of row) sum += v
+    for (let j = 0; j < bins; j++) {
+      row[j] -= sum / bins
+      norm += row[j] * row[j]
+    }
+    for (let j = 0; j < bins; j++) row[j] /= Math.sqrt(norm)
+    return row
+  })
+}
+const models = new Map()
+function match(gray, start, step, table, guard) {
+  const scores = new Float32Array(table.length),
+    sample = new Float32Array(bins)
+  let top = 0,
+    choice = -1,
+    shift = 0
+  for (
+    let offset = guard ? -6 : -2;
+    offset <= (guard ? 6 : 2);
+    offset += Math.abs(step) < 18 ? 0.5 : 1
+  ) {
+    let sum = 0,
+      sq = 0
+    for (let j = 0; j < bins; j++) {
+      const x = start + (step * (j + 0.5 + offset)) / bins,
+        i = Math.floor(x)
+      const v = gray[i] + (gray[i + 1] - gray[i]) * (x - i)
+      sample[j] = v
+      sum += v
+      sq += v * v
+    }
+    const norm = Math.sqrt(sq - (sum * sum) / bins)
+    if (!(norm > bins)) continue
+    for (let c = guard ? sentinel : 0; c < table.length; c++) {
+      let dot = 0
+      const ref = table[c]
+      for (let j = 0; j < bins; j++) dot += sample[j] * ref[j]
+      const sim = dot / norm - (guard ? 0.001 : 0.03) * offset * offset
+      if (sim > scores[c]) scores[c] = sim
+      if (sim > top) {
+        top = sim
+        choice = c
+        shift = offset
+      }
+    }
+  }
+  let other = 0
+  for (let c = 0; c < table.length; c++) if (c !== choice) other = Math.max(other, scores[c])
+  return [choice, top, top - other, shift]
+}
+// A Code 39 character has six narrow and three wide elements followed by
+// a narrow gap. Require both asterisks and a consistent character pitch.
+// Below 15 pixels per character similar patterns became indistinguishable.
+function fit(gray, left, right) {
+  const width = right - left
+  if (left < 7 || right > gray.length - 8) return
+  for (const dir of [1, -1]) {
+    const origin = dir === 1 ? left : right
+    for (
+      let count = Math.max(5, Math.ceil(width / 32));
+      count <= Math.min(30, width / 15 + 0.07);
+      count++
+    ) {
+      const pitch = width / (count - 1 / 14.5)
+      const spread = pitch < 17 ? 0.084 : pitch < 18 ? 0.083 : pitch < 23 ? 0.075 : 0.06
+      if (!models.has(spread))
+        models.set(
+          spread,
+          [0, 1, 2].map((edge) => alphabet(2.5, spread, edge)),
+        )
+      const [table, startTable, stopTable] = models.get(spread)
+      const step = pitch * dir
+      const first = match(gray, origin, step, startTable, true)
+      if (first[1] < 0.9) continue
+      const last = match(gray, origin + (count - 1) * step, step, stopTable, true)
+      if (last[1] < 0.9) continue
+      // The guard patterns must beat every data character too. A cropped ID
+      // can otherwise look like a shorter symbol ending on a similar digit.
+      const start = match(gray, origin + (step * first[3]) / bins, step, startTable, false)
+      const stop = match(gray, origin + step * (count - 1 + last[3] / bins), step, stopTable, false)
+      if (start[0] !== sentinel || stop[0] !== sentinel || start[2] < 0.035 || stop[2] < 0.035) continue
+      // Allow slight perspective distortion across the card. A competing symbol
+      // close to the winner disqualifies the entire reading.
+      curves: for (const curve of [0, -0.11, 0.11, -0.15, 0.15, -0.075, 0.075, -0.13, 0.13]) {
+        let text = '',
+          total = 0,
+          confidence = 1
+        for (let i = 1; i < count - 1; i++) {
+          const fraction = i / (count - 1)
+          const shift =
+            (first[3] * (1 - fraction) + last[3] * fraction) / bins +
+            curve * 4 * fraction * (1 - fraction)
+          const [ch, score, margin] = match(gray, origin + step * (i + shift), step, table, false)
+          if (ch === sentinel || ch < 0 || score < 0.91 || margin < 0.035) continue curves
+          text += Code39Reader.ALPHABET_STRING[ch]
+          total += score
+          confidence = Math.min(confidence, margin)
+        }
+        if (total / (count - 2) > (pitch < 17 ? 0.973 : 0.965) && text === text.trim())
+          return { text, confidence }
+      }
+    }
+  }
+}
+// Locate alternating runs bounded by quiet margins on the scan line.
+function soft(gray) {
+  let start = -1,
+    last = -1,
+    changes = 0,
+    prev = 0
+  for (let i = 1; i <= gray.length; i++) {
+    const d = gray[i] - gray[i - 1]
+    if (i === gray.length || i - last > 9) {
+      if (changes >= 28 && last - start >= 66 && last - start < 700) {
+        let l = start,
+          r = last
+        let low = 255,
+          high = 0
+        for (let i = l; i <= r; i++) {
+          low = Math.min(low, gray[i])
+          high = Math.max(high, gray[i])
+        }
+        const cutoff = low + 0.56 * (high - low)
+        while (l + 4 < r && !(gray[l + 4] < cutoff && gray[l] - gray[l + 4] > 42)) l++
+        while (r - 4 > l && !(gray[r - 4] < cutoff && gray[r] - gray[r - 4] > 42)) r--
+        if (r - l > 65) {
+          const left = l + 2,
+            right = r - 2
+
+          const value = fit(gray, left, right)
+          if (value) return value
+        }
+      }
+      start = -1
+      changes = prev = 0
+    }
+    if (Math.abs(d) >= 5) {
+      if (start < 0) start = i
+      if (d * prev < 0) changes++
+      prev = d
+      last = i
+    }
+  }
+}
+// Code 39 does not require a checksum. Demand agreement on separate rows,
+// including two high-margin reads. Do not use a roster to infer missing bars.
+function blurred(image, lines) {
+  const { width, height, data } = image
+  for (const vertical of [false, true]) {
+    const length = vertical ? height : width,
+      step = vertical ? 4 * width : 4
+    const gray = new Uint8ClampedArray(length),
+      votes = new Map()
+    for (const y of lines[+vertical]) {
+      for (let i = 0, j = 4 * y * (vertical ? 1 : width); i < length; i++, j += step)
+        gray[i] = (data[j] + 2 * data[j + 1] + data[j + 2]) >> 2
+      const value = soft(gray)
+      if (value) {
+        const tally = votes.get(value.text) || { rows: 0, strong: 0 }
+        tally.rows++
+        if (value.confidence >= 0.045) tally.strong++
+        votes.set(value.text, tally)
+        if (votes.size > 1) return
+      }
+    }
+    for (const [value, n] of votes) if (n.rows >= 3 && n.strong >= 2) return value
   }
 }
