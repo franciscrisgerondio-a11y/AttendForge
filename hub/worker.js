@@ -204,7 +204,10 @@ export class Hub extends DurableObject {
       const map = new Map()
       let end = Number.MAX_SAFE_INTEGER
       for (;;) {
-        const pages = this.q('SELECT seq,t,keys FROM activity WHERE seq<? ORDER BY seq DESC LIMIT 64', end)
+        const pages = this.q(
+          'SELECT seq,t,keys FROM activity WHERE seq<? ORDER BY seq DESC LIMIT 64',
+          end,
+        )
         for (const row of pages) {
           for (const r of JSON.parse(row.keys)) {
             const k = (r.action ? 'op' : 'scan') + r.key
