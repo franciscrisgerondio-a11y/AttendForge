@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom'
 import React, { useState, useEffect } from 'react'
-import { CameraBox } from './scanner.jsx'
+import { scanFailure, scanOutcome } from './scan-feedback.js'
+import { CameraBox, ScanResult } from './scanner.jsx'
 import { id } from './model.js'
 export function Kiosk({ barcodes, sid, api, out, title }) {
   const dlg = React.useRef(),
