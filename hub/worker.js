@@ -299,65 +299,25 @@ export class Hub extends DurableObject {
     }
   }
   async provider() {
-    const { HEALTH_ACCOUNT: account, HEALTH_TOKEN: token } = this.env
-    if (!token || !/^[a-f0-9]{32}$/i.test(account || '')) return { unavailable: true }
-    const now = Date.now()
     if (this.providerFlight) return this.providerFlight
-    if (this.providerAt && now - this.providerAt < 3600000) return this.providerData
-    this.providerAt = now
-    const query = async (dataset, aggregate, field) => {
-      // A field rejected by the current schema or plan stays unavailable.
-      const midnight = Date.parse(day())
-      const range = (start, end) =>
-        dataset +
-        '(filter:{datetime_geq:"' +
-        new Date(start).toISOString() +
-        '",datetime_lt:"' +
-        new Date(end).toISOString() +
-        '"},limit:1){' +
-        aggregate +
-        '{' +
-        field +
-        '}}'
-      const query =
-        '{viewer{accounts(filter:{accountTag:"' +
-        account +
-        '"}){today:' +
-        range(midnight, now) +
-        ' yesterday:' +
-        range(midnight - dayMs, midnight) +
-        '}}}'
-      try {
-        const response = await fetch('https://api.cloudflare.com/client/v4/graphql', {
-          method: 'POST',
-          redirect: 'manual',
-          signal: AbortSignal.timeout(8000),
-          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query }),
-        })
-        if (!response.ok) return [null, null]
-        const result = await response.json()
-        if (result.errors?.length) return [null, null]
-        return ['today', 'yesterday'].map((period) => {
-          const n = result.data?.viewer?.accounts?.[0]?.[period]?.[0]?.[aggregate]?.[field]
-          return Number.isFinite(n) && n >= 0 ? n : null
-        })
-      } catch {
-        return [null, null]
-      }
-    }
-    this.providerFlight = Promise.all([
-      query('durableObjectsInvocationsAdaptiveGroups', 'sum', 'requests'),
-      query('durableObjectsStorageGroups', 'max', 'storedBytes'),
-      query('durableObjectsStorageGroups', 'sum', 'rowsRead'),
-      query('durableObjectsStorageGroups', 'sum', 'rowsWritten'),
-    ])
-      .then(([requests, bytes, reads, writes]) => {
-        const metrics = { requests, bytes, reads, writes }
-        const sample = { at: now, metrics }
-        if (Object.values(metrics).every((pair) => pair.every((n) => n === null)))
-          return (this.providerData = { ...this.providerData, unavailable: true })
-        return (this.providerData = sample)
+    const now = Date.now()
+    const last = this.providerData
+    if (
+      last &&
+      now >= last.at &&
+      now - last.at < 3600000 &&
+      Math.floor(now / dayMs) === Math.floor(last.at / dayMs)
+    )
+      return
+    this.providerFlight = analytics(this.env, now)
+      .then((sample) => {
+        this.providerData =
+          sample.unavailable &&
+          last?.metrics &&
+          !last.unavailable &&
+          Math.floor(last.at / dayMs) === Math.floor(now / dayMs)
+            ? { ...last, at: now, staleAt: last.at, unavailable: true, reason: sample.reason }
+            : sample
       })
       .finally(() => {
         this.providerFlight = null
