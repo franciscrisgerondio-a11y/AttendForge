@@ -398,6 +398,16 @@ function usePortalBrand(query) {
   return brand
 }
 
+function TrackerGate({ children, mode }) {
+  return (
+    <main className={'afReturn ' + mode}>
+      <section className="stack" aria-labelledby="afAccessTitle">
+        {children}
+      </section>
+    </main>
+  )
+}
+
 export function HubPortal({ hash, create, Editor }) {
   const query = new URLSearchParams(hash.slice(1)),
     tid = query.get('t')
