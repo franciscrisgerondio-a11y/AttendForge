@@ -37,19 +37,13 @@ export async function archive(api, progress = () => {}) {
 }
 export async function inspectBackup(api, data) {
   check(data && [1, 2].includes(data.version), 'Unsupported attendance backup version.')
-  check(
-    JSON.stringify(data).length <= 20000000,
-    'Backup too large for web restore. Use provider recovery.',
-  )
+  check(JSON.stringify(data).length <= 20000000, 'Backup too large for web restore. Use provider recovery.')
   const target = await api({ action: 'recoveryInfo' })
   check(data.project === target.project, 'Backup belongs to another tracker. Open the original tracker.')
   const modern = data.version === 2
   const tables = modern ? Object.keys(target.fields) : ['students', 'sessions', 'marks']
   for (const name of tables) {
-    if (
-      data[name] === undefined &&
-      ['recycle', 'family', 'delayed', 'excuses', 'applicants'].includes(name)
-    )
+    if (data[name] === undefined && ['recycle', 'family', 'delayed', 'excuses', 'applicants'].includes(name))
       continue
     check(
       Array.isArray(data[name]) &&
