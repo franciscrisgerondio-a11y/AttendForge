@@ -348,6 +348,7 @@
       gap: var(--gap);
     }
     [data-bento='1'] .afDash > .stats,
+    [data-bento='1'] .afDash > .attendanceSummary,
     [data-bento='1'] .afDash > .card:has(.chart),
     [data-bento='1'] .afDash > details,
     [data-bento='1'] .afDash > .card:only-child {
@@ -886,3 +887,15 @@
   }
 }
 [data-skin][data-bg-still='yes']::before { animation: none !important; }
+
+/* Change selected foreground and background in the same frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .track .navStrip nav button,
+  .track > nav button,
+  .afDrawer > section button {
+    transition-property: transform, scale, box-shadow, border-color;
+  }
+}
+.track[data-skin='neo'] .attendanceSummary .card > small {
+  color: inherit;
+}
