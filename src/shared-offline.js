@@ -647,3 +647,27 @@ export function sharedStore(uid, route, network, active, notify) {
     },
   }
 }
+
+// A stale base always falls back to the authenticated state endpoint.
+export function appendMember(s, added) {
+  if (
+    !added ||
+    !s?.students ||
+    s.role.id !== 'owner' ||
+    s.revision !== added.base ||
+    s.students.some((x) => x.id === added.member.id)
+  )
+    return null
+  const { member, revision, year, log } = added
+  const enrollments = (s.enrollments || []).map((x) => ({ ...x }))
+  const group = enrollments.find((x) => x.year === year && x.g === member.g)
+  if (group) group.size++
+  else enrollments.push({ year, g: member.g, size: 1 })
+  return {
+    ...s,
+    revision,
+    enrollments,
+    students: [...s.students, member].sort((x, y) => x.name.localeCompare(y.name)),
+    logs: [log, ...(s.logs || [])].slice(0, 150),
+  }
+}
