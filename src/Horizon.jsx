@@ -370,3 +370,92 @@ function Deck({ pinned, items, open, tr, prefs, update }) {
     </div>
   )
 }
+function Personalize({ tr, prefs, update, close, user, name }) {
+  const [photo, setPhoto] = useState(prefs.photo),
+    [error, setError] = useState(''),
+    [loading, setLoading] = useState(false)
+  async function pick(f) {
+    if (!f) return
+    setLoading(true)
+    setError('')
+    try {
+      if (f.size > 5000000 || !/^image\/(jpeg|webp|png)$/.test(f.type)) throw Error()
+      const img = await createImageBitmap(f),
+        c = document.createElement('canvas'),
+        s = Math.min(img.width, img.height)
+      c.width = c.height = 96
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 96, 96)
+      img.close()
+      setPhoto(c.toDataURL('image/jpeg', 0.85))
+    } catch {
+      setError('Choose a PNG, JPEG or WebP under 5 MB.')
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <Modal title={tr('Personalize workspace')} close={close}>
+      <form
+        className="stack afPref"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const f = new FormData(e.currentTarget)
+          update({
+            nickname: f.get('nickname').trim(),
+            scene: f.get('scene'),
+            compact: f.has('compact'),
+            still: f.has('still'),
+            photo,
+          })
+          close()
+        }}
+      >
+        <p>
+          {user.email} · {tr('Saved on this device')}
+        </p>
+        <label>
+          {tr('Preferred name')}
+          <input name="nickname" maxLength={28} placeholder={name} defaultValue={prefs.nickname || ''} />
+        </label>
+        <label>
+          {tr('Profile picture')}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => pick(e.target.files[0])}
+          />
+        </label>
+        {error && <small role="alert">{error}</small>}
+        {photo && (
+          <div className="row">
+            <img width="44" height="44" alt="" src={photo} />
+            <button type="button" onClick={() => setPhoto('')}>
+              {tr('Remove picture')}
+            </button>
+          </div>
+        )}
+        <label>
+          {tr('Landscape')}
+          <select name="scene" defaultValue={prefs.scene || 'Auto'}>
+            {['Auto', ...scenes].map((x) => (
+              <option key={x} value={x}>
+                {tr(x)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="row">
+          <input type="checkbox" name="compact" defaultChecked={prefs.compact} />
+          {tr('Compact workspace')}
+        </label>
+        <label className="row">
+          <input type="checkbox" name="still" defaultChecked={prefs.still} />
+          {tr('Pause motion')}
+        </label>
+        <button className="primary" disabled={loading}>
+          {tr('Save preferences')}
+        </button>
+      </form>
+    </Modal>
+  )
+}
