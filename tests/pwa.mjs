@@ -157,7 +157,7 @@ try {
     await p.locator('.track.Academy').waitFor()
     for (const page of [
       'Overview',
-      'Students',
+      'Members',
       'Scanner',
       'Sessions',
       'Reports',
@@ -174,7 +174,7 @@ try {
       for (const v of result.violations)
         errors.push(page + ' ' + v.id + ' ' + v.nodes[0].target + ' ' + v.nodes[0].failureSummary)
     }
-    await click('Students')
+    await click('Members')
     await p.locator('tr').filter({ hasText: 'S-120' }).getByRole('button', { name: 'QR' }).click()
     const png = await p.locator('.cards .idbody>img').getAttribute('src')
     await click('Close')
