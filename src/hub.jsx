@@ -404,7 +404,8 @@ export function HubPortal({ hash, create, Editor }) {
   const portalBrand = usePortalBrand(query)
   const [activeArea, setArea] = useState('Overview')
   const defaultBrand = useMemo(() => initial(), [])
-  const Gate = portalBrand ? PortalFrame : 'div'
+  const [signedOut, setSignedOut] = useState(null)
+  const [exitError, setExitError] = useState(false)
   const [user, U] = useState(null),
     [ready, R] = useState(false),
     [list, L] = useState(null),
@@ -415,6 +416,16 @@ export function HubPortal({ hash, create, Editor }) {
     [offline, O] = useState(false)
   // Resolve a custom address once, then bind the open session to its immutable ID.
   const colorMode = useMode(p || { id: 'workspace', mode: 'Light' })
+  const gate = tid && !user && !query.has('guest')
+  const Gate = portalBrand ? PortalFrame : gate ? TrackerGate : 'div'
+  const gateMode = gate && signedOut ? signedOut : colorMode[0]
+  useEffect(() => {
+    if (user) setSignedOut(null)
+    else if (signedOut && !offline) {
+      window.scrollTo(0, 0)
+      document.getElementById('afAccessTitle')?.focus({ preventScroll: true })
+    }
+  }, [user, signedOut, offline])
   const barProject = p ? inMode(p, colorMode[0]) : portalBrand || defaultBrand
   const barProps = usePortalVisual(barProject, p ? activeArea : 'Sign in')
   const [center, showCenter] = useState(false)
@@ -527,13 +538,27 @@ export function HubPortal({ hash, create, Editor }) {
     }
   }
   const logout = async () => {
-    await service.logout()
-    await store?.clear().catch(() => {})
+    try {
+      await service.logout()
+    } catch (error) {
+      if (!tid || query.has('guest')) throw error
+      setExitError(true)
+      return
+    }
+    setExitError(false)
+    setSignedOut(colorMode[0])
+    D(false)
+    O(false)
+    setArea('Overview')
+    edit(null)
+    setReview(null)
+    showCenter(false)
     setSync({ count: 0, offline: !navigator.onLine })
     U(null)
     P(null)
     L(null)
     M('')
+    await store?.clear().catch(() => {})
   }
   const load = async () => {
     if (!tid) {
@@ -682,7 +707,7 @@ export function HubPortal({ hash, create, Editor }) {
         {...barProps}
         className={
           'hubBar ' +
-          (p || portalBrand ? barProject.mode + ' afBranded ' + barProject.buttons : colorMode[0])
+          (p || portalBrand ? barProject.mode + ' afBranded ' + barProject.buttons : gateMode)
         }
       >
         <BarAction
@@ -724,6 +749,11 @@ export function HubPortal({ hash, create, Editor }) {
           </BarAction>
         )}
       </header>
+      {exitError && user && (
+        <div role="alert" className="note warn">
+          Sign-out failed. You’re still signed in. <button onClick={logout}>Retry sign out</button>
+        </div>
+      )}
       {center && p && (
         <SyncCenter
           store={store}
@@ -797,7 +827,7 @@ export function HubPortal({ hash, create, Editor }) {
         />
       ) : (
         <Gate
-          {...(portalBrand ? { project: portalBrand } : {})}
+          {...(portalBrand ? { project: portalBrand } : gate ? { mode: gateMode } : {})}
           className={'hubPage stack' + (query.has('guest') && query.has('pass') ? ' afClaim' : '')}
         >
           <a href="#shared" className="afHomeLink" aria-label="AttendForge home">
@@ -806,8 +836,9 @@ export function HubPortal({ hash, create, Editor }) {
             ) : (
               <Mark />
             )}
+            {gate && <strong>AttendForge</strong>}
           </a>
-          <h1>
+          <h1 {...(gate ? { id: 'afAccessTitle', tabIndex: -1 } : {})}>
             {query.has('guest')
               ? query.has('pass')
                 ? 'Get your personal QR'
@@ -815,7 +846,9 @@ export function HubPortal({ hash, create, Editor }) {
               : p?.paused
                 ? 'Unpublished'
                 : tid
-                  ? 'Open shared tracker'
+                  ? signedOut
+                    ? 'You’re signed out'
+                    : 'Open shared tracker'
                   : 'Shared trackers'}
           </h1>
           {msg && (
@@ -834,7 +867,9 @@ export function HubPortal({ hash, create, Editor }) {
                     : 'Sign in to continue as a participant.'
                   : query.has('invite')
                     ? 'Sign in with the invited email address to join.'
-                    : 'Use the Google account you used to publish or join.'}
+                    : signedOut
+                      ? 'To return to this tracker, sign in with the Google account you used to publish or join.'
+                      : 'Use the Google account you used to publish or join.'}
               </p>
               <button className="primary" onClick={() => go(async () => U(await service.login()))}>
                 Continue with Google
