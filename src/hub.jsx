@@ -8,6 +8,7 @@ import { ConfirmRemoval } from './remove.jsx'
 import React, { useState, useEffect, useMemo } from 'react'
 import { Cloud, ArrowLeft, Copy, Share2, LogOut, RefreshCw, Smartphone } from 'lucide-react'
 import { JoinCode } from './join-code.jsx'
+import { useMode, inMode } from './controls.jsx'
 import { Tracker } from './tracker.jsx'
 import { id, check, initial, validate, normalized } from './model.js'
 import { compile } from './theme-engine.js'
@@ -376,6 +377,7 @@ export function HubPortal({ hash, create, Editor }) {
     [manage, D] = useState(query.has('published') || query.has('existing')),
     [offline, O] = useState(false)
   // Resolve a custom address once, then bind the open session to its immutable ID.
+  const colorMode = useMode(p || { id: 'workspace', mode: 'Light' })
   const [center, showCenter] = useState(false)
   const syncing = React.useRef(false)
   const [sync, setSync] = useState({ offline: !navigator.onLine, count: 0 })
@@ -581,13 +583,15 @@ export function HubPortal({ hash, create, Editor }) {
     )
   if (offline)
     return (
-      <div className="hubPage">
+      <div className={'hubPage hubOffline ' + colorMode[0]}>
         <Offline
           p={
-            p || {
-              id: localStorage.getItem('af-route/' + tid) || tid,
-              zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            }
+            p
+              ? inMode(p, colorMode[0])
+              : {
+                  id: localStorage.getItem('af-route/' + tid) || tid,
+                  zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                }
           }
           uid={user?.uid}
           api={api}
@@ -606,7 +610,7 @@ export function HubPortal({ hash, create, Editor }) {
     )
   return (
     <>
-      <header className="hubBar">
+      <header className={'hubBar ' + colorMode[0]}>
         <button onClick={() => (location.hash = tid ? 'shared' : '')}>
           <ArrowLeft />
           {tid ? 'My trackers' : 'Home'}
@@ -681,6 +685,7 @@ export function HubPortal({ hash, create, Editor }) {
       )}
       {p && !p.paused ? (
         <Tracker
+          colorMode={colorMode}
           key={tid}
           connection={sync}
           syncGeneration={generation}
