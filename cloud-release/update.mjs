@@ -1,4 +1,4 @@
-// Run from a fresh 4.4.8 folder. The original operator folder stays untouched.
+// Run from a fresh 4.4.9 folder. The original operator folder stays untouched.
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -39,7 +39,7 @@ function wrangler(args, output = false) {
   return result.stdout
 }
 try {
-  console.log('AttendForge 4.4.8 | Upgrade the existing shared service')
+  console.log('AttendForge 4.4.9 | Upgrade the existing shared service')
   const defaults = [
     path.join(os.homedir(), 'Documents', 'AttendForge'),
     path.resolve('..', 'AttendForge'),
@@ -97,7 +97,7 @@ try {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   verify(
     same(settings, prior),
-    'Custom Worker configuration found. This updater accepts the standard 1.0.0 through 4.4.7 configuration only. No deployment made.',
+    'Custom Worker configuration found. This updater accepts the standard 1.0.0 through 4.4.8 configuration only. No deployment made.',
   )
   if (has('wrangler.json'))
     verify(
@@ -155,7 +155,7 @@ try {
       'Update published. Review secrets in Cloudflare before sharing.',
     )
     console.log(
-      'Update complete. Existing secret names verified. Reopen the same URL on each device and check for 4.4.8.',
+      'Update complete. Existing secret names verified. Reopen the same URL on each device and check for 4.4.9.',
     )
   } else console.log('Local dry run only. No changes to Cloudflare.')
 } catch (e) {
