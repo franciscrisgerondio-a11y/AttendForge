@@ -364,9 +364,9 @@ export function sharedStore(uid, route, network, active, notify) {
         const result = await remote(b)
         item.review = !!result.review
       } catch (e) {
-        if (!e.network) {
-          if (/Too many requests/i.test(e.message)) {
-            item.wait = Date.now() + 61000
+        if (!e.network || /Too many requests|write budget|shared capacity/i.test(e.message)) {
+          if (/Too many requests|write budget|shared capacity/i.test(e.message)) {
+            item.wait = Date.now() + 61000 + Math.floor(Math.random() * 5000)
             delete item.error
           } else item.error = e.message
           await save(q)
@@ -570,6 +570,14 @@ export function sharedStore(uid, route, network, active, notify) {
           const sent = performance.now()
           const result = await remote(online)
           if (['scan', 'manual'].includes(a)) scanTiming('ack', sent)
+          const updated = appendMember(doc.s, result.added)
+          if (updated) {
+            doc.s = updated
+            delete doc.reports
+            await store.write(cache(), doc).catch(() => {
+              delete result.added
+            })
+          }
           await del(queue())
           return result
         } catch (e) {
