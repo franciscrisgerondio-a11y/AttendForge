@@ -1,0 +1,49 @@
+.afSpace .afWelcome button.afWatch{display:flex;width:fit-content;align-items:center;justify-content:flex-start;gap:10px;border:0;background:none;padding:4px 0;margin:17px 0 0;color:white;font-size:14px;box-shadow:none;min-height:44px;font-weight:600}
+.afWatch span{display:grid;place-items:center;border:1px solid #ffdb90;border-radius:50%;color:#ffdb90;width:33px;height:33px;transition:.22s}
+.afWatch span svg{width:14px}
+.afWatch b{font-size:12px;color:#ade3d5;font-weight:500;white-space:nowrap}
+.afWatch:is(:hover,:focus-visible) span{background:#ffdb90;color:#072f2b;transform:scale(1.08)}
+html:has(.afTheater[open]){overflow:hidden}
+dialog.afTheater{position:fixed;inset:0;margin:auto;padding:0;border:none;background:none;color:white;width:fit-content;height:fit-content;max-width:none;max-height:none;overflow:visible}
+.afTheater:not([open]){display:none}
+.afTheater::backdrop{background:#031515c9;backdrop-filter:blur(15px)}
+.afScreen{width:min(94vw,1080px,calc((96dvh - 106px)*16/9));border-radius:22px;background:#082521;box-shadow:0 26px 95px #0008;overflow:hidden;color:#fff;font:600 16px Inter,system-ui,sans-serif}
+.vertical .afScreen{width:min(95vw,calc((97dvh - 106px)*9/16))}
+.afScreen video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000;object-fit:contain;cursor:pointer}
+.vertical .afScreen video{aspect-ratio:9/16}
+.afFilmHead,.afFilmBar{display:flex;align-items:center;gap:8px;height:50px;padding:0 9px 0 18px}
+.afFilmBar{padding:0 8px;height:56px;gap:5px}
+.afFilmHead button{margin-left:auto}
+.afSpace .afTheater button{background:none;border:none;color:white;display:grid;place-items:center;padding:0;width:44px;height:44px;min-height:0;flex:none;border-radius:50%;box-shadow:none}
+.afSpace .afTheater button:hover{background:#ffffff21}
+.afSpace .afFilmBar button:first-child{color:#ffdb90}
+.afTheater time{font-size:12px;line-height:1;font-variant-numeric:tabular-nums}
+.afSpace .afFilmBar input[type=range]{appearance:none;flex:1;min-width:0;width:0;margin:0 5px;border:0;padding:0;height:40px;cursor:pointer;background:linear-gradient(90deg,#98f2cf var(--progress),#ffffff40 var(--progress)) center/100% 4px no-repeat;accent-color:#98f2cf;box-shadow:none}
+.afFilmBar input::-webkit-slider-thumb{appearance:none;background:#98f2cf;border-radius:50%;height:13px;width:13px}
+.afSpace .afTheater button.afFilmRetry{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#103c32;border-radius:24px;width:auto;padding:0 16px}
+.afTheater :focus-visible,.afSpace .afWatch:focus-visible{outline:2px solid #ffdb90;outline-offset:-2px}
+.afScreen:fullscreen{width:100%;height:100%;border-radius:0}
+.afScreen:fullscreen video{height:calc(100% - 106px)}
+@media(max-width:760px){
+ .afSpace .afWelcome:has(.afWatch){padding-block:28px 12px;gap:0}
+ .afSpace .afWelcome button.afWatch{margin:10px auto 0;font-size:13px;gap:7px}
+ .afWelcome:has(.afWatch) .passDemo .passStage{padding-top:24px}
+}
+@media(max-width:360px),(max-height:420px){.afFilmBar time:nth-of-type(2){display:none}.afFilmBar{gap:1px}.afSpace .afWelcome button.afWatch{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){
+ .afTheater[open] .afScreen{animation:filmOpen .34s cubic-bezier(.18,.85,.25,1) both}
+ .afTheater[open].leaving .afScreen{animation:filmOpen .16s ease-in reverse both}
+ .afTheater[open]::backdrop{animation:filmShade .25s both}
+ .afTheater.leaving::backdrop{animation:filmShade .16s reverse both}
+}
+@keyframes filmOpen{from{opacity:0;transform:translateY(18px) scale(.93)}to{opacity:1;transform:none}}
+@keyframes filmShade{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){
+ .afSpace .afWelcome:has(.afWatch){padding:22px 20px 12px}
+ .afWelcome:has(.afWatch) h1{margin:11px 0}
+ .afWelcome:has(.afWatch) p{margin:0;font-size:15px;line-height:1.45}
+ .afWelcome:has(.afWatch) .afActions{margin:17px 0 10px}
+ .afWelcome:has(.afWatch) .afActions button{min-height:46px}
+ .afWelcome:has(.afWatch) .passDemo .passStage{padding-top:20px}
+}
+@media(orientation:landscape){.vertical .afScreen{width:min(95vw,520px)}.vertical .afScreen video{height:calc(96dvh - 106px)}}
