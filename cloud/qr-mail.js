@@ -77,6 +77,13 @@ export function qrMail(q, owner, b, now = Date.now()) {
         new Set(targets.map((x) => x[0])).size === targets.length,
       'Sync changes before sending and select unique members.',
     )
+    const sent = new Set(
+      q("SELECT DISTINCT stamp FROM mail_jobs WHERE status='Sent'").map((x) => x.stamp),
+    )
+    check(
+      targets.every(([student, stamp]) => !sent.has(stamp) || b.repeats?.includes(student)),
+      'Previous deliveries changed. Check the recipients again.',
+    )
     const key = id()
     q('INSERT INTO mail_batches VALUES(?,?,?,?,0)', key, now, draft, JSON.stringify(targets))
     return { batch: key }
@@ -100,6 +107,10 @@ export function qrMail(q, owner, b, now = Date.now()) {
   if (op === 'finish') return {}
   check(!record.closed, 'Batch already closed.')
   if (op === 'cancel') {
+    check(
+      !one("SELECT 1 FROM mail_jobs WHERE batch=? AND status='Uncertain'", batch),
+      'Verify outstanding deliveries first.',
+    )
     q('UPDATE mail_batches SET closed=1 WHERE batch=?', batch)
     return {}
   }
@@ -155,4 +166,14 @@ export function qrMail(q, owner, b, now = Date.now()) {
     ticket,
   )
   return { ticket }
+}
+
+export function removeMailIdentity(q, student) {
+  q('DELETE FROM mail_jobs WHERE student=?', student)
+  for (const row of q('SELECT batch,targets FROM mail_batches')) {
+    const records = JSON.parse(row.targets)
+    const rest = records.filter((pair) => pair[0] !== student)
+    if (rest.length !== records.length)
+      q('UPDATE mail_batches SET targets=? WHERE batch=?', JSON.stringify(rest), row.batch)
+  }
 }
