@@ -233,7 +233,21 @@ export class Hub extends DurableObject {
   }
   init() {
     if (this.initialized) return
-    for (const s of [...schema, ...mailSchema, ...passSchema]) this.q(s)
+    for (const sql of [...schema, ...mailSchema, ...passSchema]) {
+      if (/CREATE INDEX IF NOT EXISTS (auditDate|receiptTime|studentGroup) /.test(sql)) continue
+      // No backup cursor uses these tables. Keep legacy data and primary keys intact.
+      this.q(
+        sql +
+          (/CREATE TABLE IF NOT EXISTS (receipts|qr_contacts|pass_access)\(/.test(sql)
+            ? ' WITHOUT ROWID'
+            : ''),
+      )
+    }
+    if (!this.get('capacity45')) {
+      for (const name of ['auditDate', 'receiptTime', 'studentGroup'])
+        this.q('DROP INDEX IF EXISTS ' + name)
+      this.set('capacity45', true)
+    }
     this.q(
       'CREATE TABLE IF NOT EXISTS devices (device TEXT PRIMARY KEY, ref TEXT UNIQUE, uid TEXT, label TEXT, seen INTEGER, revoked INTEGER)',
     )
