@@ -1,4 +1,4 @@
-import { mailSchema, qrMail } from '../cloud/qr-mail.js'
+import { mailSchema, qrMail, removeMailIdentity } from '../cloud/qr-mail.js'
 import { maintenance } from '../cloud/maintenance.js'
 import { DurableObject } from 'cloudflare:workers'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
@@ -622,6 +622,7 @@ export class Hub extends DurableObject {
             )
           if (a === 'qrMail') return { data: qrMail(q, owner, b) }
           const data = run(q, p, u, b, false, Date.now(), true)
+          if (a === 'anonymize') removeMailIdentity(q, b.id)
           if (a === 'usage') {
             q('INSERT OR IGNORE INTO spaceSamples VALUES(?,?)', day(), total.bytes)
             q(
