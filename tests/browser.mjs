@@ -123,6 +123,7 @@ try {
   await click('Reports', p.locator('.track'))
   await p.getByText('Report filters & columns', { exact: true }).click()
   await p.locator('.track details').getByText('Credit %', { exact: true }).click()
+  await click('Export report')
   const csv = p.waitForEvent('download')
   await click('Export CSV')
   const file = await csv
