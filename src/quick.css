@@ -2292,3 +2292,13 @@ body:has(.editor11) {
   position:absolute; width:100%; height:100%; inset:0; pointer-events:none; z-index:-1;
 }
 .passStage:before { display:none }
+.passFlight { transform-style:preserve-3d }
+.passCount { min-width:228px; justify-content:space-between; }
+.afSpace .passFace i { top:55%; opacity:0; }
+.afSpace .passFace::after {
+  content:""; position:absolute; inset:0; transform:translateX(-110%);
+  background:linear-gradient(115deg,transparent 22%,#ffffff70 48%,transparent 68%); pointer-events:none;
+}
+.afSpace .passLooks { border-radius:32px; background:#062924; }
+.afSpace .passDemo .playPass { position:relative; background:#062924; color:white; border-color:#ffffff50; }
+.afSpace .passDemo .playPass:hover { background:#154d44;color:#fff }
