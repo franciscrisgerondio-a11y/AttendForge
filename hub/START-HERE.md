@@ -1,10 +1,12 @@
-# AttendForge 4.4.9 · Shared service
+# AttendForge 4.4.10 · Shared service
 
 Open Guide from the site or open site/guide.html offline. The 28 chapters cover setup, personal QR passes, check-in, reporting, customization, recovery and upgrades.
 
 One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Showing a pass requires no account. The QR portal requires Google sign-in. Keep the operator folder private.
 
-## What changed in 4.4.9
+## What changed in 4.4.10
+
+Health now retrieves Cloudflare SQL rows, duration and peak SQL storage from dedicated analytics datasets. Administrators can compare previous-day SQL totals for a matching tracker using existing history. Health distinguishes missing data from zero and suggests what to check. Existing Health secrets and tracker budgets remain in use.
 
 Tracker usage now highlights remaining writes and local reset time. The visible summary refreshes separately from history. Eligible tabs can share a recent summary. Account analytics are optional and restricted to the configured platform administrator. Unsupported metrics stay unavailable. Existing thresholds, tracker addresses and setup choices are preserved.
 
@@ -38,12 +40,12 @@ On phones, use Back, Share, Sync and Sign out in the top bar. Share opens Share 
 
 Select **Watch AttendForge in action** to load the one-minute Entrance video with sound. The player chooses portrait or landscape when opened. Use the controls to pause, seek, mute or enter fullscreen where supported. Close with the × button or Escape. The videos require a connection. Keep both MP4 files in site.
 
-## Update your live 1.0.0 through 4.4.8 site
+## Update your live 1.0.0 through 4.4.9 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.4.9 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.4.10 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
 ## Using the new shared tracker tools
@@ -107,7 +109,7 @@ Open the shared tracker while signed in on each trusted device. When the connect
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
 
-## Using 4.4.9
+## Using 4.4.10
 
 Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Members, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
 
@@ -139,6 +141,8 @@ The default installation needs no additional credentials. For account comparison
 - HEALTH_ACCOUNT is the 32-character Cloudflare account ID.
 - HEALTH_TOKEN is a narrowly scoped read-only API token with analytics read permission for that account. Remove these bindings and revoke the token to disable the integration.
 
-Open Health → Cloudflare account → Check account metrics. The existing scheduled trigger can request an hourly sample during the first 15 minutes of the hour. Each warm directory caches one batch of up to four independent GraphQL field checks for an hour. Concurrent checks share a request batch. Eviction clears that cache and may lead to an earlier fetch. This adds no SQL writes. A manual check uses the normal authenticated summary and a directory call. Analytics checks add provider requests. No token is returned to a browser.
+Open Health → Cloudflare account → Check account metrics. The existing scheduled trigger can request an hourly sample during the first 15 minutes of the hour. A warm directory shares one GraphQL request covering the current and previous UTC dates. An unsupported field can trigger bounded fallback requests for the individual datasets and fields. Cache expiry, a new UTC date or a directory restart can cause a fresh fetch. Health never stores the analytics response in SQL. API and Worker requests still count. Credentials and the list of object IDs stay on the server.
 
-The partial day and previous UTC day use the same account filter with explicit time boundaries. The provider may reject a field or a filter. Unsupported metrics remain unavailable. Adaptive request counts can be sampled. Peak stored bytes differ from current storage and monthly billing. Enter independently collected reference totals only for matching scopes, units and dates. Use a dedicated test account for reconciliation and allow delayed data to settle. Include all trackers, directory activity, background tasks and other consumers before comparing. The directory panel only covers the current process lifetime. No global totals are inferred from one tracker. Compare with the Cloudflare dashboard before acting. No automatic budget changes are made.
+Requests come from durableObjectsInvocationsAdaptiveGroups. SQL read and write totals and duration in GB-seconds come from durableObjectsPeriodicGroups. Peak stored SQL bytes come from durableObjectsSqlStorageGroups. Storage measures a peak, which can differ from the dashboard's current total. Analytics may be sampled or delayed. Missing samples and real zeroes are distinct. Check the error beside any missing result. For access errors check the account, token expiry and Account Analytics read permission. A rejected dataset or filter does not by itself justify broader permissions.
+
+For a comparison, load history and forecast, then select Compare this tracker in the administrator section. Only a matching Durable Object ID and the same previous UTC date qualify. The directory can look up up to 1,000 previous-day object groups. Missing, ambiguous, stale or legacy records cannot be replaced by account totals. This comparison uses the tracker history already fetched by the user. Recent read-only activity may be lost after a restart. Differences are Cloudflare minus the tracker, divided by the tracker total for percentages. When that total is zero the absolute difference is shown alone. Account reference inputs are optional and must cover all account activity over the same period. The app never adjusts quotas from these estimates. Compare settled usage with Cloudflare before drawing billing conclusions.
