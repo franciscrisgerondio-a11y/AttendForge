@@ -2835,3 +2835,20 @@ dialog:has(.searchPanel) {
   from { translate: 0 6px; opacity: 0; }
   to { translate: 0; opacity: 1; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  :root { --af-spring: cubic-bezier(.22,1.18,.36,1); }
+  .toggle input::before { transition: transform 210ms var(--af-spring); }
+  :where(.builder,.editor11,.afSpace,.track:not(.still)) :is(button,.btn) {
+    transition: background-color 140ms, border-color 140ms, box-shadow 140ms, scale 140ms var(--af-spring);
+  }
+  :is(.builder,.editor11,.afSpace,.track:not(.still)) button:active:not(:disabled) { scale: .975; }
+  dialog[open]:not(.afDrawer) { animation: afEnterPanel 180ms ease-out; }
+  dialog.afDrawer[open] { animation: afEnterSheet 240ms cubic-bezier(.2,.85,.25,1); }
+  :is(.builder,.editor11,.afSpace) details[open] > :not(summary) {
+    animation: afEnterPanel 160ms ease-out;
+  }
+  .still .toggle input::before { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.builder,.editor11,.afSpace,.track) :is(button,.btn,summary,select) { transition: none; }
+}
