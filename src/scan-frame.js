@@ -114,14 +114,17 @@ export function stripeHint({ data, width, height }) {
   return likely ? 'bars' : ''
 }
 
-export function scanFramePixels(image, full, barcodes, live) {
+export function scanFramePixels(image, full, barcodes, live, mode = 'auto') {
+  const onlyBadge = barcodes && mode === 'barcode'
+  barcodes = barcodes && mode !== 'qr'
   const hint = barcodes ? stripeHint(image) : ''
-  const first = live && !!hint
+  const first = onlyBadge || (live && !!hint)
   if (first) {
     const value = readBadge(full())
     if (value) return { value, barcode: true }
   }
-  const qr = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })?.data
+  const qr =
+    !onlyBadge && jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })?.data
   if (qr) return { value: qr, barcode: false }
   if (barcodes && !first) {
     const value = readBadge(full())
