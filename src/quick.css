@@ -2496,3 +2496,4 @@ body:has(.editor11) {
 .catalogPreview > img {width:100%;height:42px;object-fit:cover;display:block}
 .catalogPreview .mini {width:100%;height:160px}
 .catalogTile button[aria-pressed=true]{color:#006856;background:#dcf8ec}
+@media(max-width:700px){.catalogTools{grid-template-columns:repeat(2,minmax(0,1fr))}.catalogTools input{grid-column:1/-1}}
