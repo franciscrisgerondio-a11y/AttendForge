@@ -92,13 +92,27 @@ export class Tracker extends DurableObject {
           body,
           !!this.env.ACTIVATION && body.code === this.env.ACTIVATION,
         )
-        const usage = this.count()
-        if (body.action === 'usage') data.current = usage
+        if (body.action === 'usage') {
+          const day = new Date().toISOString().slice(0, 10)
+          this.pending(day)
+          const saved = data.usage.find((row) => row.day === day)
+          this.pendingCount++
+          this.pendingReads += this.reads
+          this.reads = 0
+          data.current = {
+            day,
+            requests: (saved?.requests || 0) + this.pendingCount,
+            reads: (saved?.reads || 0) + this.pendingReads,
+            writes: (saved?.writes || 0) + this.writes,
+            bytes: this.ctx.storage.sql.databaseSize,
+          }
+          if (body.summary) delete data.usage
+        } else this.count()
         return { data }
       })
     } catch (e) {
       try {
-        this.ctx.storage.transactionSync(() => this.count())
+        if (body.action !== 'usage') this.ctx.storage.transactionSync(() => this.count())
       } catch {}
       return {
         error: /SQL|sqlite|constraint|undefined|typeerror/i.test(e.message)
