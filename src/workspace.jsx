@@ -154,7 +154,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 </h1>
                 <p>
                   {tr(
-                    'Start a roster, scan QR codes and see check-ins from every device. Participants don’t need accounts.',
+                    'Scan QR passes and track attendance across devices. Participants don’t need accounts.',
                   )}
                 </p>
                 <div className="afActions">
@@ -167,6 +167,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 <small>
                   {tr('Sign in to create or join a shared tracker. No installation required.')}
                 </small>
+                <AttendForgeFilm translate={tr} />
               </div>
               <Showcase look={look} setLook={setLook} />
             </section>
@@ -364,7 +365,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         </section>
         <footer style={{ flexWrap: 'wrap' }}>
           {language}
-          <span>AttendForge · 4.3.0</span>
+          <span>AttendForge · {version}</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -399,7 +400,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-4.3.0-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download={`AttendForge-${version}-Cloud.zip`}>
                   <Download />
                   Download self-host kit
                 </a>
