@@ -459,7 +459,21 @@ function Personalize({ tr, prefs, update, close, user, name }) {
     </Modal>
   )
 }
-export function Horizon({ user, account, projects, prefs, pins, recent, update, open, tr, online }) {
+export function Horizon({
+  user,
+  account,
+  projects,
+  prefs,
+  pins,
+  recent,
+  update,
+  open,
+  tr,
+  online,
+  starter,
+  create,
+  busy,
+}) {
   const [now, setNow] = useState(() => new Date()),
     [panel, setPanel] = useState(''),
     ref = useRef()
@@ -568,7 +582,12 @@ export function Horizon({ user, account, projects, prefs, pins, recent, update, 
             '.'
           )}
         </h1>
-        {last ? (
+        {starter ? (
+          <button className="afResume" disabled={busy || !online} onClick={create}>
+            {tr('Create tracker')}
+            <ArrowRight />
+          </button>
+        ) : last ? (
           <button className="afResume" onClick={() => open(last)} title={last.title}>
             <span>
               {tr('Resume')} {last.title}
@@ -580,7 +599,9 @@ export function Horizon({ user, account, projects, prefs, pins, recent, update, 
             {tr(
               projects.length
                 ? 'Pin your favorite trackers for quick access.'
-                : 'Your shared trackers will appear here.',
+                : !account
+                  ? 'Waiting for your trackers'
+                  : 'Your shared trackers will appear here.',
             )}
           </p>
         )}
