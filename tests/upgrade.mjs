@@ -138,7 +138,33 @@ try {
     await call({ action: 'accept', tid, code }, 'staff@example.org')
     const session = (await call({ action: 'state', tid })).sessions[0]
     await call({ action: 'scan', value: 'original-card', sid: session.id, event: id(), tid })
+    if (process.argv[2].includes('4.1.0')) {
+      const oldRow = (await call({ action: 'state', tid })).students[0]
+      await call({
+        action: 'edit',
+        tid,
+        id: oldRow.id,
+        name: oldRow.name,
+        g: oldRow.g,
+        contactEmail: 'pass@example.org',
+      })
+    }
     await mf.setOptions(options(current))
+    if (process.argv[2].includes('4.1.0')) {
+      const config = await call({ action: 'managePass', op: 'load', tid })
+      assert.equal(config.key, '')
+      const { key } = await call({
+        action: 'managePass',
+        op: 'save',
+        current: '',
+        enabled: true,
+        message: 'Welcome',
+        tid,
+      })
+      const result = await call({ action: 'claimPass', tid, key }, 'pass@example.org')
+      assert.equal(result.member.qr, 'original-card')
+      console.log('4.1.0 QR email preserved, portal initially disabled, existing QR retrieved.')
+    }
     const state = await call({ action: 'state', tid: 'upgrade-test' }, 'staff@example.org')
     assert.equal(state.students[0].qr, 'original-card')
     assert.equal(state.role.id, design.roles[0].id)
@@ -162,7 +188,7 @@ try {
       console.log('Hosted media save, staff profile, routine state separation and removal passed.')
     }
     console.log(
-      'Local Previous release → 4.1.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
+      'Local Previous release → 4.2.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
     )
   } finally {
     await mf.dispose()
