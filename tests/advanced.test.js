@@ -453,3 +453,48 @@ test('recovery is read-only before commit and refuses stale authorization, gaps 
   assert.throws(() => dst.call('restore', { batch, parts: 1 }), /Incomplete/)
   assert.equal(dst.get().length, 1)
 })
+
+test('hosted compact visits survive replay, checkout, old-format backup, re-entry and correction', () => {
+  const f = fixture({ repeat: true, checkout: true })
+  const api = (action, b = {}, n = 0) =>
+    run(f.q, f.p, owner, { action, ...b }, false, now + n * 60000, true)
+  api('import', { rows: [student] })
+  const { sid } = f.session()
+  const value = api('state').students[0].qr
+  const first = { sid, value, event: id() }
+  api('scan', first)
+  assert.match(api('scan', first).message, /Previously/)
+  assert.equal(f.q('SELECT * FROM visits').length, 0)
+  assert.equal(f.get()[0].visits, 1)
+  const backup = api('backup')
+  assert.equal(backup.visits.length, 1)
+  const restored = fixture({ ...f.p })
+  restored.call('restore', { data: backup })
+  restored.call('scan', { sid, value, out: true, event: id() }, now + 600000)
+  api('scan', { sid, value, out: true, event: id() }, 10)
+  assert.deepEqual(restored.get(), f.get())
+  api('scan', { sid, value, event: id() }, 12)
+  api('scan', { sid, value, event: id(), out: true }, 32)
+  assert.equal(f.get()[0].minutes, 30)
+  assert.equal(f.get()[0].visits, 2)
+  assert.equal(api('backup').visits.length, 2)
+  api('correct', { sid, value: student.id, status: 'Absent', reason: 'Duplicate badge' }, 33)
+  assert.equal(f.get()[0].visits, 0)
+})
+
+test('hosted single visits export in pages without missing a last page', () => {
+  const f = fixture()
+  const use = (action, more = {}) => run(f.q, f.p, owner, { action, ...more }, false, now, true)
+  for (let n = 0; n < 3; n++)
+    use('import', {
+      rows: Array.from({ length: 100 }, (_, i) => ({ ...student, id: String(n * 100 + i) })),
+    })
+  const { sid } = f.session()
+  for (const member of use('state').students) use('scan', { event: id(), sid, value: member.qr })
+  const d = use('backup')
+  assert.equal(d.visits.length, 300)
+  assert.equal(new Set(d.visits.map((x) => x.event)).size, 300)
+  const target = fixture({ ...f.p })
+  target.call('restore', { data: d })
+  assert.deepEqual(target.get(), f.get())
+})
