@@ -1,4 +1,4 @@
-// Run from a fresh 2.4.1 folder. The original operator folder stays untouched.
+// Run from a fresh 2.4.2 folder. The original operator folder stays untouched.
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -39,7 +39,7 @@ function wrangler(args, output = false) {
   return result.stdout
 }
 try {
-  console.log('AttendForge 2.4.1 | Upgrade the existing shared service')
+  console.log('AttendForge 2.4.2 | Upgrade the existing shared service')
   const defaults = [
     path.join(os.homedir(), 'Documents', 'AttendForge'),
     path.resolve('..', 'AttendForge'),
@@ -155,7 +155,7 @@ try {
       'Update published. Review secrets in Cloudflare before sharing.',
     )
     console.log(
-      'Update complete. Existing secret names verified. Reopen the same URL on each device and check for 2.4.1.',
+      'Update complete. Existing secret names verified. Reopen the same URL on each device and check for 2.4.2.',
     )
   } else console.log('Local dry run only. No changes to Cloudflare.')
 } catch (e) {
