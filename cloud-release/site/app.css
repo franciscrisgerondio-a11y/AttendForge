@@ -8790,3 +8790,123 @@ body:has(.afFilm[open]){overflow:hidden}
 .afFilmBar button:last-child{margin-left:auto}
 .afFilm [role=alert]{padding:14px;max-width:88vw}
 .afSpace .afFilm button:focus-visible,.afSpace button.afFilmLink:focus-visible{outline:3px solid #25b994;outline-offset:1px}
+@media screen {
+header.hubBar:is(.Light,.Dark){display:flex;align-items:center;gap:8px;padding:10px max(16px,calc((100vw - 1200px)/2));flex-wrap:nowrap;border-bottom:1px solid #80978f47}
+header.hubBar.hubBar button{margin:0;min-height:44px;border:1px solid transparent;background:transparent;color:inherit;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;font-weight:650;line-height:1.2}
+header.hubBar.Light{color:#133f38;background:#f6fbfa}
+header.hubBar.Dark{color:#ebfffa}
+header.hubBar.hubBar button:first-child{margin-right:auto}
+header.hubBar.hubBar button:hover:enabled{background:#7fa69a30;color:inherit}
+header.hubBar.hubBar .afShare{background:#006758;color:white}
+header.hubBar.hubBar .afShare:hover:enabled{background:#004e42;color:white}
+header.hubBar.hubBar .afExit{border-color:#829f9955;margin-left:8px}
+header.hubBar.hubBar svg{width:18px;height:18px;flex:none}
+.hubBar .shortLabel{display:none}
+@media(max-width:690px){
+header.hubBar:is(.Light,.Dark){padding:6px;gap:4px;justify-content:space-evenly}
+header.hubBar.hubBar button,header.hubBar.hubBar button.afExit{flex:1;flex-direction:column;gap:4px;font-size:12px;padding:5px 0;min-height:54px;margin:0;border-color:transparent}
+.hubBar .shortLabel{display:inline}
+.hubBar .longLabel{display:none}
+}
+.track.personalPortal{background-color:color-mix(in srgb,var(--accent) 7%,var(--paper));padding:clamp(10px,3vw,44px)}
+.track.personalPortal>.portalStack{position:relative;width:min(100%,860px);isolation:isolate;justify-items:start;text-align:left;align-content:center;grid-template-columns:minmax(0,1fr) 42%;column-gap:7%;row-gap:16px;padding:clamp(28px,4vw,54px);min-height:510px;border-radius:26px;box-shadow:0 24px 65px #083f381a;overflow:hidden}
+.personalPortal>.portalStack:before,.passPanel .portalColumns>.portalStack:first-child:before{content:"";position:absolute;pointer-events:none;inset:0 0 0 54%;z-index:-1;background:repeating-radial-gradient(ellipse at 110% -8%,transparent 0 14px,#b2ffdb29 15px 16px,transparent 17px 25px),linear-gradient(150deg,#082c31,color-mix(in srgb,var(--accent) 65%,#03332e));}
+.personalPortal>.portalStack>*{grid-column:1;max-width:100%}
+.personalPortal>.portalStack>.pass{grid-column:2;grid-row:1/10;align-self:center;justify-self:center;min-width:0;width:100%;border-radius:20px;padding:22px 14px;gap:14px;box-shadow:0 16px 32px #001d2245}
+.personalPortal .pass:not(.land) .idbody>img{width:192px;height:auto;max-width:100%;border-radius:0}
+.personalPortal .pass .idtext strong{font-size:20px}
+.personalPortal .portalStack>h1{font-size:clamp(30px,4vw,48px);letter-spacing:-.045em;line-height:1.04}
+.personalPortal .portalStack>h1:before{display:block;content:"PERSONAL QR PASS";font:700 11px/1.4 system-ui;letter-spacing:.16em;margin-bottom:14px;color:var(--muted)}
+.personalPortal .portalStack>p{font-size:18px;line-height:1.45}
+.personalPortal .portalStack>small{font-size:14px;line-height:1.5}
+.personalPortal .portalStack>small:last-of-type{border-top:1px dashed var(--line);width:100%;padding-top:18px}
+.personalPortal .portalStack>.row{justify-content:flex-start;gap:8px}
+.personalPortal .portalStack>.row:last-child button{border:0;background:none;color:inherit;padding:0 8px;text-decoration:underline;text-underline-offset:4px}
+.personalPortal .portalStack button,.passPanel button{min-height:44px}
+@media(max-width:760px){
+.track.personalPortal>.portalStack{width:min(100%,460px);grid-template-columns:minmax(0,1fr);padding:22px 14px;justify-items:center;gap:12px;text-align:center}
+.personalPortal>.portalStack:before{inset:0 0 auto;height:220px}
+.personalPortal .portalStack>h1,.personalPortal .portalStack>p:not([role]){color:white}
+.personalPortal .portalStack>h1:before{color:#bff6e8;margin-bottom:7px}
+.personalPortal>.portalStack>.pass{grid-column:1;grid-row:auto;width:min(100%,290px);padding:15px;gap:7px;box-shadow:0 7px 18px #002b2717}
+.personalPortal .portalStack>.row{justify-content:center}
+.personalPortal .portalStack>small{max-width:32ch}
+.personalPortal .portalStack>.row button{font-size:14px;padding:8px}
+.personalPortal .portalStack>h1,.personalPortal .portalStack>p:not([role]){background:#082c31;padding:5px 10px;border-radius:9px}
+.personalPortal>.portalStack:before{height:100%;bottom:0;background:repeating-radial-gradient(ellipse at 110% 0%,transparent 0 17px,#b2ffdb21 18px 19px,transparent 20px 30px),#082c31}
+.personalPortal .portalStack>h1,.personalPortal .portalStack>p:not([role]){background:none;padding:0}
+.personalPortal .portalStack>small,.personalPortal .portalStack>.row:last-child button,.personalPortal .portalStack>[role]{color:#f4fffc}
+}
+dialog.passPanel .portalColumns{gap:20px;align-items:start}
+.passPanel .portalColumns>.portalStack:first-child{position:relative;isolation:isolate;overflow:hidden;color:white;background:#073b38;padding:20px;border-radius:19px;gap:12px}
+.passPanel .portalColumns>.portalStack:first-child:before{inset:0;background:repeating-radial-gradient(ellipse at 120% -20%,transparent 0 18px,#afffea16 19px 20px,transparent 21px 29px),linear-gradient(145deg,#082c31,#07594c)}
+.passPanel .portalColumns>.portalStack:first-child :is(label,p,strong){color:#fff;margin:0}
+.passPanel .portalColumns>.portalStack:first-child p{font-size:14px;line-height:1.5}
+.passPanel .portalColumns>.portalStack:first-child strong{font-size:18px;display:flex;align-items:center;gap:10px}
+.passPanel .portalColumns>.portalStack:first-child strong:before{content:"";width:9px;height:9px;border-radius:50%;background:#e4c692;box-shadow:0 0 0 5px #ffffff19}
+.passPanel .portalColumns>.portalStack:first-child:has(img) strong:before{background:#72f4bf}
+.passPanel .portalColumns img[alt="Scan to open the QR portal"]{grid-row:2;width:min(100%,180px)!important;border:8px solid white;border-radius:12px;box-shadow:0 6px 16px #001c262e}
+.passPanel .portalColumns>.portalStack:first-child input{background:#ffffff12;border-color:#ffffff65;color:white;margin-top:5px}
+.passPanel .portalColumns>.portalStack:first-child button{background:white;color:#143f39;border:0;font-size:14px;flex:auto;padding-inline:10px}
+.passPanel .portalColumns>.portalStack:first-child button.primary{background:#a4f4d8;color:#07322e}
+.passPanel .portalColumns>.portalStack:first-child>button:last-child{background:transparent;color:#ffded8;border-top:1px solid #ffffff47;border-radius:0}
+.passPanel .portalColumns>.portalStack:nth-child(2){padding:8px 2px}
+.passPanel .portalColumns textarea{min-height:128px;margin-top:8px;line-height:1.55}
+.passPanel .portalColumns>.portalStack:nth-child(2) small{display:block;border-left:3px solid var(--accent);padding:14px;background:color-mix(in srgb,var(--accent) 7%,transparent);font-size:15px}
+.passPanel .portalRoster>div{padding:14px 2px}
+.passPanel .portalStack>div.between{border-top:1px solid var(--line);padding-top:14px}
+.passPanel .portalColumns button:enabled:hover,.personalPortal .portalStack button:enabled:hover{filter:brightness(.94)}
+@media(prefers-reduced-motion:no-preference){
+:is(.passPanel,.personalPortal,.hubBar) button{transition:transform .24s cubic-bezier(.22,1.6,.36,1),background-color .18s,filter .18s}
+:is(.passPanel,.personalPortal,.hubBar) button:enabled:active{transform:scale(.955)}
+:is(.passPanel,.personalPortal,.hubBar) button:enabled:hover svg{transform:translateY(-1px)}
+.personalPortal>.portalStack:before,.passPanel .portalColumns>.portalStack:first-child:before{animation:afFold .72s cubic-bezier(.18,.83,.28,1) both;transform-origin:left}
+.personalPortal .portalStack>:is(h1,p,.row,small),.passPanel .portalColumns>.portalStack:nth-child(2),.passPanel [role=status]{animation:afLift .44s ease-out both}
+.personalPortal .portalStack>.row,.passPanel .portalColumns>.portalStack:nth-child(2){animation-delay:.09s}
+@supports(animation-timeline:view()){
+.passPanel .portalRoster>div,.personalPortal .portalStack>.row:last-child{animation:afLift linear both;animation-timeline:view();animation-range:entry 0% entry 75%}
+}
+}
+@keyframes afFold{from{transform:perspective(950px) rotateY(-28deg) scale(.96);opacity:.55}to{transform:perspective(950px) rotateY(0);opacity:1}}
+@keyframes afLift{from{transform:translateY(9px);opacity:.38}to{transform:translateY(0);opacity:1}}
+}
+@media screen{
+header.hubBar.hubBar button:only-child{flex:none;flex-direction:row;gap:8px;padding:0 12px;min-height:44px;margin-right:auto}
+.hubBar button:only-child .shortLabel{display:none}
+.hubBar button:only-child .longLabel{display:inline}
+.hubPage.afClaim{margin:clamp(20px,8vh,88px) auto;width:min(92%,480px);text-align:center;justify-items:center;background:#fff;color:#113739;padding:0 24px 30px;gap:16px;overflow:hidden;box-shadow:0 18px 50px #143f3919}
+.hubPage.afClaim .afHomeLink{display:flex;justify-content:center;align-items:center;width:calc(100% + 48px);max-width:none;height:174px;position:relative;isolation:isolate;background:repeating-radial-gradient(ellipse at 100% -10%,transparent 0 17px,#b2ffdb29 18px 19px,transparent 20px 30px),#073732}
+.afClaim .afHomeLink:before,.afClaim .afHomeLink:after{content:"";width:134px;height:88px;border-radius:13px;background:#fff;position:absolute;box-shadow:0 12px 25px #03292365;transform:perspective(540px) rotateY(-16deg) rotateZ(6deg);z-index:-1}
+.afClaim .afHomeLink:before{background:#78e4c2;transform:translate(-15px,-10px) rotate(-12deg)}
+.afClaim .afHomeLink>*{transform:rotate(6deg);width:48px;height:48px}
+.hubPage.afClaim h1{font-size:clamp(27px,5vw,36px);line-height:1.12;letter-spacing:-.04em;margin:10px 0 0;color:inherit}
+.hubPage.afClaim p{margin:0;line-height:1.55;color:#435d59;max-width:32ch}
+.hubPage.afClaim .primary{margin-top:5px;width:100%;min-height:50px;color:white;background:#006758}
+.track dialog.memberPass :is(.cards,.quickPasses){position:relative;isolation:isolate;padding:18px 8px;border-radius:16px;overflow:hidden}
+.track dialog.memberPass :is(.cards,.quickPasses):before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse at 115% 0%,transparent 0 15px,#b2ffdb26 16px 17px,transparent 18px 28px),#073732}
+.track dialog.memberPass .shareCard{background:#006758;color:white;border-color:#006758;min-height:46px}
+@media(prefers-reduced-motion:no-preference){
+.afClaim .afHomeLink:before,.afClaim .afHomeLink:after,.afClaim .afHomeLink>*{transition:transform .48s cubic-bezier(.2,.86,.25,1.24)}
+.afClaim .afHomeLink:is(:hover,:focus-visible):before{transform:translate(-34px,-3px) rotate(-17deg)}
+.afClaim .afHomeLink:is(:hover,:focus-visible):after{transform:perspective(500px) translateX(12px) rotateY(22deg) rotateZ(10deg)}
+.afClaim .afHomeLink:is(:hover,:focus-visible)>*{transform:translateX(12px) rotate(10deg)}
+.track dialog.memberPass :is(.cards,.quickPasses):before{animation:afFold .6s ease-out}
+.afClaim .afHomeLink:after{animation:afDeal .7s cubic-bezier(.2,.78,.25,1)}
+@keyframes afDeal{from{opacity:.3;transform:perspective(540px) translateY(30px) rotateY(-72deg) rotateZ(-8deg)}}
+}
+}
+@media screen{
+.hubPage.afClaim .afHomeLink{margin-inline:-24px}
+.track main .trackerHeading>.afMode{order:1;margin-left:auto}
+.track main .trackerHeading>button:last-child{order:2}
+.track main .trackerHeading>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.track main .trackerHeading>button{min-width:44px;min-height:44px}
+.track main .trackerTools{gap:8px;align-items:center}
+.track main .trackerTools>select{margin-right:auto;width:auto;max-width:min(42%,200px)}
+.track main .trackerTools>.toolInbox[open]{flex-basis:100%;width:100%}
+@container(max-width:420px){
+.track main .trackerTools{gap:5px}
+.track main .trackerTools>select{flex:1;min-width:70px;padding-inline:5px;width:0}
+.track main .trackerTools .toolInbox:not([open]) summary{gap:3px;padding-inline:4px}
+}
+}
