@@ -907,7 +907,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 3.6.0</summary>
+              <summary>Updates & recovery · 3.7.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -992,7 +992,7 @@ import { quickPackage } from './quick-package.js'
 import { blank } from './quick-store.js'
 import { participant, mark } from './quick-data.js'
 import { snapshot } from './themes.js'
-const workTools={Easy:PanelsTopLeft,Themes:Layers,Brand:Palette,Media:ImagePlus,Layout:Settings2,Screens:Monitor,Motion:Activity,'QR cards':ScanLine,More:Folder}
+const workTools={Easy:PanelsTopLeft,Themes:Layers,Brand:Palette,Media:ImagePlus,Components:Settings2,Layout:Settings2,Screens:Monitor,Motion:Activity,'QR cards':ScanLine,More:Folder}
 function LocalDesign({ doc, shared, cancel, commit }) {
   const [selected, onSelect] = useState(''),
     [point, aim] = useState(false)
@@ -1324,7 +1324,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
               return
             }
             onSelect(channel)
-            selectTab('Easy')
+            selectTab(['Cards','Charts','Navigation','Scanner','Buttons','Forms','Tables'].includes(channel)?'Components':'Easy')
           }}
         >
           {cardSample ? (
