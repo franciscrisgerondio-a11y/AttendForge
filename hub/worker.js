@@ -256,15 +256,31 @@ export class Hub extends DurableObject {
     this.initialized = true
   }
   usage() {
-    const v = this.one(
-      'INSERT INTO usage VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=requests+1,reads=reads+excluded.reads,writes=writes+excluded.writes RETURNING *',
-      day(),
-      1,
-      this.reads + 1,
-      this.writes + 1,
-    )
+    const t = this.current()
+    t.requests++
+    t.reads += this.reads
+    t.writes += this.writes
+    // Reserve blocks before returning results. Eviction forfeits only unused
+    // space in the last block. No per-view upsert or per-device counter.
+    if (['requests', 'reads', 'writes'].some((k) => t[k] > this.ceiling[k])) {
+      const fresh = !this.ceiling.requests
+      t.writes += fresh ? 2 : 1
+      this.ceiling = {
+        requests: Math.max(t.requests + 127, this.ceiling.requests),
+        reads: Math.max(t.reads + 15999, this.ceiling.reads),
+        writes: Math.max(t.writes + 127, this.ceiling.writes),
+      }
+      this.q(
+        'INSERT INTO usage VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=excluded.requests,reads=excluded.reads,writes=excluded.writes',
+        t.day,
+        this.ceiling.requests,
+        this.ceiling.reads,
+        this.ceiling.writes,
+      )
+    }
+    this.totals = t
     this.reads = this.writes = 0
-    return { ...v, bytes: this.ctx.storage.sql.databaseSize }
+    return t
   }
   saveDesign(project) {
     const easy = project.studio?.easy
