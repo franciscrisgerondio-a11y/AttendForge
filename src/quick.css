@@ -2370,3 +2370,15 @@ body:has(.editor11) {
 .proofGraph { display:flex; align-items:flex-end; height:86px; gap:8px; margin:5px 0; }
 .proofGraph i { flex:1; background:#91c8b5; transform-origin:bottom; border-radius:5px 5px 0 0; }
 .proofGraph i:last-child { background:#006856; }
+@media(max-width:760px){
+  .storyTrack { display:block; }
+  .storyStage { z-index:1; top:8px; height:clamp(255px,39svh,360px); border-radius:20px; }
+  .storyStage .proofSheet { padding:12px 16px; width:min(84%,284px); }
+  .proofHead { margin-bottom:5px; }
+  .proofBody { min-height:146px; }
+  .proofBody strong { font-size:22px; margin-bottom:5px; }
+  .proofRow { min-height:36px; }
+  .proofQueue { min-height:62px; padding:8px; margin-bottom:6px; }
+  .proofGraph { height:62px; }
+  .storyText article { min-height:43svh; padding:36px 8px; }
+}
