@@ -8252,6 +8252,36 @@ dialog.templateDialog .modalhead {
     background: #214940;
   }
 }
+
+/* Shared tracker access never renders the last organizer's private branding. */
+.afReturn {
+  display:grid; place-items:center; box-sizing:border-box;
+  min-height:calc(100svh - 66px); padding:32px 16px;
+  color:#102f2c; background:#edf6f3;
+  --surface:white; --secondary:#48615d; --edge:#cbded9; --button:#006856; --on:white;
+}
+.afReturn.Dark {
+  color-scheme:dark; color:#effaf6; background:#0d1e1b;
+  --surface:#172e2a; --secondary:#bdd3cd; --edge:#395750; --button:#91efd0; --on:#08382e;
+}
+.afReturn > section {
+  width:min(100%,460px); padding:clamp(22px,5vw,40px); gap:16px; box-sizing:border-box;
+  background:var(--surface); border:1px solid var(--edge); border-radius:24px;
+  box-shadow:0 12px 40px #082f2810; min-width:0;
+}
+.afReturn .afHomeLink {
+  display:inline-flex; align-items:center; gap:10px; width:fit-content; text-decoration:none;
+  color:inherit; font-size:18px; letter-spacing:-.04em; margin-bottom:10px;
+}
+.afReturn .afHomeLink svg { width:34px; height:34px }
+.afReturn h1 { font-size:clamp(26px,5vw,34px); letter-spacing:-.045em; margin:0; color:inherit; line-height:1.12 }
+.afReturn h1:focus {outline:none}
+.afReturn p { font-size:16px; line-height:1.55; color:var(--secondary); margin:0 0 10px }
+.afReturn button { min-height:50px; border-radius:12px; background:transparent; border:1px solid var(--edge); color:inherit; white-space:normal }
+.afReturn button.primary {background:var(--button);color:var(--on); border-color:transparent}
+.afReturn button:hover:enabled {box-shadow:0 0 0 2px var(--button)}
+.afReturn :is(button,a):focus-visible {outline:3px solid var(--button);outline-offset:4px}
+@media(max-width:520px){.afReturn {min-height:calc(100svh - 56px);padding:20px 14px}.afReturn > section{gap:14px}}
 .afHorizon {
   --sky: #91d0d4;
   --haze: #ffc487;
