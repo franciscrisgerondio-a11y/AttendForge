@@ -1,5 +1,9 @@
 import { chromium, firefox, webkit } from '@playwright/test'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL as localURL } from 'node:url'
+const pathToFileURL = (path) =>
+  process.env.AF_FIXTURE
+    ? { href: 'http://localhost/' + (path.endsWith('site.html') ? 'site.html' : 'AttendForge.html') }
+    : localURL(path)
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,9 +21,15 @@ p.on('pageerror', (e) => {
   issues.push(e.message)
 })
 p.on('request', (r) => {
+  if (
+    process.env.AF_FIXTURE &&
+    r.isNavigationRequest() &&
+    ['http://localhost/AttendForge.html', 'http://localhost/site.html'].includes(r.url().split('#')[0])
+  )
+    return
   if (/^https?:/.test(r.url())) issues.push(r.url())
 })
-p.setDefaultTimeout(5000)
+p.setDefaultTimeout(process.env.AF_FIXTURE ? 24000 : 5000)
 const click = async (name, root = p) => {
   const target = root.getByRole('button', { name, exact: true }).first()
   if (
@@ -58,6 +68,10 @@ const shot = async (n) => {
 }
 const home = pathToFileURL('AttendForge.html').href
 try {
+  if (process.env.AF_FIXTURE)
+    await p.route('http://localhost/AttendForge.html', (r) =>
+      r.fulfill({ contentType: 'text/html', path: 'AttendForge.html' }),
+    )
   await p.goto(home)
   await shot('home')
   await p.locator('input[accept*="csv"]').first().setInputFiles(file('first.csv', 'Name\nGuest 1'))
@@ -150,6 +164,10 @@ try {
   assert.equal(await p.locator('.homeProject').filter({ hasText: 'Sunrise Club' }).count(), 0)
   console.log('Local deletion with backup and locked sibling passed')
   writeFileSync(tmp + '/site.html', standalone)
+  if (process.env.AF_FIXTURE)
+    await p.route('http://localhost/site.html', (r) =>
+      r.fulfill({ contentType: 'text/html', body: standalone }),
+    )
   await p.goto(pathToFileURL(tmp + '/site.html').href)
   await see('Sunrise Club')
   assert.equal(await p.getByText('José Cruz').count(), 0)
