@@ -2041,53 +2041,13 @@ export function Tracker({
             </div>
           ))}
         </details>
-        <h3>Encrypted attendance backup</h3>
-        {copies}
-        <p>
-          Includes attendance, QR credentials, enrollments, roles, staff and audit history. Restore to an
-          empty tracker under the same verified owner. Keep the passphrase separate.
-        </p>
-        <button
-          onClick={() =>
-            task(async () => {
-              let pass = await askUser.prompt('Backup passphrase · at least 12 characters')
-              if (pass)
-                await save('Attendance.afbackup', JSON.stringify(await seal(pass, await archive(api))))
-            })
-          }
-        >
-          Download backup
-        </button>
-        <label className="btn">
-          Restore to empty roster
-          <input
-            hidden
-            type="file"
-            accept=".afbackup"
-            onChange={(e) => {
-              const file = e.target.files[0]
-              if (file)
-                task(async () => {
-                  const data = await unseal(
-                    await askUser.prompt('Backup passphrase'),
-                    JSON.parse(await file.text()),
-                  )
-                  if (
-                    await askUser.confirm(
-                      'Restore ' +
-                        data.students.length +
-                        ' members and ' +
-                        data.marks.length +
-                        ' attendance records?',
-                    )
-                  ) {
-                    await recover(api, data)
-                    reload()
-                  }
-                })
-            }}
+        {owner && (
+          <RecoveryPanel
+            key={p.id + state.uid}
+            {...{ api, state, connection, reload, copies, preview }}
+            hosted={p.hosted}
           />
-        </label>
+        )}
       </div>
     ),
   }
