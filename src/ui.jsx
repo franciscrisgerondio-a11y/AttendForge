@@ -197,9 +197,9 @@ export function Modal({ title, children, close, wide = false }) {
 export function Mark() {
   return (
     <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
-      <rect width="36" height="36" rx="10" fill="#294fd9" />
-      <path d="M7 26 16 8h5l-9 18zm13-9 4-7 6 16h-6z" fill="#fff" />
-      <path d="m15 26 4-7 3 7z" fill="#97e3ff" />
+      <rect width="36" height="36" rx="10" fill="#006856" />
+      <path d="M5 27 15 7H21L28 21 24 25 18 13 11 27Z" fill="#fff" />
+      <path d="M14 23L17 20 20 23 29 13 32 16 20 29Z" fill="#ffcf6e" />
     </svg>
   )
 }
