@@ -269,6 +269,7 @@ export class Hub extends DurableObject {
   }
   directory() {
     if (this.directoryReady) return
+    this.directorySince = Date.now()
     this.q(
       'CREATE TABLE IF NOT EXISTS projects (tid TEXT PRIMARY KEY,creator TEXT, draft TEXT,created INTEGER,ready INTEGER, UNIQUE(creator,draft))',
     )
@@ -279,9 +280,7 @@ export class Hub extends DurableObject {
     this.q('CREATE TABLE IF NOT EXISTS indexed (tid TEXT PRIMARY KEY)')
     this.q('CREATE TABLE IF NOT EXISTS allotments(tid TEXT PRIMARY KEY, bytes INTEGER NOT NULL)')
     this.q('INSERT OR IGNORE INTO allotments SELECT tid,100000000 FROM projects')
-    this.q(
-      'CREATE TABLE IF NOT EXISTS daily_grant(tid TEXT PRIMARY KEY,day TEXT,n INTEGER) WITHOUT ROWID',
-    )
+    this.q('CREATE TABLE IF NOT EXISTS daily_grant(tid TEXT PRIMARY KEY,day TEXT,n INTEGER) WITHOUT ROWID')
     this.directoryReady = true
   }
   // One serialized high-water mark per tracker. Retries, device count and
