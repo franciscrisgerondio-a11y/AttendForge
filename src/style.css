@@ -2864,3 +2864,15 @@ dialog:has(.searchPanel) {
   }
   .track:not(.Top,.Bottom) aside nav button { min-height: 44px; }
 }
+.track .trackerHeading h1 { letter-spacing: -.035em; text-wrap: balance; }
+.track .sessionBar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  border-inline-start:4px solid var(--accent);
+}
+.sessionBar > div { min-width:0; overflow-wrap:anywhere; }
+.sessionBar strong { display:block; margin-top:3px; font-size:1.1em; }
+.sessionBar button { min-height:44px; }
