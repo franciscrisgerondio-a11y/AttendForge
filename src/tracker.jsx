@@ -532,6 +532,7 @@ export function Tracker({
       api,
       p.id,
       state?.uid,
+      state?.healthScope,
       state?.role?.id,
       JSON.stringify(state?.role?.perm),
       JSON.stringify(state?.groups),
