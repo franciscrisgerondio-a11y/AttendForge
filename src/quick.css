@@ -2131,3 +2131,8 @@ body:has(.editor11) {
   box-shadow: var(--af-elevation);
 }
 .afSpace.Light .afWelcome { background: var(--af-forest); }
+.afSpace .afIdentity { letter-spacing: -.035em; font-weight: 780; }
+.afSpace .afMain { background: var(--af-gold); color: #142e28; }
+.afSpace .afMain:hover:not(:disabled) { background: #ffdf9c; }
+.afSpace .afTools label:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.afSpace .afFilter button:focus-visible { outline-offset: -3px; }
