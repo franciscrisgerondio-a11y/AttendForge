@@ -1,10 +1,12 @@
-# AttendForge 4.4.7 · Shared service
+# AttendForge 4.4.8 · Shared service
 
 Open Guide from the site or open site/guide.html offline. The 28 chapters cover setup, personal QR passes, check-in, reporting, customization, recovery and upgrades.
 
 One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Showing a pass requires no account. The QR portal requires Google sign-in. Keep the operator folder private.
 
-## What changed in 4.4.7
+## What changed in 4.4.8
+
+Create a shared tracker by entering a name, choosing an optional starting look and selecting Use defaults & review. For more control, select Continue to preview your design, add groups and customize staff roles. Check the roster and address before selecting Publish tracker. Your draft stays in this tab until you publish. Invite staff after publication.
 
 Health reuses recent estimates for one minute. Use Refresh for a newer reading or load history and forecast on demand. Shared tracker writes now carry saved totals across restarts. Recent read-only activity may be lost on restart. Older reservations remain in estimates until 00:00 UTC (8 AM Philippine time). Storage does not reset. Check provider dashboards for account usage.
 
@@ -34,12 +36,12 @@ On phones, use Back, Share, Sync and Sign out in the top bar. Share opens Share 
 
 Select **Watch AttendForge in action** to load the one-minute Entrance video with sound. The player chooses portrait or landscape when opened. Use the controls to pause, seek, mute or enter fullscreen where supported. Close with the × button or Escape. The videos require a connection. Keep both MP4 files in site.
 
-## Update your live 1.0.0 through 4.4.6 site
+## Update your live 1.0.0 through 4.4.7 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.4.7 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.4.8 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
 ## Using the new shared tracker tools
@@ -86,7 +88,7 @@ Open the shared tracker while signed in on each trusted device. When the connect
 
 ## Publish and join
 
-- Open the site, choose Continue with Google, then My trackers → Create tracker. Name your tracker and choose an optional unique address. For an existing roster with QR values, open Local attendance → Import participants, then Settings → Publish & share. Review the data being copied and optionally edit staff roles, then publish with Google. The verified account is the owner. Publishing again from that same project opens the existing copy. Local edits after the initial copy stay local. All devices should work from the shared address.
+- Open the site, choose Continue with Google, then My trackers → Create tracker. Enter a name. Choose Use defaults & review or Continue to customize the design, groups and roles. Choose an optional address in Review and select Publish tracker. For an existing roster with QR values, open Local attendance → Import participants, then Settings → Publish & share. Review the data being copied and optionally edit staff roles, then publish with Google. The verified account is the owner. Publishing again from that same project opens the existing copy. Local edits after the initial copy stay local. All devices should work from the shared address.
 - Publishing a Quick tracker copies IDs, names, groups, codes and scan history into a separate daily tracker. Contact details, notes, extra columns, event names and local recording rules stay on the original device. Maximum 1,000 people and 3,000 scans for initial import subject to total request size. Use Advanced builder for other groups, schedules and policies. Pick Publish & share in Review & export. Use the designated Google account.
 - For a tracker made offline, download an encrypted .afquick backup. Open this trusted site in your browser and choose Restore backup before publishing. Never upload that file to public hosting. The APK has no Internet permission. It keeps a separate copy.
 - Under Team, invite one verified Google address per person. Pick a role and groups. Send the invitation link or QR privately. The recipient can use the phone camera to open it. Invitations expire after 48 hours and are single use. The general tracker QR lets existing members open the app. It grants no permissions.
@@ -103,7 +105,7 @@ Open the shared tracker while signed in on each trusted device. When the connect
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
 
-## Using 4.4.7
+## Using 4.4.8
 
 Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Members, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
 
