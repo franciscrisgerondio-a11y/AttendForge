@@ -67,11 +67,13 @@ export function CameraBox({
     [code, enter] = useState(''),
     [front, flip] = useState(false)
   cb.current = onCode
-  const buffer = useRef(null)
+  const buffer = useRef(null),
+    badgeBuffer = useRef(null)
+  const [zoom, Z] = useState(null)
   function decode(source, w, h) {
-    const canvas = (buffer.current ??= document.createElement('canvas'))
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    function frame(limit) {
+    function frame(limit, ref = buffer) {
+      const canvas = (ref.current ??= document.createElement('canvas'))
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
       const scale = Math.min(1, limit / Math.max(w, h))
       const width = Math.max(1, Math.round(w * scale)),
         height = Math.max(1, Math.round(h * scale))
@@ -86,11 +88,12 @@ export function CameraBox({
     const qr = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })?.data
     if (qr) return { value: qr, barcode: false }
     if (barcodes) {
-      const value = readBadge(Math.max(w, h) > 900 ? frame(1440) : image)
+      const value = readBadge(Math.max(w, h) > 900 ? frame(2048, badgeBuffer) : image)
       if (value) return { value, barcode: true }
     }
   }
   useEffect(() => {
+    Z(null)
     setReady(false)
     light(false)
     setLit(false)
@@ -108,7 +111,7 @@ export function CameraBox({
           stream = await navigator.mediaDevices.getUserMedia({
             audio: false,
             video: {
-              ...(barcodes ? { width: { ideal: 1280 }, height: { ideal: 720 } } : {}),
+              ...(barcodes ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : {}),
               ...(device
                 ? { deviceId: { exact: device } }
                 : { facingMode: { ideal: front ? 'user' : 'environment' } }),
@@ -131,19 +134,27 @@ export function CameraBox({
             warn('Camera disconnected. Reconnect and retry.')
           }
         })
-        if (track?.getCapabilities?.().torch) light(true)
+        const caps = track?.getCapabilities?.() || {}
+        if (caps.torch) light(true)
+        if (barcodes && caps.focusMode?.includes('continuous'))
+          track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {})
+        if (barcodes && caps.zoom?.max > 1 && track.applyConstraints) {
+          const base = track.getSettings?.().zoom || caps.zoom.min || 1
+          const high = Math.min(caps.zoom.max, base * 2)
+          if (high > base) Z({ track, base, high, on: false })
+        }
         navigator.mediaDevices
           .enumerateDevices?.()
           .then((d) => {
             if (!stop) list(d.filter((x) => x.kind === 'videoinput'))
           })
           .catch(() => {})
-        timer = setInterval(() => {
+        function scanFrame() {
           if (!v.videoWidth || v.readyState < 2) return
           try {
             const hit = decode(v, v.videoWidth, v.videoHeight)
             if (!hit) {
-              if (++absent >= 3) held.current = ''
+              if (++absent >= (barcodes ? 7 : 3)) held.current = ''
               return
             }
             absent = 0
@@ -156,7 +167,9 @@ export function CameraBox({
             start(false)
             warn('Video could not be read. Try the other camera or choose a QR image.')
           }
-        }, 230)
+        }
+        timer = setInterval(scanFrame, barcodes ? 100 : 230)
+        scanFrame()
       } catch (e) {
         if (!stop) {
           start(false)
@@ -225,6 +238,23 @@ export function CameraBox({
             ...devices.map((d, i) => ({ value: d.deviceId, label: d.label || 'Camera ' + (i + 1) })),
           ]}
         />
+      )}
+      {zoom && ready && (
+        <button
+          aria-pressed={zoom.on}
+          onClick={async () => {
+            try {
+              await zoom.track.applyConstraints({
+                advanced: [{ zoom: zoom.on ? zoom.base : zoom.high }],
+              })
+              Z((v) => (v === zoom ? { ...zoom, on: !zoom.on } : v))
+            } catch {
+              warn('Camera zoom unavailable. Move the card closer.')
+            }
+          }}
+        >
+          {zoom.on ? 'Reset zoom' : 'Zoom for small codes'}
+        </button>
       )}
       {torch && ready && (
         <button
