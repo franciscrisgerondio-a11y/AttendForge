@@ -71,6 +71,189 @@ export class Hub extends DurableObject {
     this.set = (k, v) => putValue(this.q, k, v)
     this.one = (...args) => this.q(...args)[0]
   }
+  // A short coalescing window is used only for portal requests. Recheck
+  // access at commit, and never resolve a pass before its page is durable.
+  claim(u, b, bytes, allowance, date) {
+    return new Promise((resolve, reject) => {
+      if (!this.waiting) {
+        const batch = (this.waiting = [])
+        setTimeout(() => this.commitClaims(batch), 25)
+      }
+      this.waiting.push({ u, b, bytes, allowance, date, resolve, reject })
+      if (this.waiting.length === 64) this.commitClaims(this.waiting)
+    })
+  }
+  claims() {
+    if (!this.claimIndex) {
+      const map = new Map()
+      let seq = 0
+      for (;;) {
+        const pages = this.q('SELECT seq,items FROM claim_pages WHERE seq>? ORDER BY seq LIMIT 64', seq)
+        for (const page of pages) {
+          seq = page.seq
+          for (const [stamp, t] of JSON.parse(page.items)) map.set(stamp, t)
+        }
+        if (pages.length < 64) break
+      }
+      this.claimIndex = map
+    }
+    return this.claimIndex
+  }
+  commitClaims(batch) {
+    if (this.waiting !== batch) return
+    this.waiting = null
+    try {
+      this.init()
+      const added = new Map()
+      const results = this.ctx.storage.transactionSync(() => {
+        const p = this.get('configuration')
+        const enabled = p && !this.get('deleted') && !this.get('paused')
+        const index = this.claims()
+        const results = batch.map(({ u, b }) =>
+          protect(() => {
+            check(enabled, 'Tracker unpublished.')
+            check(!b.change, 'Invalid shared change.')
+            return {
+              data: passPortal(this.q, p, u, false, b, Date.now(), (stamp, t) => {
+                if (!index.has(stamp) && !added.has(stamp)) added.set(stamp, t)
+              }),
+            }
+          }),
+        )
+        if (added.size) {
+          const need = this.current().writes + this.writes + 2
+          if (need > budgets.writes)
+            return batch.map((_, i) =>
+              results[i].error ? results[i] : { error: 'Daily write budget reached. Check Usage.' },
+            )
+          if (!batch.some((x) => x.date === day() && x.allowance >= need))
+            return batch.map((_, i) =>
+              results[i].error ? results[i] : { requested: need, date: day() },
+            )
+          const last = this.one('SELECT seq,items FROM claim_pages ORDER BY seq DESC LIMIT 1')
+          const items = last ? JSON.parse(last.items) : []
+          if (last && items.length + added.size <= 128)
+            this.q(
+              'UPDATE claim_pages SET items=? WHERE seq=?',
+              JSON.stringify([...items, ...added]),
+              last.seq,
+            )
+          else this.q('INSERT INTO claim_pages(items) VALUES(?)', JSON.stringify([...added]))
+        }
+        return results
+      })
+      if (results.some((r) => r.data)) for (const [stamp, t] of added) this.claimIndex.set(stamp, t)
+      for (let i = 0; i < batch.length; i++) {
+        this.usage()
+        batch[i].resolve(results[i])
+      }
+    } catch (e) {
+      for (const entry of batch) entry.reject(e)
+    }
+  }
+  // The base revision changes on ordinary edits. A journal head supersedes
+  // only its own base, so neither restarts nor old pages resurrect a revision.
+  revision() {
+    const base = getValue(this.q, 'revision')
+    const last = this.one('SELECT base,token FROM activity ORDER BY seq DESC LIMIT 1')
+    return last && last.base === base ? last.token : base
+  }
+  // One durable page update carries the log, replay receipt and new revision.
+  // Receipts never enter the user-visible log or the portable archive.
+  appendActivity(change) {
+    const last = this.one('SELECT seq,logs,keys FROM activity ORDER BY seq DESC LIMIT 1')
+    let logs = last ? JSON.parse(last.logs) : [],
+      keys = last ? JSON.parse(last.keys) : []
+    const fresh =
+      !last ||
+      logs.length >= 32 ||
+      last.keys.length > 32000 ||
+      Math.floor(logs[0].t / dayMs) !== Math.floor(change.log.t / dayMs)
+    if (fresh) {
+      logs = []
+      keys = []
+    }
+    logs.push(change.log)
+    if (change.receipt) keys.push(change.receipt)
+    const args = [
+      getValue(this.q, 'revision'),
+      id(),
+      change.log.t,
+      JSON.stringify(logs),
+      JSON.stringify(keys),
+    ]
+    if (fresh) this.q('INSERT INTO activity(base,token,t,logs,keys) VALUES(?,?,?,?,?)', ...args)
+    else this.q('UPDATE activity SET base=?,token=?,t=?,logs=?,keys=? WHERE seq=?', ...args, last.seq)
+  }
+  // This index is disposable. Rebuild from committed pages after eviction.
+  replay(key, scan) {
+    const now = Date.now()
+    if (!this.receiptMap || this.receiptDay !== day()) {
+      const map = new Map()
+      let end = Number.MAX_SAFE_INTEGER
+      for (;;) {
+        const pages = this.q(
+          'SELECT seq,t,keys FROM activity WHERE seq<? ORDER BY seq DESC LIMIT 64',
+          end,
+        )
+        for (const row of pages) {
+          for (const r of JSON.parse(row.keys)) {
+            const k = (r.action ? 'op' : 'scan') + r.key
+            if (!map.has(k) && r.stamp >= now - (r.action ? 30 : 8) * dayMs) map.set(k, r)
+          }
+        }
+        if (pages.length < 64 || pages.at(-1).t < now - 31 * dayMs) break
+        end = pages.at(-1).seq
+      }
+      this.receiptMap = map
+      this.receiptDay = day()
+    }
+    const hit = this.receiptMap.get((scan ? 'scan' : 'op') + key)
+    if (hit && hit.stamp >= now - (scan ? 8 : 30) * dayMs) return hit
+  }
+  recentLogs() {
+    const out = []
+    for (const row of this.q('SELECT logs FROM activity ORDER BY seq DESC LIMIT 150')) {
+      out.push(...JSON.parse(row.logs).reverse())
+      if (out.length >= 150) break
+    }
+    return out.slice(0, 150)
+  }
+  archiveLog(b, i) {
+    const pages = this.q('SELECT seq,logs FROM activity WHERE seq>? ORDER BY seq LIMIT 8', b.cursor || 0)
+    const rows = pages.slice(0, 7).flatMap((x) => JSON.parse(x.logs))
+    return {
+      table: 'audit',
+      rows,
+      next: pages.length > 7 ? { table: i, journal: true, cursor: pages[6].seq } : { table: i + 1 },
+    }
+  }
+  cleanLog(before, student) {
+    let seq = 0
+    for (;;) {
+      const pages = this.q('SELECT seq,t,logs FROM activity WHERE seq>? ORDER BY seq LIMIT 32', seq)
+      for (const page of pages) {
+        seq = page.seq
+        if (before && page.t < before) {
+          this.q('DELETE FROM activity WHERE seq=?', seq)
+          continue
+        }
+        const rows = JSON.parse(page.logs)
+        if (before && rows[0].t >= before) return
+        if (student)
+          for (const r of rows) {
+            if (
+              ['manual', 'scan'].includes(r.action) &&
+              r.detail.startsWith(' · ' + student + ' · ', 36)
+            )
+              r.detail = 'Removed student'
+          }
+        const logs = JSON.stringify(rows.filter((r) => !before || r.t >= before))
+        if (logs !== page.logs) this.q('UPDATE activity SET logs=? WHERE seq=?', logs, seq)
+      }
+      if (pages.length < 32) break
+    }
+  }
   observe(kind, status, at) {
     this.init()
     this.q('INSERT INTO monitor VALUES(?,?,?)', at, kind, status)
@@ -1236,12 +1419,22 @@ export default {
       const tracker = hub(env, tid)
       let allowance = access.allowance || 0
       let date = access.date
-      let result = await tracker.execute(u, { ...body, action }, access.bytes, allowance, date)
+      const apply = () =>
+        action === 'claimPass'
+          ? tracker.claim(
+              u,
+              { action, key: body.key, change: body.change },
+              access.bytes,
+              allowance,
+              date,
+            )
+          : tracker.execute(u, { ...body, action }, access.bytes, allowance, date)
+      let result = await apply()
       for (let i = 0; result.requested && i < 3; i++) {
         date = result.date
         allowance = await directory.grant(tid, date, result.requested)
         if (!allowance) return reply({ error: reserveError })
-        result = await tracker.execute(u, { ...body, action }, access.bytes, allowance, date)
+        result = await apply()
       }
       if (result.requested) return reply({ error: reserveError })
       if (result.near) {
