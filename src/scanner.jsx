@@ -1,3 +1,4 @@
+import { scanCue } from './scan-feedback.js'
 import { askUser } from './ask.js'
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
@@ -200,7 +201,9 @@ export function CameraBox({
         }
         let failedFrames = 0
         function scanFrame() {
-          if (processing.current || busy.current?.()) return
+          // Watch for removal even during a slow save. Only submit when the writer is free.
+          const saving = processing.current || busy.current?.()
+          if (saving && !held.current) return
           if (v.paused && !document.hidden && v.srcObject === stream) {
             v.play().catch(() => {})
             return
@@ -215,18 +218,17 @@ export function CameraBox({
             failedFrames = 0
             if (!hit.value) {
               guidance(hit.hint)
-              if (hit.hint) absentSince = null
-              else {
-                const now = performance.now()
-                absentSince ??= now
-                if (now - absentSince >= (barcodes ? 650 : 460)) held.current = ''
-              }
+              // Directional hints may linger over an empty background.
+              // Require multiple misses to ignore a single shaky frame.
+              const now = performance.now()
+              absentSince ??= now
+              if (now - absentSince >= (hit.hint ? 360 : 150)) held.current = ''
               return
             }
             absentSince = null
             guidance('', true)
             const key = (hit.barcode ? 'id:' : 'qr:') + hit.value
-            if (key !== held.current) {
+            if (!saving && key !== held.current) {
               held.current = key
               void deliver(hit)
             }
@@ -549,6 +551,7 @@ export async function prepare(p, api, s, user) {
 export function Offline({ p, api, uid, close }) {
   const k = boxKey(p),
     [msg, notify] = useState(''),
+    [attempt, bump] = useState(0),
     [pass, setPass] = useState(''),
     [box, setBox] = useState(null),
     [out, toggle] = useState(false),
@@ -563,7 +566,7 @@ export function Offline({ p, api, uid, close }) {
     saved.current = candidate.iv
     setBox(next)
   }
-  async function task(fn) {
+  async function task(fn, scan = false) {
     if (busy.current) {
       notify('Busy. Scan again when ready.')
       return
@@ -571,9 +574,12 @@ export function Offline({ p, api, uid, close }) {
     busy.current = true
     try {
       await fn()
+      if (scan) scanCue(p)
     } catch (e) {
+      if (scan) scanCue(p, true)
       notify(e.message)
     } finally {
+      if (scan) bump((n) => n + 1)
       busy.current = false
     }
   }
@@ -624,7 +630,7 @@ export function Offline({ p, api, uid, close }) {
         </button>
       </div>
       {msg && (
-        <div role="status" className="note scanStatus">
+        <div key={attempt} role="status" className="note scanStatus">
           {msg}
         </div>
       )}
@@ -681,7 +687,7 @@ export function Offline({ p, api, uid, close }) {
                   q: [...box.q, { value, out, device: Date.now(), event: id() }],
                 })
                 notify('Saved locally · pending validation')
-              })
+              }, true)
             }
           />
           {uid ? (
