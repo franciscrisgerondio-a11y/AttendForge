@@ -2264,3 +2264,9 @@ body:has(.editor11) {
   .editor11 .editSide .controls {padding:8px 14px 32px}
 }
 @media(max-height:650px){.canvasStatus{min-height:28px}}
+
+.collectionShelf > .stack {margin-top:12px;gap:14px}
+.familyGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:6px}
+.familyGrid button {padding:9px 8px;min-height:44px;font-size:13px;justify-content:flex-start;gap:7px}
+.familyGrid button[aria-pressed=true]{background:#e0f4ed;color:#104237;border-color:#006856;box-shadow:inset 0 0 0 1px #006856}
+.familyGrid i {display:block;flex:none;width:17px;height:17px;border-radius:6px}
