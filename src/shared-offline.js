@@ -211,6 +211,7 @@ export function projectChange(s, p, b, at) {
   return {
     sid: a === 'open' ? b.change.key : undefined,
     version: a === 'design' ? b.change.key : undefined,
+    pending: true,
     message: 'Saved on this device · pending sync',
   }
 }
