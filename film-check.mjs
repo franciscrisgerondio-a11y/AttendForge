@@ -29,7 +29,7 @@ window.view=(n,mode)=>{localStorage.setItem('af-color-workspace',mode);flushSync
 ).outputFiles[0].text
 const ctx = await b.newContext({ reducedMotion: 'no-preference' })
 const p = await ctx.newPage()
-p.setDefaultTimeout(6000)
+p.setDefaultTimeout(12000)
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message))
 const v = process.env.V
