@@ -104,15 +104,23 @@ export class Hub extends DurableObject {
       this.hits.set(k, n)
       return true
     }
+    const lane =
+      action === 'claimPass'
+        ? 'portal'
+        : ['scan', 'manual', 'participant'].includes(action)
+          ? 'scan'
+          : 'general'
+    const peak = lane !== 'general'
     const rare = ['publish', 'list', 'account', 'invite', 'accept'].includes(action)
     if (
-      !hit('global', 1500) ||
-      !hit('u:' + uid, 180) ||
-      !hit('ip:' + network, 600) ||
+      !hit(lane, peak ? 6000 : 1500) ||
+      !hit(lane + ':u:' + uid, lane === 'scan' ? 360 : lane === 'portal' ? 30 : 180) ||
+      !hit(lane + ':ip:' + network, peak ? 4500 : 600) ||
       (rare &&
-        (!hit(action + ':' + uid, action === 'publish' ? 8 : 18) || !hit(action + ':ip:' + network, 55)))
+        (!hit(action + ':' + uid, action === 'publish' ? 8 : action === 'invite' ? 40 : 18) ||
+          !hit(action + ':ip:' + network, ['accept', 'invite'].includes(action) ? 180 : 55)))
     )
-      return { error: 'Too many requests. Wait a minute and try again.' }
+      return { error: 'Too many requests. Wait a minute and retry with the same entry.' }
     if (action === 'publish') return { ok: true }
     if (action === 'list' || action === 'account') {
       const projects = this.q(
@@ -126,12 +134,14 @@ export class Hub extends DurableObject {
         full: this.capacity().full,
       }
     }
+    const date = day()
     const row = this.one(
-      'SELECT p.tid,a.slug,r.bytes FROM projects p JOIN allotments r ON r.tid=p.tid LEFT JOIN aliases a ON p.tid=a.tid WHERE p.ready=1 AND ' +
+      'SELECT p.tid,a.slug,r.bytes,(SELECT n FROM daily_grant WHERE tid=p.tid AND day=?) allowance FROM projects p JOIN allotments r ON r.tid=p.tid LEFT JOIN aliases a ON p.tid=a.tid WHERE p.ready=1 AND ' +
         (uuid.test(key) ? 'p.tid=?' : 'a.slug=?'),
+      date,
       key,
     )
-    return row || {}
+    return row ? { ...row, date } : {}
   }
   syncMembers(tid, uids) {
     this.directory()
