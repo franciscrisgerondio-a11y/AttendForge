@@ -1,3 +1,4 @@
+import { usePortalVisual, PortalFrame } from './portal-visual.jsx'
 import { PersonalPass } from './pass-portal.jsx'
 import { brandStyle } from './tracker.jsx'
 import { Participant } from './participant.jsx'
@@ -367,6 +368,33 @@ function Manage({ p, api, done, editDesign, remove }) {
     </div>
   )
 }
+function usePortalBrand(query) {
+  const [brand, setBrand] = React.useState(null),
+    id = query.get('guest'),
+    key = query.get('pass')
+  React.useEffect(() => {
+    if (!id || !key) return
+    const abort = new AbortController()
+    fetch('/api', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-AF-Portal': 'appearance' },
+      body: JSON.stringify({ tid: id, key }),
+      signal: abort.signal,
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.theme || abort.signal.aborted) return
+        const p = { ...initial(), ...data.theme, id }
+        p.appearance = compile(p)
+        setBrand(p)
+      })
+      .catch(() => {})
+    return () => abort.abort()
+  }, [id, key])
+  return brand
+}
+
 export function HubPortal({ hash, create, Editor }) {
   const query = new URLSearchParams(hash.slice(1)),
     tid = query.get('t')
@@ -828,5 +856,15 @@ export function HubPortal({ hash, create, Editor }) {
         </Modal>
       )}
     </>
+  )
+}
+
+function BarAction({ kind, label, short, onClick, children }) {
+  return (
+    <button className={kind} onClick={onClick} aria-label={label} title={label}>
+      {children}
+      <span className="longLabel">{label}</span>
+      <span className="shortLabel">{short}</span>
+    </button>
   )
 }
