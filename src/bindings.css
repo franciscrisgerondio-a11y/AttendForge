@@ -410,3 +410,28 @@
   font: 700 25px/1 system-ui, sans-serif;
 }
 .scanWindow .frameGuide[data-move="up"] { top:10px;bottom:auto; }
+
+.afScanMode {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 16px;
+}
+.afScanMode button {
+  min-width: 0;
+  padding: 6px 3px;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 12px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  border: 2px solid transparent;
+}
+.afScanMode button[aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: 750;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
