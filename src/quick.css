@@ -2425,3 +2425,7 @@ body:has(.editor11) {
 @media(min-width:881px) and (max-width:1060px) {
   .afWelcome > div:first-child { background:radial-gradient(closest-side,#072d29aa,transparent); }
 }
+:where(.editor11,.builder,.afSpace) { --af-brand:#006856; --af-glow:#ffcf6e; }
+:is(.editor11,.builder):not(.Dark) { --accent:#006856; --ink:#102d29; }
+:is(.editor11,.builder).Dark { --accent:#007461; }
+.afSpace.Light { background:#f3f7f5; color:#102d29 }
