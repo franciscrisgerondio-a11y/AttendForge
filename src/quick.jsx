@@ -1,4 +1,4 @@
-import {Emblem,Reel} from './Reel.jsx'
+import { Emblem, Reel } from './Reel.jsx'
 import { GroupAssignment } from './GroupAssignment.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
 import { askUser } from './ask.js'
@@ -804,7 +804,7 @@ export function QuickBoard({
             </button>
           )}
           <div className="org row">
-            <Emblem p={p}/>
+            <Emblem p={p} />
             <strong>{o.title}</strong>
           </div>
           {locked && (
@@ -833,7 +833,8 @@ export function QuickBoard({
           </button>
         ))}
       </nav>
-      <main className="quickMain"><Reel p={p} page={tabId}/>
+      <main className="quickMain">
+        <Reel p={p} page={tabId} quick />
         {!modal && <Receipt p={p} msg={msg} error={warn} preview={preview} />}
         <div
           className="row between wrap quickTitle"
