@@ -3113,4 +3113,9 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
     outline-color: currentColor;
     outline-offset: -5px;
   }
+  .track.Dark .green { background: #123d33; color: #9cf4ce }
+  .track.Dark .blue { background: #20395e; color: #bcd9ff }
+  .track.Dark .amber { background: #493412; color: #ffda92 }
+  .track.Dark .red { background: #512332; color: #ffbcc9 }
+  .track.Dark .slate { background: #303c50; color: #e0e8f6 }
 }
