@@ -849,9 +849,7 @@ export function ReportOptions({ rows, options: o, set, showGroup = true }) {
                 key={k}
                 disabled={o.cols.length === 1 && o.cols.includes(k)}
                 value={o.cols.includes(k)}
-                onChange={(on) =>
-                  set({ ...o, cols: on ? [...o.cols, k] : o.cols.filter((x) => x !== k) })
-                }
+                onChange={(on) => set({ ...o, cols: on ? [...o.cols, k] : o.cols.filter((x) => x !== k) })}
               >
                 {label}
               </Toggle>
