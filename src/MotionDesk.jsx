@@ -1,15 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { emptyDesign, mergeStyle } from './palette-engine.js'
-import { timeline } from './motion-presets.js'
+import { timeline, recipe, choices, channels, rangesFX } from './motion-presets.js'
 import { MotionSample, samplePlay } from './motion-sample.jsx'
 import { RotateCcw } from 'lucide-react'
 import { Field } from './ui.jsx'
 
 const profiles = [
   ['Minimal', 'Quiet', 'Short fades', 110],
-  ['Professional', 'Focused', 'Steady transitions', 100],
+  ['Professional', 'Professional', 'Steady transitions', 100],
   ['Playful', 'Spring', 'Elastic feedback', 100],
-  ['Cinematic', 'Showcase', 'Layered reveals', 85],
+  ['Cinematic', 'Cinematic', 'Layered reveals', 85],
+  ['Static','Still','No transitions',100],
+  ['Material','Smooth','Measured feedback',110],
+  ['Luxury','Floating','Slow highlights',95],
+  ['Energetic','Dynamic','Active entrances',115],
+  ['Futuristic','Futuristic','Digital effects',105],
+  ['Organic','Organic','Gentle cascades',90],
+  ['Liquid','Liquid','Flowing surfaces',95],
+  ['Retro','Retro','Stepped motion',100],
 ]
 export function MotionDesk({ p, patch }) {
   const [kind, choose] = useState('Page')
@@ -34,20 +42,28 @@ export function MotionDesk({ p, patch }) {
   }, [signature, kind, duration, tick, reduce])
   const apply = (preset, rate) => {
     patch(
-      { motion: true, easy: { ...p.studio.easy, speed: rate }, advanced: { ...design, preset } },
+      { motion: preset!=='Static', easy: { ...p.studio.easy, speed: rate }, advanced: { ...design, preset } },
       { key: 'preset' },
     )
     repeat((v) => v + 1)
+  }
+  const current=recipe(p.studio.id,design.preset,kind,design.motion[kind])
+  const adjust=diff=>{
+    const motion={...design.motion}
+    if(diff)motion[kind]={...motion[kind],...diff}
+    else delete motion[kind]
+    patch({advanced:{...design,motion}},{key:'fx/'+kind})
+    repeat(n=>n+1)
   }
   const background = design.motion.Background?.effect || ''
   return (
     <section className="motionDesk">
       <h3>Motion profiles</h3>
-      <div className="profileGrid">
+      <div className="profileGrid" role="region" aria-label="Motion presets" tabIndex={0}>
         {profiles.map(([preset, label, help, rate]) => (
           <button
             key={preset}
-            aria-pressed={p.motion && design.preset === preset}
+            aria-pressed={p.motion ? design.preset === preset : preset==='Static'}
             onClick={() => apply(preset, rate)}
           >
             <b>{label}</b>
@@ -61,7 +77,7 @@ export function MotionDesk({ p, patch }) {
       </div>
       <div className="benchActions">
         <select aria-label="Preview animation" value={kind} onChange={(e) => choose(e.target.value)}>
-          {['Page', 'Buttons', 'Cards', 'Navigation', 'Charts', 'Success', 'Error', 'Background'].map(
+          {channels.map(
             (k) => (
               <option key={k}>{k}</option>
             ),
@@ -104,6 +120,18 @@ export function MotionDesk({ p, patch }) {
           )
         }}
       />
+      <details className="timingRack">
+        <summary>Tune {kind.toLowerCase()}</summary>
+        <div className="stack">
+        {Object.entries(choices(kind)).map(([key,list])=><Field key={key} label={kind+' '+key} options={list} value={current[key]} onChange={v=>adjust({[key]:v})}/>)}
+        {['duration','delay','intensity','repeat','distance','stagger','bounce','rotation','scale','opacity'].map(k=>{
+          const [min,max,step]=rangesFX[k]
+          return <label key={k}>{k} · {current[k]}{['duration','delay','stagger'].includes(k)?' ms':''}
+          <input aria-label={kind+' '+k} type="range" min={min} max={max} step={step} value={current[k]} onChange={e=>adjust({[k]:Number(e.target.value)})}/></label>
+        })}
+        <button onClick={()=>adjust(null)}>Restore profile for {kind}</button>
+        </div>
+      </details>
     </section>
   )
 }
