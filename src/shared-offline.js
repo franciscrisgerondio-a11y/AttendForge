@@ -108,6 +108,7 @@ export function projectChange(s, p, b, at) {
         g: row.g,
         extra: row.extra || {},
         qr: row.issued,
+        ...(row.contactEmail !== undefined ? { contactEmail: row.contactEmail } : {}),
       })
       daily(row.g)
     }
@@ -116,6 +117,7 @@ export function projectChange(s, p, b, at) {
     if (a === 'edit') {
       group(b.g)
       check(b.name?.trim(), 'Enter a name.')
+      if (b.contactEmail !== undefined) student.contactEmail = b.contactEmail
       Object.assign(student, { name: b.name.trim(), g: b.g, extra: b.extra ?? student.extra })
       daily(b.g)
     } else {
