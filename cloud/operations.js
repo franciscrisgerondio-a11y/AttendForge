@@ -139,6 +139,7 @@ export function tick(q, config, now) {
         log('retention', list.length + ' closed sessions before ' + before)
       }
       q('DELETE FROM audit WHERE t<?', now - c.retain * DAY)
+      q.expireLog?.(now - c.retain * DAY)
     }
     putValue(q, 'daily', date)
   }
