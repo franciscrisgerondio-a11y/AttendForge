@@ -1,3 +1,5 @@
+Health now retrieves Cloudflare SQL rows, duration and peak SQL storage from dedicated analytics datasets. Administrators can compare previous-day SQL totals for a matching tracker using existing history. Health distinguishes missing data from zero and suggests what to check. Existing Health secrets and tracker budgets remain in use.
+
 Tracker usage now highlights remaining writes and local reset time. The visible summary refreshes separately from history. Eligible tabs can share a recent summary. Account analytics are optional and restricted to the configured platform administrator. Unsupported metrics stay unavailable. Existing thresholds, tracker addresses and setup choices are preserved.
 
 Create a shared tracker by entering a name, choosing an optional starting look and selecting Use defaults & review. For more control, select Continue to preview your design, add groups and customize staff roles. Check the roster and address before selecting Publish tracker. Your draft stays in this tab until you publish. Invite staff after publication.
