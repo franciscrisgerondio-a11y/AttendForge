@@ -14,6 +14,7 @@ import {
   onAuthStateChanged,
   signOut,
 } from 'firebase/auth'
+import { inMode, useMode, savedMode } from './controls.jsx'
 import { Tracker, Entry } from './tracker.jsx'
 import { Offline } from './scanner.jsx'
 const root = createRoot(document.querySelector('#root'))
@@ -30,8 +31,8 @@ async function start() {
   const p = await readConfig('school')
   if (!p || typeof p.title !== 'string' || typeof p.school !== 'string')
     throw Error('Invalid school file')
-  branding = p
-  root.render(<Startup p={p} />)
+  branding = inMode(p, savedMode(p))
+  root.render(<Startup p={branding} />)
   const service = await serviceRequest
   if (!service?.authDomain) throw Error('Service unavailable')
   document.title = p.title
@@ -86,6 +87,8 @@ async function start() {
     return result.data
   }
   function Site() {
+    const colorMode = useMode(p)
+    const view = inMode(p, colorMode[0])
     const [user, U] = useState(null),
       [offline, L] = useState(disconnected),
       [error, E] = useState(''),
@@ -102,14 +105,15 @@ async function start() {
     }
     if (offline)
       return (
-        <Entry p={p} screen="Offline scanner">
-          <Offline p={p} api={api} uid={user?.uid} close={() => L(false)} />
+        <Entry p={view} screen="Offline scanner">
+          <Offline p={view} api={api} uid={user?.uid} close={() => L(false)} />
         </Entry>
       )
-    if (user && !invite) return <Tracker key={user.uid} p={p} api={api} logout={logout} />
+    if (user && !invite)
+      return <Tracker colorMode={colorMode} key={user.uid} p={p} api={api} logout={logout} />
     return (
       <Welcome
-        p={p}
+        p={view}
         user={user}
         invite={invite}
         error={error}
