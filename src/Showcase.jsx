@@ -166,10 +166,17 @@ export function Showcase({ look, setLook }) {
         onPointerLeave={(e) => e.currentTarget.style.removeProperty('--turn')}
       >
         <div className="filmReport" aria-hidden="true">
-          <small>SUMMIT CLUB</small><strong>96%</strong>
+          <small>SUMMIT CLUB</small>
+          <strong>96%</strong>
           <span>Morning attendance</span>
-          <div>{[42,65,49,73,68,96].map((h,i)=><b key={i} style={{height:h+'%', '--bar':i}}/>)}</div>
-          <span><Check/> All devices synced</span>
+          <div>
+            {[42, 65, 49, 73, 68, 96].map((h, i) => (
+              <b key={i} style={{ height: h + '%', '--bar': i }} />
+            ))}
+          </div>
+          <span>
+            <Check /> All devices synced
+          </span>
         </div>
         <div className="passFlight">
           <div className="passFace">
@@ -184,7 +191,14 @@ export function Showcase({ look, setLook }) {
             <div className="passName">
               Mia Santos<small>SUMMIT CLUB / 018</small>
             </div>
-            <svg className="passCode" viewBox="-2 -2 25 25" width="98" height="98" aria-hidden="true" fill="currentColor">
+            <svg
+              className="passCode"
+              viewBox="-2 -2 25 25"
+              width="98"
+              height="98"
+              aria-hidden="true"
+              fill="currentColor"
+            >
               <path d={ink} />
               {[
                 [0, 0],
@@ -196,7 +210,15 @@ export function Showcase({ look, setLook }) {
                 </g>
               ))}
             </svg>
-            <svg aria-hidden="true" className="scanCorners" viewBox="0 0 118 118"><path fill="none" stroke="currentColor" strokeWidth="3" d="M2 22V2H22 M96 2H116V22 M116 96V116H96 M22 116H2V96"/></svg><i aria-hidden="true" />
+            <svg aria-hidden="true" className="scanCorners" viewBox="0 0 118 118">
+              <path
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                d="M2 22V2H22 M96 2H116V22 M116 96V116H96 M22 116H2V96"
+              />
+            </svg>
+            <i aria-hidden="true" />
           </div>
         </div>
         <div className="passCount" aria-hidden="true">
@@ -251,7 +273,11 @@ const chapters = [
     'See who’s missing',
     'Reconnect to sync the queue. Check the session totals, find absences and export the report.',
   ],
-  [ChartColumn,'Make it yours','Choose a template, add your badge and preview the same session on a phone. Try the studio colors below.'],
+  [
+    ChartColumn,
+    'Make it yours',
+    'Choose a template, add your badge and preview the same session on a phone. Try the studio colors below.',
+  ],
 ]
 function Proof({ index }) {
   return (
@@ -292,7 +318,16 @@ function Proof({ index }) {
               Morning session<small>08:15</small>
             </div>
           </>
-        ) : index===3 ? <><strong>Design Studio</strong><div className="filmBrand">Summit Club</div><div className="proofRow">Brand colors <b style={{background:'var(--deep)'}}/><b style={{background:'var(--sun)'}}/></div></> : (
+        ) : index === 3 ? (
+          <>
+            <strong>Design Studio</strong>
+            <div className="filmBrand">Summit Club</div>
+            <div className="proofRow">
+              Brand colors <b style={{ background: 'var(--deep)' }} />
+              <b style={{ background: 'var(--sun)' }} />
+            </div>
+          </>
+        ) : (
           <>
             <strong>48 of 50</strong>
             <div className="proofGraph">
@@ -380,7 +415,7 @@ export function Highlights({ look, setLook }) {
         <small>HOW IT WORKS</small>
         <h2>One morning at Summit Club</h2>
         <div className="storyLinks" role="group" aria-label="Jump to a sample step">
-          {['Roster', 'Offline scan', 'Report','Studio'].map((title, i) => (
+          {['Roster', 'Offline scan', 'Report', 'Studio'].map((title, i) => (
             <button key={title} onClick={() => jump(i)}>
               <span>0{i + 1}</span> {title}
             </button>
@@ -417,7 +452,20 @@ export function Highlights({ look, setLook }) {
                 </div>
                 <h3>{title}</h3>
                 <p>{copy}</p>
-                {i===3 && <div className="storyLinks">{looks.map(([label],n)=><button key={label} aria-label={'Preview '+label} aria-pressed={look===n} onClick={()=>setLook(n)}>{label}</button>)}</div>}
+                {i === 3 && (
+                  <div className="storyLinks">
+                    {looks.map(([label], n) => (
+                      <button
+                        key={label}
+                        aria-label={'Preview ' + label}
+                        aria-pressed={look === n}
+                        onClick={() => setLook(n)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="inlineProof">
                 <Proof index={i} />
