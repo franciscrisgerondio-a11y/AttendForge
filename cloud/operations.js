@@ -181,9 +181,9 @@ export function rowsFor(q, where, args, b, c) {
     'Check date range.',
   )
   const rows = q(
-    'SELECT marks.rowid AS cursor, sid,student,marks.name,day,g,sessions.name session,status,arrival,departure,device,received,closed,sessions.start,sessions.finish,(SELECT SUM((CAST(substr(leftAt,1,2) AS INTEGER)-CAST(substr(arrived,1,2) AS INTEGER))*60+CAST(substr(leftAt,4,2) AS INTEGER)-CAST(substr(arrived,4,2) AS INTEGER)) FROM visits WHERE visits.sid=marks.sid AND visits.student=marks.student AND leftAt IS NOT NULL) AS minutes,(SELECT count(*) FROM visits WHERE visits.sid=marks.sid AND visits.student=marks.student) AS visits FROM marks JOIN sessions ON sessions.id=marks.sid WHERE ' +
+    'SELECT sid,student,marks.name,day,g,sessions.name session,status,arrival,departure,device,received,closed,sessions.start,sessions.finish,(SELECT SUM((CAST(substr(leftAt,1,2) AS INTEGER)-CAST(substr(arrived,1,2) AS INTEGER))*60+CAST(substr(leftAt,4,2) AS INTEGER)-CAST(substr(arrived,4,2) AS INTEGER)) FROM visits WHERE visits.sid=marks.sid AND visits.student=marks.student AND leftAt IS NOT NULL) AS minutes,(SELECT count(*) FROM visits WHERE visits.sid=marks.sid AND visits.student=marks.student) AS visits FROM marks JOIN sessions ON sessions.id=marks.sid WHERE ' +
       where +
-      " AND NOT EXISTS(SELECT 1 FROM recycle r WHERE r.sid=marks.sid AND (r.student=marks.student OR r.student='')) AND day BETWEEN ? AND ? AND marks.rowid>? ORDER BY marks.rowid LIMIT 501",
+      " AND NOT EXISTS(SELECT 1 FROM recycle r WHERE r.sid=marks.sid AND (r.student=marks.student OR r.student='')) AND day BETWEEN ? AND ? ORDER BY marks.sid,marks.student LIMIT 501 OFFSET ?",
     ...args,
     b.from,
     b.to,
@@ -210,7 +210,7 @@ export function rowsFor(q, where, args, b, c) {
     r.choices = Object.keys(policy.credits).filter((k) => k !== 'Pending')
     r.credit = creditFor(policy, r)
   }
-  const cursor = more ? rows.at(-1).cursor : null
+  const cursor = more ? after + rows.length : null
   for (const r of rows) delete r.cursor
   return { rows, cursor }
 }
