@@ -159,7 +159,7 @@
   [data-skin] input:not([type='checkbox']),
   [data-skin] select,
   [data-skin] textarea {
-    border: 1px solid color-mix(in srgb, var(--ink) 42%, var(--paper));
+    border: 1px solid var(--control-edge);
     background: var(--paper);
     color: var(--ink);
   }
