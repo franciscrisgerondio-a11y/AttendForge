@@ -65,9 +65,11 @@ try {
   await jump.fill('nonexistent')
   await jump.press('Escape')
   assert.equal(await jump.inputValue(), '')
-  await nav('Easy')
+  await nav('Design')
   assert.equal(await p.getByText('Overview layers').count(), 0)
-  await p.locator('.templates2 button').first().click()
+  await btn('Template library 120 templates')
+  await p.getByLabel('Find a template').fill('Playgroup')
+  await btn('Use', p.locator('.templateDialog'))
   await p.screenshot({ path: '/tmp/easy2' + engine + '.png' })
   await btn('Pick')
   await p.locator('.previewFrame .quickTitle h1').click()
@@ -115,7 +117,7 @@ try {
   await nav('QR cards')
   assert.equal(await p.getByLabel('Logo size').inputValue(), '31')
   assert.equal(await p.getByLabel('Logo shape').inputValue(), 'Circle')
-  await nav('Easy')
+  await nav('Design')
   for (const width of [320, 390, 768, 1024, 1440]) {
     await p.setViewportSize({ width, height: 820 })
     assert.ok(
