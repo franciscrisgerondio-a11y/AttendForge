@@ -484,7 +484,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     }
     case 'usage':
       need('health')
-      return { usage: q('SELECT * FROM usage ORDER BY day DESC LIMIT 7') }
+      return {
+        usage: b.summary
+          ? q('SELECT * FROM usage WHERE day=?', new Date(now).toISOString().slice(0, 10))
+          : q('SELECT * FROM usage ORDER BY day DESC LIMIT 7'),
+      }
     case 'rollover': {
       onlyOwner()
       const next = str(b.year, 59)
