@@ -5,7 +5,7 @@ import { checkTheme } from './theme-engine.js'
 import { snapshot, byId } from './themes.js'
 import { CheckCircle2, AlertTriangle } from 'lucide-react'
 
-const starters = [
+export const starters = [
   ['Classroom', 'Classroom', 'Daily attendance'],
   ['University', 'University', 'Subject attendance'],
   ['Workplace', 'Summit', 'Time in / out'],
