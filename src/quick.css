@@ -2418,3 +2418,7 @@ body:has(.editor11) {
   .afSpace :is(.storyEnd,.storyLinks) button { transition:transform .18s cubic-bezier(.22,.8,.34,1.4),background-color .18s; }
   .afSpace :is(.storyEnd,.storyLinks) button:active { transform:scale(.96); }
 }
+@media(max-width:480px) {
+  .afSpace .storyLinks button { padding-inline:10px; font-size:13px; }
+  .storyLinks span { display:none; }
+}
