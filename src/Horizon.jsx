@@ -459,3 +459,147 @@ function Personalize({ tr, prefs, update, close, user, name }) {
     </Modal>
   )
 }
+export function Horizon({ user, account, projects, prefs, pins, recent, update, open, tr, online }) {
+  const [now, setNow] = useState(() => new Date()),
+    [panel, setPanel] = useState(''),
+    ref = useRef()
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60000)
+    return () => clearInterval(id)
+  }, [])
+  useEffect(() => {
+    const media = matchMedia('(prefers-reduced-motion: reduce)'),
+      el = ref.current
+    let frame
+    function apply() {
+      const y =
+        prefs.still || media.matches ? 0 : Math.min(500, Math.max(0, -el.getBoundingClientRect().top))
+      el.style.setProperty('--skyY', y * 0.21 + 'px')
+      el.style.setProperty('--ridgeY', y * 0.08 + 'px')
+      el.style.setProperty('--spread', Math.min(8, y / 30) + 'deg')
+    }
+    function scroll() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(apply)
+    }
+    apply()
+    window.addEventListener('scroll', scroll, { passive: true })
+    media.addEventListener('change', scroll)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', scroll)
+      media.removeEventListener('change', scroll)
+    }
+  }, [prefs.still, prefs.compact])
+  const h = now.getHours(),
+    period = h < 5 || h >= 19 ? 3 : h < 12 ? 0 : h < 17 ? 1 : 2
+  const scene = scenes.includes(prefs.scene) ? prefs.scene : scenes[period]
+  const Icon = [Sunrise, Sun, Sunset, Moon][scenes.indexOf(scene)]
+  const name = prefs.nickname || user.displayName?.trim().split(/\s+/)[0] || ''
+  const map = new Map(projects.map((i) => [i.tid, i]))
+  const eligible = (ids) => ids.map((id) => map.get(id)).filter((x) => x && !x.paused)
+  const pinned = eligible(pins),
+    last = eligible(recent)[0]
+  const deck = pinned.length ? pinned : projects.filter((p) => !p.paused).slice(0, 5)
+  const issues = []
+  if (!online) issues.push(tr('You are offline.'))
+  if (account?.full || (account?.allowed && account.used >= account.limit))
+    issues.push(tr('Publishing slots are full.'))
+  for (const i of projects) if (i.paused) issues.push(i.title + ' · ' + tr('Unpublished'))
+  const close = () => setPanel('')
+  return (
+    <section
+      className={
+        'afHorizon ' + scene + (prefs.compact ? ' condensed' : '') + (deck.length ? ' hasPins' : '')
+      }
+      ref={ref}
+      data-still={!!prefs.still}
+    >
+      {!prefs.compact && <Scenery scene={scene} />}
+      <div className="afPersonal">
+        <button
+          className="afProfile"
+          aria-label={tr('Personalize workspace')}
+          title={tr('Personalize workspace')}
+          onClick={() => setPanel('settings')}
+        >
+          {prefs.photo ? (
+            <img alt="" src={prefs.photo} />
+          ) : (
+            <b>{(name || user.email || 'A').slice(0, 1).toUpperCase()}</b>
+          )}
+          <Settings2 />
+        </button>
+        <button
+          aria-label={tr('Workspace notifications') + ' (' + issues.length + ')'}
+          title={tr('Workspace notifications')}
+          onClick={() => setPanel('alerts')}
+        >
+          <Bell />
+          {!!issues.length && <i />}
+        </button>
+        {!prefs.compact && (
+          <button
+            className="afMotion"
+            aria-label={tr(prefs.still ? 'Play motion' : 'Pause motion')}
+            title={tr(prefs.still ? 'Play motion' : 'Pause motion')}
+            onClick={() => update({ still: !prefs.still })}
+          >
+            {prefs.still ? <Play /> : <Pause />}
+          </button>
+        )}
+      </div>
+      <div className="afGreeting">
+        <div className="afDate">
+          <Icon />
+          {now.toLocaleDateString(tr('My trackers') === 'My trackers' ? 'en-US' : 'fil-PH', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+          })}
+        </div>
+        <h1>
+          {tr(['Good morning', 'Good afternoon', 'Good evening', 'Good evening'][period])}
+          {name ? (
+            <>
+              , <span>{name}.</span>
+            </>
+          ) : (
+            '.'
+          )}
+        </h1>
+        {last ? (
+          <button className="afResume" onClick={() => open(last)} title={last.title}>
+            <span>
+              {tr('Resume')} {last.title}
+            </span>
+            <ArrowRight />
+          </button>
+        ) : (
+          <p>
+            {tr(
+              projects.length
+                ? 'Pin your favorite trackers for quick access.'
+                : 'Your shared trackers will appear here.',
+            )}
+          </p>
+        )}
+      </div>
+      {!!deck.length && !prefs.compact && (
+        <Deck pinned={!!pinned.length} items={deck} open={open} prefs={prefs} update={update} tr={tr} />
+      )}
+      {panel === 'settings' && <Personalize {...{ user, tr, prefs, update, close, name }} />}
+      {panel === 'alerts' && (
+        <Modal title={tr('Workspace notifications')} close={close}>
+          <div className="stack">
+            {issues.length ? (
+              issues.map((m, i) => <p key={i}>{m}</p>)
+            ) : (
+              <p>{tr('No workspace alerts.')}</p>
+            )}
+          </div>
+        </Modal>
+      )}
+    </section>
+  )
+}
