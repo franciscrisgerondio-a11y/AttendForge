@@ -441,3 +441,5 @@
 .track[data-rule="1"] .card {box-shadow:none}
 .track[data-rule="2"] .card {border-top:3px solid var(--accent)}
 .track[data-rule="3"] .card {border-style:dashed}
+.track[data-parts~=barWidth] .chart > div b {width:var(--part-barWidth);min-width:0}
+.track[data-parts~=barGap] .chart > div {padding-inline:min(var(--part-barGap),.5vw)}
