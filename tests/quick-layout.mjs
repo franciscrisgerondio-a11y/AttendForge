@@ -22,10 +22,13 @@ import {blank} from './src/quick-store.js'
 import {participant,mark} from './src/quick-data.js'
 import {initial} from './src/model.js'
 import {presets,snapshot} from './src/themes.js'
+import {catalog,buildLook} from './src/catalog.js'
 import {applyPreset} from './src/theme-engine.js'
 const root=createRoot(document.querySelector('#root')),base=blank()
 const people=[participant({name:'Lopez, Ana Monica',id:'001'}),participant({name:'Maria Santos',id:'002'})]
-const docs=presets.map(({id})=>mark({...base,design:snapshot(applyPreset({...initial(),...base.design},id)),people},people[0]))
+const designs=[...presets.map(({id})=>applyPreset({...initial(),...base.design},id)), ...catalog.map(t=>buildLook({...initial(),...base.design},t))]
+const docs=designs.map(d=>mark({...base,design:snapshot(d),people},people[0]))
+window.looks=docs.length
 window.render=(i,tab,mode)=>flushSync(()=>root.render(<QuickBoard key={i+'-'+tab+'-'+mode} start={tab} doc={{...docs[i],design:{...docs[i].design,mode}}} home={()=>{}} cloud={()=>{}} download={()=>{}} design={()=>{}} restore={()=>{}}/>))
 `,
         loader: 'jsx',
@@ -58,13 +61,14 @@ window.render=(i,tab,mode)=>flushSync(()=>root.render(<QuickBoard key={i+'-'+tab
       const bad = []
       for (const mode of ['Light', 'Dark'])
         for (let t = 0; t < 4; t++)
-          for (let i = 0; i < 34; i++) {
+          for (let i = 0; i < window.looks; i++) {
             window.render(i, t, mode)
             await document.fonts.ready
             const root = document.querySelector('.quickBoard')
             if (
               !root ||
               !root.classList.contains(mode) ||
+              getComputedStyle(root).colorScheme !== mode.toLowerCase() ||
               root.dataset.area !== ['Scanner', 'Students', 'Reports', 'Settings'][t]
             )
               throw Error('Wrong page')
@@ -94,7 +98,7 @@ window.render=(i,tab,mode)=>flushSync(()=>root.render(<QuickBoard key={i+'-'+tab
           }
       return bad
     })
-    count += 272
+    count += 8 * (await p.evaluate(() => window.looks))
     console.log(n, width, result.length, 'screens with issues', JSON.stringify(result.slice(0, 4)))
     errors.push(...result)
   }
