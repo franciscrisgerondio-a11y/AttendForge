@@ -2679,4 +2679,17 @@ dialog.templateDialog .modalhead {
     border-bottom: 1px solid var(--line);
   }
   .hubBar.Light button { color: #123d35; border-color: #b7cbc5 }
+  .hubBar.Dark, .hubBar.Dark ~ :is(dialog,.hubPage), .hubOffline.Dark,
+  :is(.quickHome.Dark,.quickBoard.Dark) ~ :is(.quickError,.qSaving) {
+    color-scheme: dark;
+    --paper: #162825;
+    --page: #101b1b;
+    --ink: #eef9f6;
+    --muted: #b8d0c9;
+    --line: #48665f;
+    --accent: #007461;
+    background: var(--paper);
+    color: var(--ink);
+    border-color: var(--line);
+  }
 }
