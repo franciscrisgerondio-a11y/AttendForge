@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
+const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
 const dir = 'operator/site/'
 fs.mkdirSync(dir, { recursive: true })
 const defaults = { bundle: true, minify: true, target: 'es2023', legalComments: 'inline' }
@@ -64,7 +65,7 @@ fs.writeFileSync(
 fs.writeFileSync(
   dir + '_headers',
   String.raw`/*
-  Content-Security-Policy: default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self' https://apis.google.com 'wasm-unsafe-eval'; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com data: blob:; frame-src https://*.firebaseapp.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' blob: data:; media-src blob:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self' https://apis.google.com 'wasm-unsafe-eval'; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com data: blob:; frame-src https://*.firebaseapp.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
@@ -75,10 +76,13 @@ fs.writeFileSync(
 fs.copyFileSync('hub/START-HERE.md', 'operator/START-HERE.md')
 fs.copyFileSync('hub/setup.mjs', 'operator/setup.mjs')
 for (const file of ['Update-Windows.cmd', 'update.mjs'])
-  fs.copyFileSync('hub/' + file, 'operator/' + file)
+  fs.writeFileSync(
+    'operator/' + file,
+    fs.readFileSync('hub/' + file, 'utf8').replaceAll('@VERSION@', version),
+  )
 fs.writeFileSync(
   'operator/Setup-Windows.cmd',
-  '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs\r\npause\r\n',
+  `@echo off\r\ntitle AttendForge ${version}\r\ncd /d "%~dp0"\r\nnode setup.mjs\r\npause\r\n`,
 )
 fs.writeFileSync('operator/sw-template.js', fs.readFileSync('hub/sw.js'))
 console.log('Operator package built.')
@@ -89,6 +93,7 @@ await build({
   platform: 'node',
   format: 'cjs',
 })
-fs.copyFileSync('AttendForge-4.3.0-Guide.html', dir + 'guide.html')
+fs.copyFileSync(`AttendForge-${version}-Guide.html`, dir + 'guide.html')
+for (const name of ['web-cinema.mp4', 'web-vertical.mp4']) fs.copyFileSync('media/' + name, dir + name)
 process.chdir('operator')
 await (await import('../operator/kit.cjs')).default()
