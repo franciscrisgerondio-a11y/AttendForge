@@ -1,6 +1,6 @@
-import {Library} from './Library.jsx'
-import {Parts} from './Parts.jsx'
-import {MediaDesk} from './MediaDesk.jsx'
+import { Library } from './Library.jsx'
+import { Parts } from './Parts.jsx'
+import { MediaDesk } from './MediaDesk.jsx'
 import { Atelier } from './Atelier.jsx'
 import { MotionDesk } from './MotionDesk.jsx'
 import { Collections } from './Collections.jsx'
@@ -497,6 +497,8 @@ export function Studio({
       })
   }
   function checkValid(theme) {
+    if (p.shared && new TextEncoder().encode(JSON.stringify(theme)).length > 1550000)
+      throw Error('Reduce your images or clip before saving this shared design.')
     checkThemeForEdit(theme)
   }
   const patch = (diff, hint) => record(edit(p, diff), hint || { key: Object.keys(diff)[0] })
@@ -606,7 +608,8 @@ export function Studio({
                 if (next.data.length >= 1500000)
                   throw Error('The processed image is too large. Use a smaller photo.')
                 const diff = { [k]: next.data }
-                if(k!=='image') diff.easy={...s.easy,...(k==='logo'?{gif:'',strip:''}:{film:''})}
+                if (k !== 'image')
+                  diff.easy = { ...s.easy, ...(k === 'logo' ? { gif: '', strip: '' } : { film: '' }) }
                 if (k === 'logo') {
                   if (!locks('brand') && next.brand) diff.brand = next.brand
                   if (!locks('secondary') && next.secondary) diff.secondary = next.secondary
@@ -625,7 +628,11 @@ export function Studio({
         {src && (
           <button
             onClick={() => {
-              if (k !== 'image') return patch({ [k]: '',easy:{...s.easy,...(k==='logo'?{gif:'',strip:''}:{film:''})} })
+              if (k !== 'image')
+                return patch({
+                  [k]: '',
+                  easy: { ...s.easy, ...(k === 'logo' ? { gif: '', strip: '' } : { film: '' }) },
+                })
               const a = s.advanced
               const pages =
                 a &&
@@ -699,15 +706,19 @@ export function Studio({
           </div>
         )}
         <Jump notify={notify} reveal={selectTab} />
-        {tab==='Library'&&<Library {...{p,record,change,prefs,ready,Mini,warn}}/>}
-        {(!tab || tab==="Easy" || tab==="Themes") && <Atelier {...{p,record,Mini,Sample,prefs,change}}/>}
-        {tab==='Components'&&<Parts {...{p,patch,selected,onSelect,choices,director}}/>}
+        {tab === 'Library' && <Library {...{ p, record, change, prefs, ready, Mini, warn }} />}
+        {(!tab || tab === 'Easy' || tab === 'Themes') && (
+          <Atelier {...{ p, record, Mini, Sample, prefs, change }} />
+        )}
+        {tab === 'Components' && <Parts {...{ p, patch, selected, onSelect, choices, director }} />}
         {tab === 'Easy' && (
           <Easy
             {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
           />
         )}
-        {tab === 'Easy' && choices.includes('Overview') && <Layers p={p} patch={patch} director={director} />}
+        {tab === 'Easy' && choices.includes('Overview') && (
+          <Layers p={p} patch={patch} director={director} />
+        )}
         <section {...group('Themes')}>
           <Collections p={p} record={record} Mini={Mini} director={director} />
           <div className="styleNow">
@@ -753,7 +764,7 @@ export function Studio({
             </button>
           </div>
         </section>
-        {(!tab||tab==='Media')&&<MediaDesk {...{p,record,choices,director}}/>}
+        {(!tab || tab === 'Media') && <MediaDesk {...{ p, record, choices, director }} />}
         <section {...group('Brand')}>
           <h3>Your brand</h3>
           <BrandImport p={p} patch={patch} />
@@ -836,11 +847,13 @@ export function Studio({
               onChange={(ev) => patch({ easy: { ...s.easy, speed: +ev.target.value } })}
             />
           </label>
-          {(!tab || tab === "Motion") && <MotionDesk {...panel} />}
+          {(!tab || tab === 'Motion') && <MotionDesk {...panel} />}
           <MotionEditor {...panel} />
         </section>
         <section {...group('Layout')}>
-          {tab==='Layout'&&choices.includes('Overview')&&<Layers p={p} patch={patch} director={director}/>}
+          {tab === 'Layout' && choices.includes('Overview') && (
+            <Layers p={p} patch={patch} director={director} />
+          )}
           <h3>Layout templates</h3>
           <div className="pair">
             {layouts.map((x, i) => (
