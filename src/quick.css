@@ -2200,3 +2200,10 @@ body:has(.editor11) {
   color:var(--af-forest);background:#cff2e7;
 }
 .afSpace .libraryBar button:hover,.afProjects .projectTile .pinTracker:hover {border-color:currentColor}
+.afProjects[data-view=list] {grid-template-columns:1fr;gap:8px}
+.afProjects[data-view=list] .projectTile button:first-child {padding-block:12px}
+.afProjects[data-view=grid] .projectTile {flex-wrap:wrap;padding:0 14px 10px;gap:6px}
+.afProjects[data-view=grid] .projectTile button:first-child {flex:1 0 100%;padding:20px 4px 16px;box-shadow:0 1px var(--line);border-radius:0}
+.afProjects[data-view=grid] .projectTile .removeProject {margin-left:auto}
+.afProjects[data-view=grid] .projectTile .afIcon {display:inline-flex}
+.afProjects .projectTile:focus-within {border-color:var(--accent)}
