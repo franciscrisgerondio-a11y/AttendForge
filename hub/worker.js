@@ -1214,7 +1214,7 @@ export class Hub extends DurableObject {
               keep = old.filter(([stamp]) => active.has(stamp))
             if (!keep.length) this.q('DELETE FROM claim_pages WHERE seq=?', row.seq)
             else if (keep.length !== old.length)
-              this.q('UPDATE claim_pages SET items=? WHERE seq=?', JSON.stringify(keep), row.seq)
+              this.q('UPDATE claim_pages SET items=?,meter=? WHERE seq=?', JSON.stringify(keep), row.seq)
           }
           this.claimIndex = null
         }
