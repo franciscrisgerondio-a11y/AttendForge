@@ -1,8 +1,8 @@
-# AttendForge 4.0.3
+# AttendForge 4.0.4
 
 Create a branded attendance tracker, scan QR passes or ID barcodes, and review attendance by session. Use Quick Attendance on one device or publish a shared tracker for a team.
 
-[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.0.3 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.0.3-Cloud.zip) · [Update instructions](INSTALL-4.0.3.md)
+[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.0.4 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.0.4-Cloud.zip) · [Update instructions](INSTALL-4.0.4.md)
 
 ## Get started
 
@@ -13,7 +13,12 @@ Create a branded attendance tracker, scan QR passes or ID barcodes, and review a
 | Update an existing Cloud service | Extract the Cloud ZIP into a fresh folder and follow [Updating an existing service](#updating-an-existing-service). |
 | Host a new Cloud service | Follow the [operator guide](hub/START-HERE.md). Use `Setup-Windows.cmd` on Windows or `node setup.mjs` on macOS or Linux. |
 
-## What's new in 4.0.3
+## What's new in 4.0.4
+
+- **Light and dark modes** now follow the tracker across Studio previews, mobile menus, scanner screens and shared service controls. Switching modes in a preview leaves your saved tracker preference alone.
+- **Attendance status** colors, selected controls, chart bars and alerts have improved contrast in dark mode.
+
+### Also in 4.0.3
 
 - **Attendance trends** show exact values on a 0–100% scale. Quick Attendance uses scan counts. On narrow screens, use the arrows to browse dates without scrolling inside the chart.
 - **Search everything** keeps the heading and search field visible as you move through results. Press Ctrl+K or Cmd+K to open it, then use the arrow keys and Enter.
@@ -77,20 +82,20 @@ Shared tracker owners can add groups from Members. Open Morning and Afternoon se
 
 ## Updating an existing service
 
-For shared services running 1.0.0 through 4.0.2, use the [4.0.3 Cloud ZIP](AttendForge-4.0.3-Cloud.zip) or build `operator/site/self-host.zip` from source.
+For shared services running 1.0.0 through 4.0.3, use the [4.0.4 Cloud ZIP](AttendForge-4.0.4-Cloud.zip) or build `operator/site/self-host.zip` from source.
 
 1. Sync pending scans on every device, verify attendance online and export a backup.
 2. Keep your configured operator folder private and intact. Extract the ZIP into a **new folder**.
 3. From the new folder, run **`Update-Windows.cmd`** on Windows or `node update.mjs` on macOS or Linux. Select the original folder containing `wrangler.json` and `site/config.js`. Verify the Worker and Firebase project before confirming.
-4. Reopen your existing URL and check for **4.0.3** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
+4. Reopen your existing URL and check for **4.0.4** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
 
-See the [offline sync test](INSTALL-4.0.3.md) and [operator instructions](hub/START-HERE.md) for verification and rollback.
+See the [offline sync test](INSTALL-4.0.4.md) and [operator instructions](hub/START-HERE.md) for verification and rollback.
 
 Live notifications update shared rosters across accounts. Owners can use Share & manage → Brand & layout → QR cards to style existing codes and My trackers → Delete to remove their tracker. Confirm the name only after all devices have synchronized and you have saved a backup.
 
 ## Browser-first attendance
 
-Download the [illustrated guide](AttendForge-4.0.3-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
+Download the [illustrated guide](AttendForge-4.0.4-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
 
 The shared service uses Firebase Authentication on Spark and Cloudflare Workers Free with SQLite-backed Durable Objects. Every tracker has an isolated database. Use Share & manage for usage, maintenance, devices, pause and deletion. Changes between users are retrieved online. The signed-in shared app automatically retries pending work when reconnected. Test the site and its sign-in with two accounts before production. Public service capacity is limited. No automatic billing upgrade is configured.
 
