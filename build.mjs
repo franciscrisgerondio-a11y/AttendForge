@@ -39,6 +39,12 @@ const css = (read('src/style.css') + read('src/appearance.css') + read('src/bind
     .readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
     .toString('base64'),
 )
+// Exported sites use the portal rules before the base layout, as in 4.3.7.
+// The hosted workspace appends them last so its header overrides win.
+const portalCSS = read('src/portal.css')
+const portalStart = css.indexOf('.portalStack,.portalColumns{')
+if (portalStart < 0) throw Error('Missing portal layout')
+const trackerCSS = css.slice(0, portalStart) + portalCSS + css.slice(portalStart)
 const defaults = {
   write: false,
   minify: true,
@@ -59,7 +65,7 @@ const bundle = {
     base +
     '<title>Attendance</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="stylesheet" href="app.css"></head><body><div id="root"></div><script src="app.js"></script></body></html>',
   'dist/app.js': await pack('src/live.jsx'),
-  'dist/app.css': css,
+  'dist/app.css': trackerCSS,
   'dist/sw.js': read('cloud/sw.js'),
   'worker.mjs': await pack('cloud/worker.js', { external: ['cloudflare:workers'], format: 'esm' }),
   'monitor.gs': read('cloud/monitor.gs'),
@@ -83,7 +89,7 @@ const quick = {
   html:
     base +
     `<title>Attendance</title><!--AF_LINK--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; manifest-src 'self'; connect-src 'self' data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><style>` +
-    css +
+    trackerCSS +
     ornaments() +
     Object.values(typefaces).join('') +
     read('src/quick.css') +
@@ -124,6 +130,8 @@ const html =
   read('src/quick.css') +
   read('src/horizon.css') +
   Object.values(typefaces).join('') +
+  portalCSS +
+  read('src/film.css') +
   '</style></head><body><div id="root"></div><script>' +
   app.replace(/<\/script/gi, '<\\/script') +
   '</script></body></html>'
