@@ -2397,3 +2397,11 @@ body:has(.editor11) {
   .inlineProof { display:grid; place-items:center; background:#b1e3d3; padding:24px 0; border-radius:20px; }
   .inlineProof .proofSheet { width:min(94%,318px); }
 }
+
+.storyLinks,.storyEnd { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.storyLinks { margin-top:24px; }
+.afSpace .storyLinks button,.afSpace .storyEnd button {
+  color:inherit; background:transparent; border:1px solid color-mix(in srgb,currentColor 32%,transparent);
+  border-radius:30px; min-height:44px; padding:10px 16px;
+}
+.storyLinks span { font-size:11px; font-variant-numeric:tabular-nums; }
