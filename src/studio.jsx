@@ -1,3 +1,4 @@
+import {Parts} from './Parts.jsx'
 import {MediaDesk} from './MediaDesk.jsx'
 import { Atelier } from './Atelier.jsx'
 import { MotionDesk } from './MotionDesk.jsx'
@@ -698,6 +699,7 @@ export function Studio({
         )}
         <Jump notify={notify} reveal={selectTab} />
         {(!tab || tab==="Easy" || tab==="Themes") && <Atelier {...{p,record,Mini,Sample,prefs,change}}/>}
+        {tab==='Components'&&<Parts {...{p,patch,selected,onSelect,choices,director}}/>}
         {tab === 'Easy' && (
           <Easy
             {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
