@@ -6,7 +6,7 @@ import { useCode } from './qr-render.js'
 import { Publish, HubPortal } from './hub.jsx'
 import { useDirector, Tools, Affected, Comparison, PreviewScene } from './preview-controller.jsx'
 import { Studio } from './studio.jsx'
-import { defaultStudio, byId, screens } from './themes.js'
+import { defaultStudio, screens } from './themes.js'
 import { checkTheme, compile } from './theme-engine.js'
 import { defaults, verifyPolicy, estimateUsage } from './policy.js'
 import { Badge, PolicyEditor } from './design.jsx'
@@ -347,7 +347,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           p.roles.filter((r) => r.enabled).length + ' enabled · 1 protected owner',
         ],
         [
-          p.layout + ' · ' + (byId(p.studio.id)?.name || 'Original'),
+          p.layout + ' · ' + p.mode,
           p.buttons + ' buttons · ' + p.nav + ' navigation',
         ],
         ['Maintenance', p.maintenance ? 'Consent required at setup' : 'Off'],
@@ -908,7 +908,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 4.0.1</summary>
+              <summary>Updates & recovery · 4.0.2</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -995,7 +995,6 @@ import { participant, mark } from './quick-data.js'
 import { snapshot } from './themes.js'
 const workTools = {
   Easy: PanelsTopLeft,
-  Themes: Layers,
   Brand: Palette,
   Media: ImagePlus,
   Components: Settings2,
@@ -1003,7 +1002,7 @@ const workTools = {
   Screens: Monitor,
   Motion: Activity,
   'QR cards': ScanLine,
-  Library: Folder,
+  Saved: Folder,
   More: Settings2,
 }
 function LocalDesign({ doc, shared, cancel, commit }) {
@@ -1120,6 +1119,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
       data-rail={rail}
       data-panel={inspector}
       style={{ '--canvas-size': split + '%', '--panelSize': wide + 'px', '--designZoom': scale / 100 }}
+      data-tone={p.mode}
       className={'qDesign editor11' + (zoom ? ' zoom11' : '')}
     >
       <header className="editTop">
@@ -1134,7 +1134,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
         <Drawer mode={p.mode} label="Design menu" title={'Design Studio'}>
           {Object.keys(workTools).map((k) => (
             <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
-              {k}
+              {k === 'Easy' ? 'Design' : k}
             </button>
           ))}
         </Drawer>
@@ -1214,13 +1214,13 @@ function LocalDesign({ doc, shared, cancel, commit }) {
           {Object.entries(workTools).map(([k, Icon]) => (
             <button
               key={k}
-              aria-label={k}
-              title={k}
+              aria-label={k === 'Easy' ? 'Design' : k}
+              title={k === 'Easy' ? 'Design' : k}
               onClick={() => selectTab(k)}
               aria-pressed={section === k}
             >
               <Icon aria-hidden="true" />
-              <span>{k}</span>
+              <span>{k === 'Easy' ? 'Design' : k}</span>
             </button>
           ))}
         </nav>
