@@ -17,10 +17,8 @@ await build({
   external: ['cloudflare:workers'],
 })
 await build({ ...defaults, entryPoints: ['hub/auth.js'], outfile: dir + 'auth.js' })
-const html = fs.readFileSync('AttendForge.html', 'utf8')
-const app = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'))
-fs.writeFileSync(dir + 'builder.js', app)
-fs.writeFileSync(dir + 'app.css', html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>')))
+const { buildHosted } = await import('../build.mjs')
+await buildHosted(dir)
 fs.writeFileSync(
   dir + 'index.html',
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AttendForge</title><link rel="stylesheet" href="/app.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon192.png"></head><body><div id="root"></div><script src="/install.js"></script><script src="/config.js"></script><script src="/auth.js"></script><script src="/builder.js"></script></body></html>',
