@@ -66,7 +66,10 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
   config = { ...defaults(), ...config }
   migrate(q, config, now)
   let one = (...args) => q(...args)[0],
-    get = (k) => JSON.parse(one('SELECT v FROM system WHERE k=?', k)?.v || 'null'),
+    get = (k) =>
+      k === 'revision' && q.revision
+        ? q.revision()
+        : JSON.parse(one('SELECT v FROM system WHERE k=?', k)?.v || 'null'),
     set = (k, v) =>
       q('INSERT INTO system VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, JSON.stringify(v))
   if (!hosted) config = { ...config, ...(get('groupConfig') || {}) }
@@ -74,8 +77,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     addr = user.email.toLowerCase(),
     act = b.action,
     recent = () => check(user.fresh, 'Sign out and sign in again to confirm this change.')
+  const bundled = changes?.journal && ['import', 'scan', 'manual'].includes(act)
   const log = (detail = '') =>
-    q('INSERT INTO audit VALUES(?,?,?,?)', now, addr, act, String(detail).slice(0, 1000))
+    bundled
+      ? (changes.log = { t: now, actor: addr, action: act, detail: String(detail).slice(0, 1000) })
+      : q('INSERT INTO audit VALUES(?,?,?,?)', now, addr, act, String(detail).slice(0, 1000))
   const year = get('year') ?? config.year,
     expiry = config.qrDays ? now + config.qrDays * dayMs : 0
   const owner = get('owner'),
@@ -189,7 +195,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       const rows = q(
         `SELECT m.student,m.name,s.name AS session,s.id AS sid,s.day,m.status,m.arrival,m.departure,f.relation
         FROM family f JOIN students st ON st.id=f.student AND st.active=1 JOIN marks m ON m.student=f.student JOIN sessions s ON s.id=m.sid
-        WHERE f.account=? AND NOT EXISTS (SELECT 1 FROM recycle r WHERE r.sid=m.sid AND r.student IN ('',m.student)) ORDER BY s.day DESC,m.rowid DESC LIMIT 200`,
+        WHERE f.account=? AND NOT EXISTS (SELECT 1 FROM recycle r WHERE r.sid=m.sid AND r.student IN ('',m.student)) ORDER BY s.day DESC,s.rowid DESC,m.student DESC LIMIT 200`,
         addr,
       )
       if (b.excuse) {
@@ -264,7 +270,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
   const where = role.scope === 'All' ? '1' : 'g IN (SELECT value FROM json_each(?))'
   const args =
     role.scope === 'All' ? [] : [JSON.stringify(groups.filter((g) => config.groups.includes(g)))]
-  const stamp = () => set('revision', id())
+  const stamp = () => {
+    if (!bundled) set('revision', id())
+  }
   if (act === 'restore' && b.targetRevision !== undefined)
     check(
       b.targetRevision === get('revision'),
@@ -418,7 +426,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         out.enrollments = q(
           'SELECT year,g,COUNT(*) AS size FROM enrollments GROUP BY year,g ORDER BY year DESC',
         )
-      if (has('audit')) out.logs = q('SELECT * FROM audit ORDER BY rowid DESC LIMIT 150')
+      if (has('audit')) {
+        out.logs = q('SELECT * FROM audit ORDER BY rowid DESC LIMIT 150')
+        if (q.recentLogs)
+          out.logs = [...q.recentLogs(), ...out.logs].sort((a, b) => b.t - a.t).slice(0, 150)
+      }
       if (has('health')) {
         out.health = q(
           'SELECT * FROM monitor WHERE rowid IN (SELECT rowid FROM monitor ORDER BY rowid DESC LIMIT 60) OR rowid IN (SELECT max(rowid) FROM monitor GROUP BY kind) ORDER BY rowid DESC',
@@ -459,7 +471,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         return {
           ...rowsFor(
             q,
-            '(' + where + ') AND marks.rowid IN (SELECT value FROM json_each(?))',
+            '(' +
+              where +
+              ") AND (marks.sid,marks.student) IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?))",
             [...args, JSON.stringify(changes.ids)],
             b,
             config,
@@ -529,6 +543,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         st.id,
         st.id,
       )
+      q.redact?.(st.id)
       log('Archived member de-identified')
       return {}
     }
@@ -1230,9 +1245,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           act === 'scan' && typeof b.event === 'string' && /^[a-z0-9-]{36}$/i.test(b.event),
           'Invalid event reference.',
         )
-        const seen = one('SELECT * FROM receipts WHERE key=?', b.event)
+        const seen = changes?.replay?.(b.event) || one('SELECT * FROM receipts WHERE key=?', b.event)
         if (seen) {
-          check(seen.uid === uid && seen.sid === s.id)
+          check(
+            seen.uid === uid && seen.sid === s.id && (seen.out === undefined || seen.out === !!b.out),
+          )
           return { message: 'Previously synchronized' }
         }
       }
@@ -1253,8 +1270,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       )
       const exp = st && one('SELECT expires FROM profiles WHERE student=?', st.id)?.expires
       if (act === 'scan') check(!exp || exp > now, 'Expired QR. Request a replacement.')
-      const m = one('SELECT rowid AS seq,* FROM marks WHERE sid=? AND student=?', s.id, st.id)
-      if (changes && m && act === 'scan' && b.sid) changes.seq = m.seq
+      const m = one('SELECT * FROM marks WHERE sid=? AND student=?', s.id, st.id)
+      if (changes && m && act === 'scan' && b.sid) changes.seq = JSON.stringify([s.id, st.id])
       check(m, 'Member outside the session roster.')
       let ts = now
       if (b.device !== undefined) {
@@ -1296,7 +1313,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
             addr,
             +!!b.out,
           )
-          if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
+          if (b.event && bundled)
+            changes.receipt = { key: b.event, uid, sid: s.id, stamp: now, out: !!b.out }
+          else if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
           stamp()
           log('Pending review ' + b.change.key)
           return { message: 'Awaiting owner review', review: true }
@@ -1305,7 +1324,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         if (config.shared) time += ':' + String(new Date(ts).getUTCSeconds()).padStart(2, '0')
         ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b, hosted))
         if (act === 'scan') stamp()
-        if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
+        if (b.event && bundled)
+          changes.receipt = { key: b.event, uid, sid: s.id, stamp: now, out: !!b.out }
+        else if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
         log([s.id, st.id, status, b.device ? 'offline' : 'online', b.out ? 'out' : 'in'].join(' · '))
       }
       q(
