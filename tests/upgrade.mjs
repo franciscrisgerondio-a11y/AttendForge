@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { initial, id } from '../src/model.js'
-import { defaultStudio } from '../src/themes.js'
+import { defaultStudio, snapshot } from '../src/themes.js'
 const base = fs.mkdtempSync(path.join(tmpdir(), 'attendforge upgrade '))
 const old = path.join(base, 'AttendForge'),
   current = path.join(base, 'New')
@@ -147,8 +147,22 @@ try {
       (await call({ action: 'report', from: session.day, to: session.day, tid })).rows[0].status,
       'Present',
     )
+    if (process.env.MEDIA_TEST) {
+      const film = 'data:video/webm;base64,' + fs.readFileSync(process.env.MEDIA_TEST).toString('base64')
+      const profile = await call({ action: 'profile', tid })
+      const theme = snapshot({ ...design, ...profile })
+      theme.studio.easy = { ...theme.studio.easy, film, framed: true, mobileLayers: [1, 0, 2, 3, 4] }
+      const saved = await call({ action: 'design', tid, theme, version: profile.designVersion })
+      const live = await call({ action: 'profile', tid }, 'staff@example.org')
+      assert.equal(live.studio.easy.film, film)
+      assert.equal(JSON.stringify(await call({ action: 'state', tid })).includes(film), false)
+      theme.studio.easy.film = ''
+      await call({ action: 'design', tid, theme, version: saved.version })
+      assert.ok(!(await call({ action: 'profile', tid })).studio.easy.film)
+      console.log('Hosted media save, staff profile, routine state separation and removal passed.')
+    }
     console.log(
-      'Local Previous release → 3.9.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
+      'Local Previous release → 4.0.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
     )
   } finally {
     await mf.dispose()
