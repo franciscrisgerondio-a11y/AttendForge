@@ -238,7 +238,7 @@ function Table({ headers, rows }) {
     </div>
   )
 }
-export function Stats({ rows, p }) {
+export function Stats({ rows, p, tr = (x) => x }) {
   const s = summary(rows, p.excused)
   return (
     <div className="stats">
@@ -252,14 +252,14 @@ export function Stats({ rows, p }) {
           <span className={'metric ' + c}>
             <I />
           </span>
-          <small>{n}</small>
+          <small>{tr(n)}</small>
           <strong>{v}</strong>
         </div>
       ))}
     </div>
   )
 }
-function Analytics({ rows, p, role }) {
+function Analytics({ rows, p, role, tr }) {
   const show = (k) => !role.widgets || role.widgets.includes(k)
   let dates = Object.groupBy(rows, (r) => r.day),
     groups = Object.groupBy(rows, (r) => r.g),
@@ -311,16 +311,21 @@ function Analytics({ rows, p, role }) {
     <Ordered p={p}>
       <div className="attendanceSummary">
         <div className="row between wrap">
-          <h2>Attendance summary</h2>
-          <small>{rows.filter(r => r.arrival).length} arrivals · {rows.length} records</small>
+          <h2>{tr('Attendance summary')}</h2>
+          <small>
+            {rows.filter((r) => r.arrival).length} {tr('arrivals')} · {rows.length.toLocaleString()}{' '}
+            {tr('records')}
+          </small>
         </div>
-        <Stats rows={rows} p={p} />
+        <Stats tr={tr} rows={rows} p={p} />
       </div>
       {show('trend') && (
         <div className="card stack">
           <div className="row between wrap">
-            <h2 className="trendTitle">Attendance trend</h2>
-            <small className="targetKey">Target {p.threshold}%</small>
+            <h2 className="trendTitle">{tr('Attendance trend')}</h2>
+            <small className="targetKey">
+              {tr('Target')} {p.threshold}%
+            </small>
           </div>
           {sorted.length ? (
             <div
@@ -334,7 +339,10 @@ function Analytics({ rows, p, role }) {
               {sorted.map(([k, rs]) => {
                 let s = summary(rs, p.excused)
                 return (
-                  <div key={k} title={k + ' · ' + (s.rate == null ? 'No eligible credits' : s.rate + '%')}>
+                  <div
+                    key={k}
+                    title={k + ' · ' + (s.rate == null ? 'No eligible credits' : s.rate + '%')}
+                  >
                     <small>{s.rate == null ? '—' : s.rate + '%'}</small>
                     <b style={{ height: (s.rate ?? 0) + 'px' }} />
                     <small>{k.slice(5)}</small>
@@ -829,32 +837,55 @@ export function Tracker({
       onChange={(e) => Q(e.target.value)}
     />
   )
-  const sessionPage = s && nav.includes('Scanner') ? 'Scanner' : nav.includes('Sessions') ? 'Sessions' : null
-  const events = page === 'Activity' ? state.logs.filter(log =>
-    [log.actor,log.action,log.detail].join(' ').toLowerCase().includes(activityQuery.trim().toLowerCase())
-  ) : []
-  const roleLabel = id => id === 'owner' ? p.ownerLabel : state.labels?.[id] || id
-  const staffRoles = [...new Set(staff.map(person => person.role))]
-  const directory = page === 'Team' ? staff.filter(person =>
-    (!roleFilter || person.role === roleFilter) &&
-    [person.email,roleLabel(person.role)].join(' ').toLowerCase().includes(staffSearch.trim().toLowerCase())
-  ) : []
+  const sessionPage =
+    s && nav.includes('Scanner') ? 'Scanner' : nav.includes('Sessions') ? 'Sessions' : null
+  const events =
+    page === 'Activity'
+      ? state.logs.filter((log) =>
+          [log.actor, log.action, log.detail]
+            .join(' ')
+            .toLowerCase()
+            .includes(activityQuery.trim().toLowerCase()),
+        )
+      : []
+  const roleLabel = (id) => (id === 'owner' ? p.ownerLabel : state.labels?.[id] || id)
+  const staffRoles = [...new Set(staff.map((person) => person.role))]
+  const directory =
+    page === 'Team'
+      ? staff.filter(
+          (person) =>
+            (!roleFilter || person.role === roleFilter) &&
+            [person.email, roleLabel(person.role)]
+              .join(' ')
+              .toLowerCase()
+              .includes(staffSearch.trim().toLowerCase()),
+        )
+      : []
   const content = {
     Overview: () => (
       <>
         {sessionPage && (
           <section className="card sessionBar noprint" aria-label="Session shortcuts">
             <div>
-              <small>{active.length ? active.length + ' open · ' + (s?.day || 'Choose a session') : 'Sessions'}</small>
+              <small>
+                {active.length
+                  ? active.length + ' open · ' + (s?.day || 'Choose a session')
+                  : 'Sessions'}
+              </small>
               <strong>{s?.name || (active.length ? 'Select a session' : 'No open sessions')}</strong>
             </div>
-            <button className="primary" onClick={() => {
-              change(sessionPage)
-              onNavigate?.(sessionPage)
-            }}>{sessionPage === 'Scanner' ? 'Open scanner' : 'View sessions'}</button>
+            <button
+              className="primary"
+              onClick={() => {
+                change(sessionPage)
+                onNavigate?.(sessionPage)
+              }}
+            >
+              {tr(sessionPage === 'Scanner' ? 'Open scanner' : 'View sessions')}
+            </button>
           </section>
         )}
-        <Analytics rows={report} p={p} role={role} />
+        <Analytics tr={tr} rows={report} p={p} role={role} />
         {(!role.widgets || role.widgets.includes('trend')) && <Insights rows={report} p={p} />}
       </>
     ),
@@ -1084,7 +1115,9 @@ export function Tracker({
         )}
         {search}
         <div className="row between wrap rosterCount">
-          <small role="status">{filtered.length} of {roster.length} members</small>
+          <small role="status">
+            {filtered.length} of {roster.length} members
+          </small>
           {q && <button onClick={() => Q('')}>Clear search</button>}
         </div>
         {(can('edit') || can('archive')) && (
@@ -1376,9 +1409,18 @@ export function Tracker({
     Reports: () => (
       <div className="card stack">
         <section className="reportSummary" aria-label="Filtered totals">
-          <div><small>Records</small><strong>{report.length.toLocaleString()}</strong></div>
-          <div><small>Members</small><strong>{new Set(report.map(r => r.student)).size.toLocaleString()}</strong></div>
-          <div><small>Sessions</small><strong>{new Set(report.map(r => r.sid)).size.toLocaleString()}</strong></div>
+          <div>
+            <small>{tr('Records')}</small>
+            <strong>{report.length.toLocaleString()}</strong>
+          </div>
+          <div>
+            <small>{tr('Members')}</small>
+            <strong>{new Set(report.map((r) => r.student)).size.toLocaleString()}</strong>
+          </div>
+          <div>
+            <small>{tr('Sessions')}</small>
+            <strong>{new Set(report.map((r) => r.sid)).size.toLocaleString()}</strong>
+          </div>
         </section>
         <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
         <div className="row wrap reportActions">
@@ -1463,111 +1505,113 @@ export function Tracker({
               </button>
             </>
           )}
-
         </div>
         <details className="noprint reportToolbox">
-          <summary>Report tools and layouts</summary>
+          <summary>{tr('Report tools and layouts')}</summary>
           <div className="stack">
-        {owner && (
-          <details className="noprint">
-            <summary>Import attendance history</summary>
-            <p>
-              Import the roster first. Use up to 500 rows, keeping each session in a single file. Dates
-              use YYYY-MM-DD and times use HH:MM. Existing sessions cannot be overwritten.
-            </p>
-            <button
-              onClick={() =>
-                save('History.csv', 'id,day,session,status,arrival,departure\n', 'text/csv')
-              }
-            >
-              History template
-            </button>
-            <input
-              aria-label="Historical attendance CSV"
-              type="file"
-              accept=".csv"
-              onChange={(e) => {
-                const file = e.target.files[0]
-                e.target.value = ''
-                if (!file) return
-                task(async () => {
-                  check(file.size <= 500000, 'Choose a smaller file.')
-                  const d = Papa.parse(await file.text(), {
-                    header: true,
-                    skipEmptyLines: 'greedy',
-                    transformHeader: (h) => {
-                      const k = h.trim().toLowerCase()
-                      return (
-                        new Map([
-                          ['date', 'day'],
-                          ['member id', 'id'],
-                          ['member number', 'id'],
-                          ['member name', 'name'],
-                          ['student id', 'id'],
-                          ['student', 'id'],
-                          ['time in', 'arrival'],
-                          ['time out', 'departure'],
-                        ]).get(k) || k
-                      )
-                    },
-                    transform: (v) => v.trim(),
-                  })
-                  check(
-                    !d.errors.length && d.data.length && d.data.length <= 500,
-                    'Check file format and row count.',
-                  )
-                  if (
-                    await askUser.confirm('Import ' + d.data.length + ' rows as finalized attendance?')
-                  ) {
-                    const r = await api({ action: 'historyImport', rows: d.data })
-                    M(r.message)
-                    reload()
+            {owner && (
+              <details className="noprint">
+                <summary>Import attendance history</summary>
+                <p>
+                  Import the roster first. Use up to 500 rows, keeping each session in a single file.
+                  Dates use YYYY-MM-DD and times use HH:MM. Existing sessions cannot be overwritten.
+                </p>
+                <button
+                  onClick={() =>
+                    save('History.csv', 'id,day,session,status,arrival,departure\n', 'text/csv')
                   }
-                })
-              }}
+                >
+                  History template
+                </button>
+                <input
+                  aria-label="Historical attendance CSV"
+                  type="file"
+                  accept=".csv"
+                  onChange={(e) => {
+                    const file = e.target.files[0]
+                    e.target.value = ''
+                    if (!file) return
+                    task(async () => {
+                      check(file.size <= 500000, 'Choose a smaller file.')
+                      const d = Papa.parse(await file.text(), {
+                        header: true,
+                        skipEmptyLines: 'greedy',
+                        transformHeader: (h) => {
+                          const k = h.trim().toLowerCase()
+                          return (
+                            new Map([
+                              ['date', 'day'],
+                              ['member id', 'id'],
+                              ['member number', 'id'],
+                              ['member name', 'name'],
+                              ['student id', 'id'],
+                              ['student', 'id'],
+                              ['time in', 'arrival'],
+                              ['time out', 'departure'],
+                            ]).get(k) || k
+                          )
+                        },
+                        transform: (v) => v.trim(),
+                      })
+                      check(
+                        !d.errors.length && d.data.length && d.data.length <= 500,
+                        'Check file format and row count.',
+                      )
+                      if (
+                        await askUser.confirm(
+                          'Import ' + d.data.length + ' rows as finalized attendance?',
+                        )
+                      ) {
+                        const r = await api({ action: 'historyImport', rows: d.data })
+                        M(r.message)
+                        reload()
+                      }
+                    })
+                  }}
+                />
+              </details>
+            )}
+            <SavedReports scope={p.id + state.uid} op={op} apply={setOp} />
+            <PaperSheet
+              students={students}
+              group={filter}
+              title={p.title}
+              authorize={can('csv') && (() => api({ action: 'report', from, to, export: true }))}
             />
-          </details>
-        )}
-        <SavedReports scope={p.id + state.uid} op={op} apply={setOp} />
-        <PaperSheet
-          students={students}
-          group={filter}
-          title={p.title}
-          authorize={can('csv') && (() => api({ action: 'report', from, to, export: true }))}
-        />
-        <Digest rows={report} p={p} />
-        {can('csv') && p.hosted && !preview && (
-          <Sheets
-            scope={p.id + state.uid}
-            load={async () => {
-              const data = narrow(await allRows(api, { action: 'report', from, to, export: true }))
-              check(data.length, 'No rows in range')
-              return [
-                visibleCols.map((k) => columns[k]),
-                ...data.map((x) => visibleCols.map((k) => x[k])),
-              ]
-            }}
-          />
-        )}
-        {owner && p.hosted && !preview && (
-          <EmailReport
-            members={state.family}
-            load={async (student, account) => {
-              const current = await api({ action: 'state' })
-              check(
-                current.family?.some((x) => x.student === student && x.account === account),
-                'Access changed',
-              )
-              return narrow(await allRows(api, { action: 'report', from, to, export: true })).filter(
-                (x) => x.student === student,
-              )
-            }}
-          />
-        )}
+            <Digest rows={report} p={p} />
+            {can('csv') && p.hosted && !preview && (
+              <Sheets
+                scope={p.id + state.uid}
+                load={async () => {
+                  const data = narrow(await allRows(api, { action: 'report', from, to, export: true }))
+                  check(data.length, 'No rows in range')
+                  return [
+                    visibleCols.map((k) => columns[k]),
+                    ...data.map((x) => visibleCols.map((k) => x[k])),
+                  ]
+                }}
+              />
+            )}
+            {owner && p.hosted && !preview && (
+              <EmailReport
+                members={state.family}
+                load={async (student, account) => {
+                  const current = await api({ action: 'state' })
+                  check(
+                    current.family?.some((x) => x.student === student && x.account === account),
+                    'Access changed',
+                  )
+                  return narrow(await allRows(api, { action: 'report', from, to, export: true })).filter(
+                    (x) => x.student === student,
+                  )
+                }}
+              />
+            )}
           </div>
         </details>
         {!report.length && <p role="status">No matching records. Check the dates and filters.</p>}
-        <Table key={JSON.stringify([q,filter,from,to,op.session,op.year,op.status])}
+        <Table
+          key={JSON.stringify([q, filter, from, to, op.session, op.year, op.status])}
           headers={[...visibleCols.map((k) => columns[k]), '']}
           rows={report.map((x) => [
             ...visibleCols.map((k) =>
@@ -1630,29 +1674,53 @@ export function Tracker({
     Team: () => (
       <div className="card stack directory">
         <div className="row between wrap">
-          <h2>Staff access</h2>
-        {can('invite') && (
-          <button className="primary" onClick={() => open('Invite staff', invite())}>
-            Invite staff
-          </button>
-        )}
+          <h2>{tr('Staff access')}</h2>
+          {can('invite') && (
+            <button className="primary" onClick={() => open('Invite staff', invite())}>
+              Invite staff
+            </button>
+          )}
         </div>
         <div className="directoryTools">
-          <label className="field">Find staff
-            <input type="search" autoComplete="off" placeholder="Email or role…" value={staffSearch} onChange={e=>setStaffSearch(e.target.value)} />
+          <label className="field">
+            {tr('Find staff')}
+            <input
+              type="search"
+              autoComplete="off"
+              placeholder="Email or role…"
+              value={staffSearch}
+              onChange={(e) => setStaffSearch(e.target.value)}
+            />
           </label>
-          <label className="field">Filter by role
-            <select value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}>
-              <option value="">All roles</option>
-              {staffRoles.map(id=><option key={id} value={id}>{roleLabel(id)}</option>)}
+          <label className="field">
+            {tr('Filter by role')}
+            <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+              <option value="">{tr('All roles')}</option>
+              {staffRoles.map((id) => (
+                <option key={id} value={id}>
+                  {roleLabel(id)}
+                </option>
+              ))}
             </select>
           </label>
         </div>
         <div className="row between wrap">
-          <small role="status">{directory.length} of {staff.length} staff accounts</small>
-          {(staffSearch || roleFilter) && <button onClick={()=>{setStaffSearch('');setRoleFilter('')}}>Clear staff filters</button>}
+          <small role="status">
+            {directory.length} of {staff.length} staff accounts
+          </small>
+          {(staffSearch || roleFilter) && (
+            <button
+              onClick={() => {
+                setStaffSearch('')
+                setRoleFilter('')
+              }}
+            >
+              {tr('Clear staff filters')}
+            </button>
+          )}
         </div>
-        <Table key={JSON.stringify([staffSearch,roleFilter])}
+        <Table
+          key={JSON.stringify([staffSearch, roleFilter])}
           headers={['Staff', 'Role', ...(grouped ? ['Groups'] : []), '']}
           rows={directory.map((x) => [
             x.email,
@@ -1697,7 +1765,7 @@ export function Tracker({
             ) : null,
           ])}
         />
-        <h2>Pending invitations</h2>
+        <h2>{tr('Pending invitations')}</h2>
         {!state.invites.length && <small>No outstanding invitations.</small>}
         {state.invites.map((x) => (
           <div key={x.email} className="row between">
@@ -1709,12 +1777,23 @@ export function Tracker({
     ),
     Activity: () => (
       <div className="card stack">
-        <label className="field">Search activity
-          <input type="search" autoComplete="off" value={activityQuery} placeholder="Account, action or detail…" onChange={e => setActivityQuery(e.target.value)} />
+        <label className="field">
+          {tr('Search activity')}
+          <input
+            type="search"
+            autoComplete="off"
+            value={activityQuery}
+            placeholder="Account, action or detail…"
+            onChange={(e) => setActivityQuery(e.target.value)}
+          />
         </label>
         <div className="row between wrap">
-          <small role="status">{events.length} of {state.logs.length} events</small>
-          {activityQuery && <button onClick={()=>setActivityQuery('')}>Clear activity search</button>}
+          <small role="status">
+            {events.length} of {state.logs.length} events
+          </small>
+          {activityQuery && (
+            <button onClick={() => setActivityQuery('')}>{tr('Clear activity search')}</button>
+          )}
         </div>
         <details>
           <summary>Before and after</summary>
@@ -1726,7 +1805,8 @@ export function Tracker({
               </p>
             ))}
         </details>
-        <Table key={activityQuery}
+        <Table
+          key={activityQuery}
           headers={['Time', 'Account', 'Action', 'Detail']}
           rows={events.map((x) => [new Date(x.t).toLocaleString(), x.actor, x.action, x.detail])}
         />
