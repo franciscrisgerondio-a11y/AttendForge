@@ -1361,8 +1361,15 @@ export class Hub extends DurableObject {
           }
           this.claimIndex = null
         }
-        this.q('INSERT OR IGNORE INTO spaceSamples VALUES(?,?)', day(), this.ctx.storage.sql.databaseSize)
-        this.q('DELETE FROM spaceSamples WHERE day<?', new Date(at - 30 * dayMs).toISOString().slice(0, 10))
+        this.q(
+          'INSERT OR IGNORE INTO spaceSamples VALUES(?,?)',
+          day(),
+          this.ctx.storage.sql.databaseSize,
+        )
+        this.q(
+          'DELETE FROM spaceSamples WHERE day<?',
+          new Date(at - 30 * dayMs).toISOString().slice(0, 10),
+        )
       }
       this.set('heartbeat', { at, alerts })
       const previous = this.one(
@@ -1375,7 +1382,8 @@ export class Hub extends DurableObject {
           'Scheduled maintenance',
           alerts.length ? 'Check required' : 'OK',
         )
-      if (!previous || at - previous.t >= 3600000) this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
+      if (!previous || at - previous.t >= 3600000)
+        this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
       const measured = this.usage()
       if (previousWriteCount !== null) {
         const old = this.maintenanceCost
