@@ -2795,3 +2795,35 @@ dialog:has(.searchPanel) {
   :is(.afSpace,.builder,.editor11) textarea { font-size: 16px; }
   .afDrawer { overscroll-behavior: contain; }
 }
+
+/* Native control semantics survive the visual switch treatment. */
+@media (forced-colors: none) {
+  :is(.builder,.editor11,.afSpace,.track) label.toggle > input[type=checkbox] {
+    appearance: none;
+    width: 36px;
+    height: 22px;
+    min-height: 22px;
+    border-radius: 20px;
+    background: var(--muted);
+    border: 1px solid transparent;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    box-shadow: none;
+  }
+  :is(.builder,.editor11,.afSpace,.track) label.toggle > input[type=checkbox]:checked {
+    background: var(--accent);
+  }
+  .toggle input[type=checkbox]::before {
+    content: '';
+    display: block;
+    background: white;
+    width: 16px;
+    height: 16px;
+    border-radius: 100%;
+    box-shadow: 0 1px 3px #102d2940;
+  }
+  .toggle input[type=checkbox]:checked::before { transform: translateX(14px); }
+  .toggle input[type=checkbox]:disabled { opacity: .55; cursor: not-allowed; }
+}
