@@ -2510,3 +2510,7 @@ body:has(.editor11) {
 .mediaDesk input {max-width:100%;min-width:0}
 .mediaDesk .org img {width:44px;height:44px;object-fit:contain}
 .mediaDesk .row button[aria-pressed=true]{background:#006856;color:white}
+.timingRack .stack {padding-top:12px}
+.timingRack input[type=range] {accent-color:#006856;width:100%;min-height:28px;cursor:pointer}
+.timingRack label {font-variant-numeric:tabular-nums}
+.motionDesk .profileGrid {max-height:256px;overflow:auto;padding:4px}
