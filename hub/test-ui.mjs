@@ -148,7 +148,7 @@ export async function test(mf, origin, token, request) {
   }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
-    if (process.env.MAIL_TEST || process.env.MEMBERGROUPS || process.env.THEME_SWITCH) {
+    if (process.env.PASS_TEST || process.env.MEMBERGROUPS || process.env.THEME_SWITCH) {
       const { data, error } = await request({
         action: 'publish',
         project: {
@@ -166,51 +166,87 @@ export async function test(mf, origin, token, request) {
       assert.equal((await state()).defaultGroup, 'Gold')
       await p.goto(url + '#t=' + tid)
       await see('My trackers')
-      if (process.env.MAIL_TEST) {
-        const messages = []
-        await p.route('https://gmail.googleapis.com/**', async (route) => {
-          messages.push(Buffer.from(route.request().postDataJSON().raw, 'base64url').toString())
-          await route.fulfill({ json: { id: 'fake' } })
-        })
-        await p.evaluate(() => (window.afHosted.grant = async () => 'mock'))
+      if (process.env.PASS_TEST) {
         await click('Members')
         await p
           .locator('input[accept=".csv"]')
           .first()
           .setInputFiles({
-            name: 'mail.csv',
+            name: 'portal.csv',
             mimeType: 'text/csv',
             buffer: Buffer.from(
-              'Member ID,Member Name,Email,Group\n001,Alex Li,alex@example.org,Gold\n002,Jo Lee,jo@example.org,Blue\n003,No Address,,Blue',
+              'Member ID,Member Name,Email,Group\n001,Alex Li,guest@example.org,Gold\n002,Jo Lee,other@example.org,Blue\n003,No Address,,Blue',
             ),
           })
         await click('Save', p.locator('dialog[open]'))
-        await click('Email QR codes')
-        const dialog = p.locator('dialog.qrMail')
-        await click('Customize message', dialog)
-        await dialog.locator('textarea').fill('Hello {{Name}}')
-        await click('Save template', dialog)
-        await see('Template saved.')
-        for (const width of [390, 1440]) {
-          await p.setViewportSize({ width, height: 844 })
-          await p.frameLocator('iframe[title="Email preview"]').getByText('Hello Alex Li').waitFor()
-          assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
-          if (process.env.PROOF)
-            await p.screenshot({ path: process.env.PROOF + '/QR-mail-' + width + '.png' })
+        await click('Share QR portal')
+        const dialog = p.locator('dialog.passPanel')
+        await dialog.locator('textarea').fill('Welcome, {{FirstName}}!')
+        await click('Enable portal', dialog)
+        const link = await dialog.getByLabel('Portal link').inputValue()
+        const key = new URLSearchParams(new URL(link).hash.slice(1)).get('pass')
+        const claim = (account = 'guest@example.org') =>
+          request({ tid, action: 'claimPass', key, student: '002', email: 'other@example.org' }, account)
+        assert.ok((await claim('unknown@example.org')).error)
+        assert.ok((await request({ tid, action: 'managePass', op: 'load' }, 'guest@example.org')).error)
+        assert.ok((await request({ tid, action: 'state' }, 'guest@example.org')).error)
+        assert.ok((await request({ tid, action: 'qrMail', op: 'load' })).error)
+        async function download(page, label) {
+          const event = page.waitForEvent('download')
+          await click(label, page)
+          const file = await event
+          const { PNG } = await import('pngjs')
+          const jsQR = (await import('jsqr')).default
+          const { width, height, data } = PNG.sync.read(readFileSync(await file.path()))
+          return jsQR(new Uint8ClampedArray(data), width, height)?.data
         }
-        await click('Review emails', dialog)
-        await click('Send sample to myself', dialog)
-        await see(/Sample sent to/)
-        await click('Send all 2 emails', dialog)
-        await see(/Sent 2 · Remaining 0/)
-        await click('Finish batch', dialog)
-        await see('Customize message')
-        assert.deepEqual(
-          messages.map((x) => x.split('\r')[0]),
-          ['To: owner@example.org', 'To: alex@example.org', 'To: jo@example.org'],
-        )
+        assert.equal(await download(p, 'Download poster'), link)
+        const roster = (await state()).students
+        const first = roster.find((x) => x.id === '001'),
+          second = roster.find((x) => x.id === '002')
+        await g.goto(link)
+        await see('Welcome, Alex!', g)
+        assert.equal(await download(g, 'Download PNG'), first.qr)
+        for (const width of [390, 768, 1440]) {
+          await g.setViewportSize({ width, height: 844 })
+          assert.ok(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+          if (process.env.PROOF)
+            await g.screenshot({ path: process.env.PROOF + '/Portal-' + width + '.png' })
+        }
+        await g.emulateMedia({ media: 'print' })
+        assert.ok(await g.locator('.pass').isVisible())
+        assert.ok(!(await g.getByText('Download PNG').isVisible()))
+        await g.emulateMedia({ media: 'screen' })
+        await click('Refresh status', dialog)
+        await see('1 of 2 eligible members claimed')
+        if (process.env.PROOF) await p.screenshot({ path: process.env.PROOF + '/Portal-owner.png' })
+        assert.equal((await claim('other@example.org')).data.member.qr, second.qr)
+        const result = await claim()
+        assert.equal(result.data.member.qr, first.qr)
+        assert.ok(!JSON.stringify(result).includes(second.qr))
+        assert.ok(!JSON.stringify(result).includes('other@example.org'))
+        await click('Block', dialog)
+        await see('Allow')
+        assert.ok((await claim()).error)
+        await click('Allow', dialog)
+        await see('2 of 2 eligible members claimed')
+        assert.ok((await request({ tid, action: 'rotate', id: first.id })).data)
+        const replaced = (await claim()).data.member.qr
+        assert.notEqual(replaced, first.qr)
+        await click('Refresh pass', g)
+        await see('Welcome, Alex!', g)
+        assert.equal(await download(g, 'Download PNG'), replaced)
+        p.once('dialog', (d) => d.accept())
+        await click('Disable portal', dialog)
+        await see('Enable portal')
+        assert.ok((await claim()).error)
+        await click('Enable portal', dialog)
+        assert.notEqual(await dialog.getByLabel('Portal link').inputValue(), link)
+        assert.ok((await claim()).error)
         assert.deepEqual(errors, [])
-        console.log('Hosted CSV, desktop and mobile previews, test message, batch and history passed.')
+        console.log(
+          'Hosted CSV, verified member isolation, poster and card decoding, print, claim status, revocation and rotation passed.',
+        )
         return
       }
       if (process.env.THEME_SWITCH) {
