@@ -68,7 +68,7 @@ export function MotionSample({ kind }) {
     case 'Forms':
       return (
         <label className="field">
-          <span>Student name</span>
+          <span>Member name</span>
           <input data-fx-target readOnly value="Mia Santos" />
         </label>
       )
@@ -101,7 +101,7 @@ export function MotionSample({ kind }) {
     case 'Dialogs':
       return (
         <div className="card sampleDialog" data-fx-target>
-          <h3>Add student</h3>
+          <h3>Add member</h3>
           <small>Grade 10 · East</small>
         </div>
       )
@@ -109,7 +109,7 @@ export function MotionSample({ kind }) {
       return (
         <div className="miniPage" data-fx-target>
           <strong>Overview</strong>
-          <div>28 students present</div>
+          <div>28 members present</div>
         </div>
       )
   }

@@ -62,8 +62,8 @@ export function Tools({ d, device, resize }) {
       <div className="directorRow">
         <select aria-label="Preview screen" value={d.view} onChange={(e) => d.show(e.target.value)}>
           {screens.map((v) => (
-            <option key={v} disabled={!d.permitted(v)}>
-              {v}
+            <option key={v} value={v} disabled={!d.permitted(v)}>
+              {v === 'Students' ? 'Members' : v}
             </option>
           ))}
         </select>
@@ -88,8 +88,8 @@ export function Tools({ d, device, resize }) {
             onChange={(e) => d.move({ scenario: e.target.value, view: scenes[e.target.value] })}
           >
             {Object.entries(scenes).map(([k, v]) => (
-              <option key={k} disabled={!d.permitted(v)}>
-                {k}
+              <option key={k} value={k} disabled={!d.permitted(v)}>
+                {k === 'Student form' ? 'Member form' : k}
               </option>
             ))}
           </select>
@@ -143,8 +143,8 @@ function SampleState({ p, scene }) {
   if (scene === 'Student form')
     return (
       <div className="card sampleDialog stack">
-        <h2>Add student</h2>
-        <Field label="Student name" value="Mia Santos" onChange={() => {}} />
+        <h2>Add member</h2>
+        <Field label="Member name" value="Mia Santos" onChange={() => {}} />
         <Field label="Group" value={p.groups[0]} options={p.groups} onChange={() => {}} />
         <button className="primary">Save sample</button>
       </div>
@@ -281,7 +281,7 @@ export function PreviewScene({ p, d, api, exit }) {
     p = {
       ...p,
       school: 'International School for Environmental Science, Mathematics and Creative Technology',
-      title: 'Community attendance and student registration',
+      title: 'Community attendance and member registration',
     }
   return <Scene p={{ ...p, replay: d?.replay, replayKind: d?.replayKind }} d={d} api={api} exit={exit} />
 }
