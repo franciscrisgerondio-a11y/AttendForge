@@ -663,7 +663,7 @@ export function Tracker({
     let alive = true
     if (!state?.role || !can('records')) A([])
     if ((page === 'Overview' || page === 'Reports') && from && to && from <= to && can('records'))
-      allRows(api, { action: 'report', from, to })
+      allRows(api, { action: 'report', from, to }, () => alive)
         .then((r) => {
           if (alive) A(r)
         })
@@ -784,7 +784,8 @@ export function Tracker({
     can('sessions') &&
     can('scan')
   const showGroup = grouped || rows.some((x) => x.g && x.g !== 'Everyone')
-  const visibleCols = op.cols.filter((k) => showGroup || k !== 'g')
+  const visibleCols = op.cols.filter((k) => Object.hasOwn(columns, k) && (showGroup || k !== 'g'))
+  if (!visibleCols.length) visibleCols.push('student')
   const pick = (
     <label className="field">
       <span>Open session</span>
@@ -1479,22 +1480,10 @@ export function Tracker({
     ),
     Reports: () => (
       <div className="card stack">
-        <section className="reportSummary" aria-label="Filtered totals">
-          <div>
-            <small>{tr('Records')}</small>
-            <strong>{report.length.toLocaleString()}</strong>
-          </div>
-          <div>
-            <small>{tr('Members')}</small>
-            <strong>{new Set(report.map((r) => r.student)).size.toLocaleString()}</strong>
-          </div>
-          <div>
-            <small>{tr('Sessions')}</small>
-            <strong>{new Set(report.map((r) => r.sid)).size.toLocaleString()}</strong>
-          </div>
-        </section>
+        <ReportSummary {...{ tr, report, p, from, to, filter, q, op, connection }} />
+        <SavedReports key={p.id + state.uid} scope={p.id + state.uid} op={op} apply={setOp} />
         <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
-        <div className="row wrap reportActions">
+        <div className="row wrap reportActions noprint">
           {owner && can('csv') && p.hosted && !preview && (
             <ShareReport
               key={JSON.stringify([p.id, state.uid, from, to, filter, q, op, state.revision])}
@@ -1516,85 +1505,21 @@ export function Tracker({
             />
           )}
           {can('csv') && (
-            <>
-              <button
-                className="primary"
-                onClick={() =>
-                  task(async () => {
-                    const d = narrow(await allRows(api, { action: 'report', from, to, export: true }))
-                    check(d.length, 'No rows in range')
-                    await toFile(
-                      d.map((row) => Object.fromEntries(visibleCols.map((k) => [columns[k], row[k]]))),
-                    )
-                  })
-                }
-              >
-                <Download /> {tr('Export CSV')}
-              </button>
-              <button
-                onClick={() =>
-                  task(async () => {
-                    const data = narrow(await allRows(api, { action: 'report', from, to, export: true }))
-                    check(data.length, 'No rows in range')
-                    await save(
-                      'Attendance.xlsx',
-                      await workbook([
-                        visibleCols.map((k) => columns[k]),
-                        ...data.map((x) => visibleCols.map((k) => x[k])),
-                      ]),
-                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                    )
-                  })
-                }
-              >
-                Export Excel
-              </button>
-              {['student', ...(showGroup ? ['g'] : []), 'session'].map((key) => (
-                <button
-                  key={key}
-                  onClick={() =>
-                    task(async () => {
-                      const rows = narrow(
-                        await allRows(api, { action: 'report', from, to, export: true }),
-                      )
-                      check(rows.length, 'No records in range')
-                      await toFile(
-                        Object.entries(Object.groupBy(rows, (r) => r[key])).map(([k, list]) => {
-                          const s = summary(list, p.excused)
-                          return {
-                            [columns[key]]: k,
-                            ...(key === 'student' ? { Name: list[0].name } : {}),
-                            Sessions: list.length,
-                            Eligible: s.total,
-                            Present: s.present,
-                            Late: s.late,
-                            Absent: s.absent,
-                            Excused: s.exc,
-                            'Half days': list.filter((x) => x.status === 'Half day').length,
-                            'Early exits': list.filter((x) => x.status === 'Early departure').length,
-                            'Rate %': s.rate ?? '',
-                            Minutes: list.reduce((a, x) => a + (x.minutes || 0), 0),
-                          }
-                        }),
-                      )
-                    })
-                  }
-                >
-                  {key === 'student' ? 'Member' : columns[key]} totals CSV
-                </button>
-              ))}
-              <button
-                onClick={() =>
-                  task(async () => {
-                    await api({ action: 'report', from, to, export: true })
-                    if (window.AttendForgeFiles) window.AttendForgeFiles.print()
-                    else window.print()
-                  })
-                }
-              >
-                <Printer /> Print / PDF
-              </button>
-            </>
+            <ReportExport
+              key={JSON.stringify([
+                p.id,
+                state.uid,
+                from,
+                to,
+                filter,
+                q,
+                op,
+                state.revision,
+                connection?.count,
+                connection?.offline,
+              ])}
+              {...{ tr, Table, p, report, api, from, to, narrow, visibleCols, showGroup, connection }}
+            />
           )}
         </div>
         <details className="noprint reportToolbox">
@@ -1662,7 +1587,7 @@ export function Tracker({
                 />
               </details>
             )}
-            <SavedReports scope={p.id + state.uid} op={op} apply={setOp} />
+
             <PaperSheet
               students={students}
               group={filter}
