@@ -210,7 +210,10 @@ export async function test(mf, origin, token, request) {
     }
     if (process.env.BADGECAM) {
       const { examples } = await import('../tests/bar-patterns.js')
-      const [, student, bars] = examples[0]
+      const [, defaultStudent, bars] = examples[0]
+      const photo = process.env.BADGE_PHOTO
+      const student = photo ? process.env.EXPECTED_BADGE : defaultStudent
+      assert.ok(student)
       const { data, error } = await request({
         action: 'publish',
         project: { ...initial(), studio: defaultStudio(), shared: true, scheduleEnabled: false },
@@ -248,10 +251,39 @@ export async function test(mf, origin, token, request) {
       await p.goto(url + '#t=' + tid)
       await see('Start camera')
       await p.context().setOffline(true)
-      await click('Start camera')
-      await see(/1 pending/)
-      await p.waitForTimeout(1250)
-      await click('Stop camera')
+      if (photo) {
+        const { readFileSync } = await import('node:fs')
+        const jpeg = await p.evaluate(
+          async (url) => {
+            const im = new Image()
+            im.src = url
+            await im.decode()
+            const c = document.createElement('canvas')
+            c.width = 420
+            c.height = 560
+            const g = c.getContext('2d')
+            g.filter = 'grayscale(1)'
+            g.drawImage(im, 0, 0, 420, 560)
+            return c.toDataURL('image/jpeg', 0.8).split(',')[1]
+          },
+          'data:image/webp;base64,' + readFileSync(photo).toString('base64'),
+        )
+        await click('Barcode')
+        await p
+          .locator('input[accept="image/*"]')
+          .first()
+          .setInputFiles({
+            name: 'badge.jpg',
+            mimeType: 'image/jpeg',
+            buffer: Buffer.from(jpeg, 'base64'),
+          })
+        await see(/1 pending/)
+      } else {
+        await click('Start camera')
+        await see(/1 pending/)
+        await p.waitForTimeout(1250)
+        await click('Stop camera')
+      }
       await p.context().setOffline(false)
       await p.locator('.afPending').waitFor({ state: 'detached' })
       const day = (await request({ tid, action: 'state' })).data.sessions[0].day
@@ -262,7 +294,8 @@ export async function test(mf, origin, token, request) {
       )
       assert.deepEqual(errors, [])
       console.log(
-        'PASS shared camera, offline barcode, exact roster ID despite QR collision, single mark and sync',
+        (photo ? 'PASS shared grayscale upload' : 'PASS shared camera') +
+          ', offline barcode, exact roster ID despite QR collision, single mark and sync',
       )
       return
     }
