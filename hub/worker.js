@@ -279,12 +279,21 @@ export class Hub extends DurableObject {
   }
   init() {
     if (this.initialized) return
+    this.q('CREATE TABLE IF NOT EXISTS claim_pages(seq INTEGER PRIMARY KEY,items TEXT)')
+    this.q(
+      'CREATE TABLE IF NOT EXISTS activity(seq INTEGER PRIMARY KEY,base TEXT,token TEXT,t INTEGER,logs TEXT,keys TEXT)',
+    )
+    this.compact = !this.one(
+      "SELECT 1 FROM sqlite_master WHERE name='marks' AND sql NOT LIKE '%WITHOUT ROWID%'",
+    )
     for (const sql of [...schema, ...mailSchema, ...passSchema]) {
       if (/CREATE INDEX IF NOT EXISTS (auditDate|receiptTime|studentGroup) /.test(sql)) continue
       // No backup cursor uses these tables. Keep legacy data and primary keys intact.
       this.q(
         sql +
-          (/CREATE TABLE IF NOT EXISTS (receipts|qr_contacts|pass_access)\(/.test(sql)
+          (/CREATE TABLE IF NOT EXISTS (receipts|qr_contacts|pass_access|students|enrollments|profiles|marks)\(/.test(
+            sql,
+          )
             ? ' WITHOUT ROWID'
             : ''),
       )
