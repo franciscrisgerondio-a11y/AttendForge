@@ -532,6 +532,7 @@ export function sharedStore(uid, route, network, active, notify) {
             g,
             active,
             qr,
+            ...(prior.contactEmail !== undefined ? { contactEmail: prior.contactEmail } : {}),
             extra: s.role.perm.includes('attributes') ? extra : undefined,
           }
         }
