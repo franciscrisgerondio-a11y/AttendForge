@@ -370,6 +370,10 @@ function Manage({ p, api, done, editDesign, remove }) {
 export function HubPortal({ hash, create, Editor }) {
   const query = new URLSearchParams(hash.slice(1)),
     tid = query.get('t')
+  const portalBrand = usePortalBrand(query)
+  const [activeArea, setArea] = useState('Overview')
+  const defaultBrand = useMemo(() => initial(), [])
+  const Gate = portalBrand ? PortalFrame : 'div'
   const [user, U] = useState(null),
     [ready, R] = useState(false),
     [list, L] = useState(null),
@@ -380,6 +384,8 @@ export function HubPortal({ hash, create, Editor }) {
     [offline, O] = useState(false)
   // Resolve a custom address once, then bind the open session to its immutable ID.
   const colorMode = useMode(p || { id: 'workspace', mode: 'Light' })
+  const barProject = p ? inMode(p, colorMode[0]) : portalBrand || defaultBrand
+  const barProps = usePortalVisual(barProject, p ? activeArea : 'Sign in')
   const [center, showCenter] = useState(false)
   const syncing = React.useRef(false)
   const [sync, setSync] = useState({ offline: !navigator.onLine, count: 0 })
@@ -604,6 +610,7 @@ export function HubPortal({ hash, create, Editor }) {
   if (query.has('guest') && query.has('pass') && user)
     return (
       <PersonalPass
+        portalBrand={portalBrand}
         key={user.uid}
         email={user.email}
         logout={logout}
@@ -626,24 +633,51 @@ export function HubPortal({ hash, create, Editor }) {
     )
   return (
     <>
-      <header className={'hubBar ' + colorMode[0]}>
-        <button onClick={() => (location.hash = tid ? 'shared' : '')}>
+      <header
+        {...barProps}
+        className={
+          'hubBar ' +
+          (p || portalBrand ? barProject.mode + ' afBranded ' + barProject.buttons : colorMode[0])
+        }
+      >
+        <BarAction
+          kind="afBack"
+          label={tid ? 'My trackers' : 'Home'}
+          short="Back"
+          onClick={() => (location.hash = tid ? 'shared' : '')}
+        >
           <ArrowLeft />
-          {tid ? 'My trackers' : 'Home'}
-        </button>
+        </BarAction>
         {p && (
-          <button onClick={() => D(true)}>
+          <BarAction
+            kind="afShare"
+            label={p.owner ? 'Share & manage' : 'Share'}
+            short="Share"
+            onClick={() => D(true)}
+          >
             <Share2 />
-            {p.owner ? 'Share & manage' : 'Share'}
-          </button>
+          </BarAction>
+        )}
+        {p && (
+          <BarAction kind="afSync" label="Sync Center" short="Sync" onClick={() => showCenter(true)}>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 4v6h-6M4 20v-6h6M4 9a8.5 8.5 0 0 1 16 1M20 15a8.5 8.5 0 0 1-16-1" />
+            </svg>
+          </BarAction>
         )}
         {user && (
-          <button onClick={logout}>
+          <BarAction kind="afExit" label="Sign out" short="Sign out" onClick={logout}>
             <LogOut />
-            Sign out
-          </button>
+          </BarAction>
         )}
-        {p && <button onClick={() => showCenter(true)}>Sync Center</button>}
       </header>
       {center && p && (
         <SyncCenter
@@ -701,6 +735,7 @@ export function HubPortal({ hash, create, Editor }) {
       )}
       {p && !p.paused ? (
         <Tracker
+          reportArea={setArea}
           colorMode={colorMode}
           key={tid}
           connection={sync}
@@ -716,9 +751,16 @@ export function HubPortal({ hash, create, Editor }) {
           }}
         />
       ) : (
-        <div className="hubPage stack">
+        <Gate
+          {...(portalBrand ? { project: portalBrand } : {})}
+          className={'hubPage stack' + (query.has('guest') && query.has('pass') ? ' afClaim' : '')}
+        >
           <a href="#shared" className="afHomeLink" aria-label="AttendForge home">
-            <Mark />
+            {portalBrand?.logo ? (
+              <img src={portalBrand.logo} className="afOrgLogo" alt={portalBrand.title} />
+            ) : (
+              <Mark />
+            )}
           </a>
           <h1>
             {query.has('guest')
@@ -769,7 +811,7 @@ export function HubPortal({ hash, create, Editor }) {
               Open prepared offline scanner
             </button>
           )}
-        </div>
+        </Gate>
       )}
       {manage && p && (
         <Modal
