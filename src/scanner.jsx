@@ -2,11 +2,17 @@ import { askUser } from './ask.js'
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
 import { Camera, ImageUp, LockKeyhole, RefreshCw, Flashlight, ScanLine } from 'lucide-react'
-import { readBadge } from './id-barcode.js'
-import jsQR from 'jsqr'
+import { scanFramePixels } from './scan-frame.js'
 import { get, update } from 'idb-keyval'
 import { Field, Toggle, save } from './ui.jsx'
 import { check, clock, digest, id } from './model.js'
+const movement = {
+  left: ['←', 'Move the card left'],
+  right: ['→', 'Move the card right'],
+  up: ['↑', 'Move the card up'],
+  down: ['↓', 'Move the card down'],
+  back: ['↔', 'Move the card farther away'],
+}
 export function CameraBox({
   tr = (x) => x,
   manual = true,
@@ -70,6 +76,7 @@ export function CameraBox({
   const buffer = useRef(null),
     badgeBuffer = useRef(null)
   const [zoom, Z] = useState(null)
+  const [guide, showGuide] = useState('')
   function decode(source, w, h) {
     function frame(limit, ref = buffer) {
       const canvas = (ref.current ??= document.createElement('canvas'))
@@ -85,14 +92,15 @@ export function CameraBox({
       return ctx.getImageData(0, 0, width, height)
     }
     const image = frame(900)
-    const qr = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })?.data
-    if (qr) return { value: qr, barcode: false }
-    if (barcodes) {
-      const value = readBadge(Math.max(w, h) > 900 ? frame(2048, badgeBuffer) : image)
-      if (value) return { value, barcode: true }
-    }
+    return scanFramePixels(
+      image,
+      () => (Math.max(w, h) > 900 ? frame(2048, badgeBuffer) : image),
+      barcodes,
+      source === video.current,
+    )
   }
   useEffect(() => {
+    showGuide('')
     Z(null)
     setReady(false)
     light(false)
@@ -102,7 +110,17 @@ export function CameraBox({
     let stream,
       timer,
       stop = false,
-      absent = 0
+      absentSince = null,
+      previousHint = '',
+      visibleHint = ''
+    function guidance(hint, force = false) {
+      // Ignore a single shaky frame. Clear immediately on a confirmed read.
+      if ((force || hint === previousHint) && hint !== visibleHint) {
+        visibleHint = hint
+        showGuide(hint)
+      }
+      previousHint = hint
+    }
     async function play() {
       try {
         warn('')
@@ -153,11 +171,18 @@ export function CameraBox({
           if (!v.videoWidth || v.readyState < 2) return
           try {
             const hit = decode(v, v.videoWidth, v.videoHeight)
-            if (!hit) {
-              if (++absent >= (barcodes ? 11 : 3)) held.current = ''
+            if (!hit.value) {
+              guidance(hit.hint)
+              if (hit.hint) absentSince = null
+              else {
+                const now = performance.now()
+                absentSince ??= now
+                if (now - absentSince >= (barcodes ? 650 : 460)) held.current = ''
+              }
               return
             }
-            absent = 0
+            absentSince = null
+            guidance('', true)
             const key = (hit.barcode ? 'id:' : 'qr:') + hit.value
             if (key !== held.current) {
               held.current = key
@@ -168,8 +193,15 @@ export function CameraBox({
             warn('Video could not be read. Try the other camera or choose a QR image.')
           }
         }
-        timer = setInterval(scanFrame, barcodes ? 65 : 230)
-        scanFrame()
+        // Schedule after decoding so slow devices never queue frames.
+        function next() {
+          if (stop) return
+          const began = performance.now()
+          scanFrame()
+          const interval = barcodes ? (held.current ? 65 : 40) : 100
+          if (!stop) timer = setTimeout(next, Math.max(12, interval - (performance.now() - began)))
+        }
+        next()
       } catch (e) {
         if (!stop) {
           start(false)
@@ -181,7 +213,7 @@ export function CameraBox({
     play()
     return () => {
       stop = true
-      clearInterval(timer)
+      clearTimeout(timer)
       stream?.getTracks().forEach((t) => t.stop())
     }
   }, [front, active, device, paused, barcodes])
@@ -190,6 +222,18 @@ export function CameraBox({
       {(active || quick) && (
         <div className={'scanWindow' + (quick ? ' quickCamera' : '')}>
           {active && !paused && <video ref={video} muted playsInline autoPlay />}
+          {active && ready && !paused && barcodes && guide && (
+            <div
+              className="frameGuide"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              data-move={guide}
+            >
+              <span aria-hidden="true">{movement[guide][0]}</span>
+              <strong>{tr(movement[guide][1])}</strong>
+            </div>
+          )}
           {quick && (
             <>
               <div className="reticle" aria-hidden="true">
@@ -318,7 +362,8 @@ export function CameraBox({
                       })
                 let c = decode(pic, pic.width, pic.height)
                 pic.close?.()
-                if (c) cb.current(c.value, c.barcode ? 'Barcode' : 'Image')
+                if (c.value) cb.current(c.value, c.barcode ? 'Barcode' : 'Image')
+                else if (c.hint) notify(tr('Barcode cut off. Retake the photo with both ends visible.'))
                 else
                   notify(
                     barcodes
