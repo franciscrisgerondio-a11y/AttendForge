@@ -473,8 +473,17 @@ export class Hub extends DurableObject {
     this.directory()
     return this.q('SELECT tid FROM projects WHERE ready=1').map((x) => x.tid)
   }
-  init() {
+  init(inspection = false) {
     if (this.initialized) return
+    // Inspect a deployed tracker without even running the schema migration.
+    // The first normal operation can upgrade a legacy database atomically.
+    if (inspection && this.one("SELECT 1 FROM sqlite_master WHERE name='usage'")) {
+      const version = this.get('meter47')
+      this.oldMeter = version == null
+      this.legacyThrough = version ?? (this.one('SELECT max(day) d FROM usage').d || '')
+      return
+    }
+    this.oldMeter = false
     this.q('CREATE TABLE IF NOT EXISTS claim_pages(seq INTEGER PRIMARY KEY,items TEXT)')
     this.q(
       'CREATE TABLE IF NOT EXISTS activity(seq INTEGER PRIMARY KEY,base TEXT,token TEXT,t INTEGER,logs TEXT,keys TEXT)',
@@ -504,6 +513,18 @@ export class Hub extends DurableObject {
     )
     this.q('CREATE TABLE IF NOT EXISTS revocations (uid TEXT PRIMARY KEY, stamp INTEGER)')
     this.q('CREATE TABLE IF NOT EXISTS spaceSamples(day TEXT PRIMARY KEY,bytes INTEGER)')
+    this.legacyThrough = this.get('meter47')
+    if (this.legacyThrough == null) {
+      this.legacyThrough = this.one('SELECT max(day) d FROM usage').d || ''
+      this.ctx.storage.transactionSync(() => {
+        for (const table of ['activity', 'claim_pages']) {
+          if (!this.q('PRAGMA table_info(' + table + ')').some((x) => x.name === 'meter'))
+            this.q('ALTER TABLE ' + table + ' ADD COLUMN meter TEXT')
+        }
+        this.set('meter47', this.legacyThrough)
+        this.usage(0)
+      })
+    }
     this.initialized = true
   }
   current() {
