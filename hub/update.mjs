@@ -97,7 +97,7 @@ try {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   verify(
     same(settings, prior),
-    'Custom Worker configuration found. This updater accepts the standard 1.0.0 through 4.3.7 configuration only. No deployment made.',
+    'Custom Worker configuration found. This updater accepts the standard @OLDEST@ through @PREVIOUS@ configuration only. No deployment made.',
   )
   if (has('wrangler.json'))
     verify(
