@@ -291,7 +291,7 @@ export class Hub extends DurableObject {
       }),
     )
   }
-  summary(user) {
+  summary(user, includeBrand = false) {
     const uid = user.uid
     this.init()
     if (this.get('deleted')) return { deleted: true }
@@ -303,7 +303,13 @@ export class Hub extends DurableObject {
     return member &&
       (owner ||
         (!this.get('paused') && this.get('roles').some((x) => x.id === member.role && x.enabled)))
-      ? { tid: p.id, title: p.title, owner, paused: !!this.get('paused') }
+      ? {
+          tid: p.id,
+          title: p.title,
+          owner,
+          paused: !!this.get('paused'),
+          ...(includeBrand ? { brand: p.brand, logo: p.logo?.length <= 49152 ? p.logo : '' } : {}),
+        }
       : {}
   }
   authorize(u, meta) {
@@ -871,7 +877,10 @@ export default {
       }
       if (action === 'list' || action === 'account') {
         const results = await Promise.all(
-          access.projects.map(async ({ tid, slug }) => ({ ...(await hub(env, tid).summary(u)), slug })),
+          access.projects.map(async ({ tid, slug }) => ({
+            ...(await hub(env, tid).summary(u, action === 'account')),
+            slug,
+          })),
         )
         const items = results.filter((x) => x.tid)
         return reply({
