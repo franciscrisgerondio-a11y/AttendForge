@@ -429,6 +429,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         )
       if (config.shared && out.sessions)
         out.sessions = out.sessions.filter((x) => x.day === today.date || x.closed)
+      // Never expose attendance history, even as a flag, to restricted roles.
+      if (isOwner && !out.sessions?.some((x) => x.closed))
+        out.hasAttendance = !!one(
+          'SELECT 1 FROM marks WHERE arrival IS NOT NULL OR departure IS NOT NULL LIMIT 1',
+        )
       out.revision = get('revision')
       return out
     }
