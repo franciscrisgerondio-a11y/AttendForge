@@ -1,3 +1,4 @@
+import { analytics } from './analytics.js'
 import { passSchema, passPortal } from '../cloud/pass-portal.js'
 import { mailSchema, removeMailIdentity } from '../cloud/qr-mail.js'
 import { maintenance } from '../cloud/maintenance.js'
@@ -1549,9 +1550,17 @@ export default {
         v.length >= 3 &&
         v.length <= 32 &&
         slugPattern.test(v) &&
-        !['api', 'admin', 'shared', 'login', 'settings', 'help', 'local', 'support', 'attendforge'].includes(
-          v,
-        )
+        ![
+          'api',
+          'admin',
+          'shared',
+          'login',
+          'settings',
+          'help',
+          'local',
+          'support',
+          'attendforge',
+        ].includes(v)
       if (
         !['publish', 'list', 'account'].includes(action) &&
         !(typeof key === 'string' && (uuid.test(key) || validSlug(key)))
@@ -1566,7 +1575,9 @@ export default {
       if (action === 'publish') {
         if (!u.fresh) return fail('Sign back in before publishing.')
         if (!allowed)
-          return fail('Ask the service operator for publishing access. You can still use Quick Attendance.')
+          return fail(
+            'Ask the service operator for publishing access. You can still use Quick Attendance.',
+          )
         if (!uuid.test(body.project?.id)) return fail('Invalid draft identifier.', 400)
         if (body.project.owner && body.project.owner.toLowerCase().trim() !== u.email)
           return fail('Sign in as the designated owner.')
@@ -1613,7 +1624,13 @@ export default {
       let date = access.date
       const apply = () =>
         action === 'claimPass'
-          ? tracker.claim(u, { action, key: body.key, change: body.change }, access.bytes, allowance, date)
+          ? tracker.claim(
+              u,
+              { action, key: body.key, change: body.change },
+              access.bytes,
+              allowance,
+              date,
+            )
           : tracker.execute(u, { ...body, action }, access.bytes, allowance, date)
       let result = await apply()
       for (let i = 0; result.requested && i < 3; i++) {
@@ -1639,7 +1656,8 @@ export default {
       if (action === 'usage' && result.data) {
         result.data.sharedHigh = !!access.sharedHigh
         result.data.admin = !!env.HEALTH_ADMIN_UID && u.uid === env.HEALTH_ADMIN_UID
-        if (result.data.admin && body.provider === true) result.data.provider = await directory.accountUsage()
+        if (result.data.admin && body.provider === true)
+          result.data.provider = await directory.accountUsage(tid)
       }
       if (action === 'dashboard' && result.data) result.data.pool = await directory.capacity()
       if (result.data && ['profile', 'accept'].includes(action)) result.data.slug = access.slug || ''
@@ -1659,7 +1677,9 @@ export default {
         const directory = index(env)
         const monitor = { ...env, ORIGIN: 'https://assets.local' }
         const http = (url, options) =>
-          url === monitor.ORIGIN + '/health.json' ? env.ASSETS.fetch(new Request(url)) : fetch(url, options)
+          url === monitor.ORIGIN + '/health.json'
+            ? env.ASSETS.fetch(new Request(url))
+            : fetch(url, options)
         const alerts = env.MAINT_REFRESH
           ? await maintenance(monitor, directory, event.scheduledTime, http)
           : []
