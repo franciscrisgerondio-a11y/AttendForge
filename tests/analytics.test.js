@@ -66,3 +66,33 @@ test('Schema rejection isolates a broken duration field without losing requests 
   assert.match(s.issues.duration, /rejected/)
   assert.ok(!JSON.stringify(s).includes('SECRET_VALUE'))
 })
+for (const [status, pattern] of [
+  [403, /permission/],
+  [429, /rate limit/],
+  [503, /service error/],
+]) {
+  test('HTTP ' + status + ' gives safe advice without retrying', async () => {
+    let count = 0
+    const s = await analytics(env, now, async () => {
+      count++
+      return new Response('SECRET_VALUE', { status })
+    })
+    assert.equal(count, 1)
+    assert.equal(s.unavailable, true)
+    assert.match(s.reason, pattern)
+    assert.ok(!JSON.stringify(s).includes('SECRET_VALUE'))
+  })
+}
+test('Bad account configuration and network failure stay unavailable', async () => {
+  let count = 0
+  const offline = () => {
+    count++
+    throw Error('fixture-only')
+  }
+  assert.ok((await analytics({}, now, offline)).unavailable)
+  assert.equal(count, 0)
+  const s = await analytics(env, now, offline)
+  assert.equal(count, 1)
+  assert.ok(s.unavailable)
+  assert.ok(!JSON.stringify(s).includes('fixture-only'))
+})
