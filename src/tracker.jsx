@@ -414,6 +414,7 @@ export function Tracker({
     [roles, V] = useState([]),
     [filter, Z] = useState(''),
     [busy, B] = useState(false)
+  const [activityQuery, setActivityQuery] = useState('')
   const [staffSearch, setStaffSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [op, setOp] = useState({
@@ -829,6 +830,9 @@ export function Tracker({
     />
   )
   const sessionPage = s && nav.includes('Scanner') ? 'Scanner' : nav.includes('Sessions') ? 'Sessions' : null
+  const events = page === 'Activity' ? state.logs.filter(log =>
+    [log.actor,log.action,log.detail].join(' ').toLowerCase().includes(activityQuery.trim().toLowerCase())
+  ) : []
   const roleLabel = id => id === 'owner' ? p.ownerLabel : state.labels?.[id] || id
   const staffRoles = [...new Set(staff.map(person => person.role))]
   const directory = page === 'Team' ? staff.filter(person =>
@@ -1371,6 +1375,11 @@ export function Tracker({
     ),
     Reports: () => (
       <div className="card stack">
+        <section className="reportSummary" aria-label="Filtered totals">
+          <div><small>Records</small><strong>{report.length.toLocaleString()}</strong></div>
+          <div><small>Members</small><strong>{new Set(report.map(r => r.student)).size.toLocaleString()}</strong></div>
+          <div><small>Sessions</small><strong>{new Set(report.map(r => r.sid)).size.toLocaleString()}</strong></div>
+        </section>
         <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
         <div className="row wrap reportActions">
           {can('csv') && (
@@ -1454,8 +1463,11 @@ export function Tracker({
               </button>
             </>
           )}
-          <small>{report.length} records</small>
+
         </div>
+        <details className="noprint reportToolbox">
+          <summary>Report tools and layouts</summary>
+          <div className="stack">
         {owner && (
           <details className="noprint">
             <summary>Import attendance history</summary>
@@ -1552,7 +1564,10 @@ export function Tracker({
             }}
           />
         )}
-        <Table
+          </div>
+        </details>
+        {!report.length && <p role="status">No matching records. Check the dates and filters.</p>}
+        <Table key={JSON.stringify([q,filter,from,to,op.session,op.year,op.status])}
           headers={[...visibleCols.map((k) => columns[k]), '']}
           rows={report.map((x) => [
             ...visibleCols.map((k) =>
@@ -1693,10 +1708,17 @@ export function Tracker({
       </div>
     ),
     Activity: () => (
-      <div className="card">
+      <div className="card stack">
+        <label className="field">Search activity
+          <input type="search" autoComplete="off" value={activityQuery} placeholder="Account, action or detail…" onChange={e => setActivityQuery(e.target.value)} />
+        </label>
+        <div className="row between wrap">
+          <small role="status">{events.length} of {state.logs.length} events</small>
+          {activityQuery && <button onClick={()=>setActivityQuery('')}>Clear activity search</button>}
+        </div>
         <details>
           <summary>Before and after</summary>
-          {state.logs
+          {events
             .filter((x) => x.detail?.includes(' → After '))
             .map((x, i) => (
               <p key={i}>
@@ -1704,9 +1726,9 @@ export function Tracker({
               </p>
             ))}
         </details>
-        <Table
+        <Table key={activityQuery}
           headers={['Time', 'Account', 'Action', 'Detail']}
-          rows={state.logs.map((x) => [new Date(x.t).toLocaleString(), x.actor, x.action, x.detail])}
+          rows={events.map((x) => [new Date(x.t).toLocaleString(), x.actor, x.action, x.detail])}
         />
       </div>
     ),
