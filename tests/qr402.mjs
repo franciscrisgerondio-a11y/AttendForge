@@ -1,0 +1,199 @@
+import QRCode from 'qrcode'
+import { mobile, access } from './interaction.mjs'
+import { build } from 'esbuild'
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { once } from 'node:events'
+import { chromium, firefox, webkit } from '@playwright/test'
+import { AxeBuilder } from '@axe-core/playwright'
+import { layouts } from '../src/model.js'
+import assert from 'node:assert/strict'
+import JSZip from 'jszip'
+const zip = await JSZip.loadAsync(readFileSync(process.env.AF_ZIP || 'smoke.zip'))
+const headers = Object.fromEntries(
+  JSON.parse(await zip.file('firebase.json').async('text')).hosting.headers[0].headers.map((x) => [
+    x.key,
+    x.value,
+  ]),
+)
+const config = JSON.parse(await zip.file('private/project.attendforge').async('text'))
+const service = {
+  projectId: 'demo-test',
+  appId: '1:111:web:abc',
+  apiKey: 'local-fixture-only',
+  authDomain: '127.0.0.1',
+  endpoint: 'http://127.0.0.1',
+}
+const lab = (
+  await build({
+    stdin: {
+      contents: [
+        "import React from 'react'",
+        "import {flushSync} from 'react-dom'",
+        "import {createRoot} from 'react-dom/client'",
+        "import {simulate} from './src/preview.js'",
+        "import {Tracker} from './src/tracker.jsx'",
+        "import {digest} from './src/model.js'",
+        "const root=createRoot(document.getElementById('root'))",
+        "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
+        "const api=async b=>{if(b.action==='scan' && window.reads){window.reads.push(b.value);await new Promise(resolve=>setTimeout(resolve,550))}const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
+        "window.layout=(layout,mode,changes={})=>flushSync(()=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>)); window.layout(p.layout,'Light')}",
+        'start()',
+      ].join('\n'),
+      loader: 'jsx',
+      resolveDir: process.cwd(),
+    },
+    write: false,
+    loader: { '.wasm': 'binary' },
+    bundle: true,
+    minify: true,
+  })
+).outputFiles[0].contents
+const mime = {
+  html: 'text/html',
+  js: 'application/javascript',
+  json: 'application/json',
+  webmanifest: 'application/manifest+json',
+  css: 'text/css',
+  png: 'image/png',
+}
+const srv = createServer(async (req, res) => {
+  const path = req.url === '/' ? '/index.html' : req.url
+  const send = (type, bytes, extra = {}) => {
+    res.writeHead(200, { 'Content-Type': mime[type] + '; charset=utf-8', ...extra })
+    res.end(bytes)
+  }
+  if (path === '/fixture') return send('json', JSON.stringify(config))
+  if (path === '/lab')
+    return send(
+      'html',
+      '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Local fixture</title><link rel="stylesheet" href="/app.css"><div id="root"></div><script src="/lab.js"></script></html>',
+    )
+  if (path === '/lab.js') return send('js', lab)
+  if (path === '/service.json') return send('json', JSON.stringify(service), headers)
+  const entry = zip.file('dist' + path)
+  if (!entry) {
+    res.writeHead(404)
+    res.end()
+    return
+  }
+  send(path.split('.').at(-1), await entry.async('nodebuffer'), headers)
+})
+srv.listen(0, '127.0.0.1')
+await once(srv, 'listening')
+const origin = 'http://127.0.0.1:' + srv.address().port
+const designEngine =
+  process.env.DESIGN_ENGINE ||
+  (process.argv.includes('--skins')
+    ? process.argv[process.argv.indexOf('--skins') + 1] || 'chromium'
+    : null)
+if (designEngine) assert.ok(['chromium', 'firefox', 'webkit'].includes(designEngine))
+const browser =
+  designEngine === 'firefox'
+    ? await firefox.launch()
+    : designEngine === 'webkit'
+      ? await webkit.launch()
+      : await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
+try {
+  const matrixEngine =
+    process.env.UI_ENGINE ||
+    (process.argv.includes('--responsive')
+      ? process.argv[process.argv.indexOf('--responsive') + 1] || 'chromium'
+      : null)
+  if (process.env.EXPANDED_UI) {
+    const { expandedUI } = await import('./expanded-ui.mjs')
+    await expandedUI(origin, browser, designEngine || 'chromium')
+  } else if (designEngine) {
+    const { skins } = await import('./skins.mjs')
+    await skins(origin, browser, designEngine, config)
+  } else if (matrixEngine) {
+    const { responsive } = await import('./responsive.mjs')
+    await responsive(origin, browser, matrixEngine)
+  }
+  if (!designEngine && (!matrixEngine || process.env.EXTENDED_UI)) {
+    if (process.env.EXTENDED_UI) {
+      await mobile(origin, browser)
+      await access(origin, browser)
+    }
+    const ctx = await browser.newContext()
+    await ctx.route('**/*', (route) =>
+      route
+        .request()
+        .url()
+        .startsWith(origin + '/')
+        ? route.continue()
+        : route.abort(),
+    )
+    const p = await ctx.newPage()
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.setDefaultTimeout(8000)
+    const click = (label) => p.getByRole('button', { name: label, exact: true }).first().click()
+    const pass = 'local test passphrase'
+    const vault = async (page) => {
+      await page.getByLabel('Offline passphrase').fill(pass)
+      await page.getByRole('button', { name: 'Unlock' }).click()
+    }
+    await p.goto(origin)
+    await p.getByText('Sign in with Google').waitFor()
+    await p.evaluate(async () => {
+      await navigator.serviceWorker.ready
+    })
+    await p.goto(origin + '/lab')
+    await p.evaluate((card) => (window.card = card), config.card)
+    await p.getByText('Attendance trend').waitFor()
+
+    await p.setViewportSize({ width: 1440, height: 900 })
+    await click('Members')
+    for (const tone of ['Dark', 'Light']) {
+      await p.evaluate(
+        (mode) =>
+          window.layout('Academy', mode, { card: { ...window.card, landscape: mode === 'Light' } }),
+        tone,
+      )
+      await p.locator('tr').filter({ hasText: 'S-106' }).getByRole('button', { name: 'QR' }).click()
+      await p.locator('.memberPass .pass').waitFor()
+      for (const width of [390, 768, 1440]) {
+        await p.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+        await p.waitForTimeout(250)
+        await p.screenshot({ path: '../Releases/QA/4.0.2/' + tone + 'QR' + width + '.png' })
+        assert.ok(
+          await p.locator('.memberPass').evaluate((el) => {
+            const a = el.getBoundingClientRect(),
+              b = el.querySelector('.pass').getBoundingClientRect()
+            return (
+              el.scrollWidth <= el.clientWidth + 1 &&
+              Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 2 &&
+              a.width < 440
+            )
+          }),
+        )
+        const a = await new AxeBuilder({ page: p })
+          .include('.memberPass')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze()
+        assert.equal(a.violations.length, 0, JSON.stringify(a.violations.map((x) => x.id)))
+        if (a.violations.length)
+          console.log(
+            JSON.stringify(
+              a.violations.map((x) => [x.id, x.nodes[0].target, x.nodes[0].failureSummary]),
+            ),
+          )
+      }
+      const download = p.waitForEvent('download')
+      await click('Save PNG')
+      assert.equal((await download).suggestedFilename(), 'Member.png')
+      await click('Close')
+      await click('Print cards')
+      await p.locator('dialog.wide .pass').first().waitFor()
+      assert.equal(await p.locator('dialog.wide .pass').count(), 20)
+      await p.screenshot({ path: '../Releases/QA/4.0.2/' + tone + 'Batch.png' })
+      await click('Close')
+    }
+    assert.deepEqual(errors, [])
+    console.log('Single QR centering, PNG download and batch grid passed in light and dark.')
+  }
+} finally {
+  await browser.close()
+  srv.close()
+}
