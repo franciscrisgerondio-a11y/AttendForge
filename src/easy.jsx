@@ -66,7 +66,7 @@ export function Artwork({ p, patch, choices, image, director }) {
                   director.show(k)
                 }}
               >
-                {k}
+                {k === 'Students' ? 'Members' : k}
               </button>
             ))}
           </div>
@@ -240,7 +240,7 @@ export function Easy({
                   director.show(v)
                 }}
               >
-                {v}
+                {v === 'Students' ? 'Members' : v}
               </button>
             ))}
           </div>
@@ -278,7 +278,7 @@ export function Easy({
               All pages
             </button>
             <button aria-pressed={scope} onClick={() => S(true)}>
-              Only {view}
+              Only {view === 'Students' ? 'Members' : view}
             </button>
           </div>
           {links[kind] && (

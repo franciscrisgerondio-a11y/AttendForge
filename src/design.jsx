@@ -186,7 +186,7 @@ export function PolicyEditor({ p, set }) {
         </div>
       </details>
       <details>
-        <summary>Student fields & privacy</summary>
+        <summary>Member fields & privacy</summary>
         <div className="stack">
           {repeat('fields', { name: '', type: 'Text', required: false }, 'Field', (x, u) => (
             <>
@@ -414,7 +414,7 @@ export function CardDesigner({ p, set, expanded = false }) {
           value={c.qr}
           onChange={(qr) => upd({ qr: +qr })}
         />
-        {Object.entries({ number: 'Student number', group: 'Group', top: 'Name before QR' }).map(
+        {Object.entries({ number: 'Member number', group: 'Group', top: 'Name before QR' }).map(
           ([k, l]) => (
             <Toggle key={k} value={c[k]} onChange={(v) => upd({ [k]: v })}>
               {l}
