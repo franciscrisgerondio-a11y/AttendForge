@@ -770,7 +770,8 @@ export class Hub extends DurableObject {
     const owner = this.get('owner') === uid
     const member = this.one('SELECT role FROM staff WHERE uid=?', uid)
     return member &&
-      (owner || (!this.get('paused') && this.get('roles').some((x) => x.id === member.role && x.enabled)))
+      (owner ||
+        (!this.get('paused') && this.get('roles').some((x) => x.id === member.role && x.enabled)))
       ? {
           tid: p.id,
           title: p.title,
