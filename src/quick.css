@@ -2263,3 +2263,4 @@ body:has(.editor11) {
   .editor11 .previewTools select {font-size:16px;min-width:0}
   .editor11 .editSide .controls {padding:8px 14px 32px}
 }
+@media(max-height:650px){.canvasStatus{min-height:28px}}
