@@ -79,3 +79,10 @@ test('a cropped badge or two isolated soft scan lines do not identify a person',
   for (let i = 0; i < cut.height; i++) cut.data.fill(255, i * cut.width * 4, (i * cut.width + 60) * 4)
   assert.equal(readBadge(cut), undefined)
 })
+test('finds a small blurred badge between fixed scan lines', () => {
+  const { width, height, data } = softBadge(1.45, false, false)
+  const frame = new Uint8ClampedArray(1280 * 720 * 4).fill(255)
+  for (let y = 0; y < height; y++)
+    frame.set(data.subarray(y * width * 4, (y + 1) * width * 4), ((226 + y) * 1280 + 420) * 4)
+  assert.equal(readBadge({ width: 1280, height: 720, data: frame }), 'AB-00123')
+})
