@@ -1,3 +1,4 @@
+import { Atelier } from './Atelier.jsx'
 import { MotionDesk } from './MotionDesk.jsx'
 import { Collections } from './Collections.jsx'
 import { Layers } from './Layers.jsx'
@@ -694,6 +695,7 @@ export function Studio({
           </div>
         )}
         <Jump notify={notify} reveal={selectTab} />
+        {(!tab || tab==="Easy" || tab==="Themes") && <Atelier {...{p,record,Mini,Sample,prefs,change}}/>}
         {tab === 'Easy' && (
           <Easy
             {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
