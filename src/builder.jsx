@@ -1474,8 +1474,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
 }
 function SharedSetup({ doc, close, more }) {
   const [custom, adjust] = useState({})
-  const [design, Design] = useState(false),
-    [slug, Slug] = useState('')
+  const [slug, Slug] = useState('')
   const update = (diff) => adjust((prev) => ({ ...prev, ...diff }))
   const [owner, set] = useState(''),
     [name, N] = useState(doc?.options.title || 'Shared attendance'),
@@ -1502,17 +1501,62 @@ function SharedSetup({ doc, close, more }) {
     school: name.trim() || 'Shared attendance',
     owner: owner.trim(),
   }
-  if (design)
-    return (
-      <LocalDesign
-        shared={p}
-        cancel={() => Design(false)}
-        commit={async (value) => {
-          update(value)
-          Design(false)
-        }}
-      />
-    )
+  const developer = (
+    <details
+      open={!window.afHosted}
+      onToggle={(e) => {
+        if (window.afHosted && e.currentTarget.open) loadTemplate().catch(() => {})
+      }}
+    >
+      <summary>Developer settings</summary>
+      <div className="stack">
+        <p>Deploy this tracker separately on your own account. These steps are optional.</p>
+        {window.afHosted && (
+          <a href="/guide.html#single" target="_blank" rel="noopener">
+            Self-hosting guide
+          </a>
+        )}
+        <Field
+          label="Owner Google account"
+          type="email"
+          placeholder="Personal Gmail is welcome"
+          value={owner}
+          onChange={set}
+        />
+        <small>
+          Optional groups · automatic daily check-in · no schedule. Optional staff roles and branding are
+          available in the builder.
+        </small>
+        {doc && (
+          <p className="note">
+            First save a private Quick backup. After deployment, open Members and choose Import Quick
+            backup to move your roster and scan history. This device keeps its own copy.
+          </p>
+        )}
+        {msg && <p role="status">{msg}</p>}
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={async () => {
+            B(true)
+            try {
+              await projectZip(p)
+              M('Ready. Extract the ZIP and open START-HERE.html.')
+            } catch (e) {
+              M(e.message)
+            } finally {
+              B(false)
+            }
+          }}
+        >
+          {busy ? 'Packaging…' : 'Download deployment ZIP'}
+        </button>
+        <button onClick={() => more(p)}>Customize roles and design</button>
+      </div>
+    </details>
+  )
+  if (window.afHosted)
+    return <GuidedSetup {...{ doc, p, name, N, update, close, slug, Slug }}>{developer}</GuidedSetup>
   return (
     <Modal title="Shared attendance" close={close}>
       <div className="launchStep">1 · Name and style</div>
@@ -1547,73 +1591,10 @@ function SharedSetup({ doc, close, more }) {
             </div>
           </details>
         )}
-        {window.afHosted && (
-          <button onClick={() => Design(true)}>
-            <Palette />
-            Brand & layout
-          </button>
-        )}
-        {window.afHosted && (
-          <details>
-            <summary>Customize staff roles</summary>
-            <Roles p={p} set={(diff) => adjust((prev) => ({ ...prev, ...diff }))} />
-          </details>
-        )}
         <div className="launchStep">3 · Review and share</div>
         <Checklist p={p} doc={doc} />
         <Publish project={{ ...p, owner: '' }} doc={doc} address={slug} setAddress={Slug} />
-        <details
-          open={!window.afHosted}
-          onToggle={(e) => {
-            if (window.afHosted && e.currentTarget.open) loadTemplate().catch(() => {})
-          }}
-        >
-          <summary>Developer settings</summary>
-          <div className="stack">
-            <p>Deploy this tracker separately on your own account. These steps are optional.</p>
-            {window.afHosted && (
-              <a href="/guide.html#single" target="_blank" rel="noopener">
-                Self-hosting guide
-              </a>
-            )}
-            <Field
-              label="Owner Google account"
-              type="email"
-              placeholder="Personal Gmail is welcome"
-              value={owner}
-              onChange={set}
-            />
-            <small>
-              Optional groups · automatic daily check-in · no schedule. Optional staff roles and branding
-              are available in the builder.
-            </small>
-            {doc && (
-              <p className="note">
-                First save a private Quick backup. After deployment, open Members and choose Import Quick
-                backup to move your roster and scan history. This device keeps its own copy.
-              </p>
-            )}
-            {msg && <p role="status">{msg}</p>}
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={async () => {
-                B(true)
-                try {
-                  await projectZip(p)
-                  M('Ready. Extract the ZIP and open START-HERE.html.')
-                } catch (e) {
-                  M(e.message)
-                } finally {
-                  B(false)
-                }
-              }}
-            >
-              {busy ? 'Packaging…' : 'Download deployment ZIP'}
-            </button>
-            <button onClick={() => more(p)}>Customize roles and design</button>
-          </div>
-        </details>
+        {developer}
       </div>
     </Modal>
   )
