@@ -31,6 +31,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { renderCode, issueCode } from './qr-render.js'
+import { workbook } from './workbook.js'
 import JSZip from 'jszip'
 import { id, initial, check } from './model.js'
 import { Field, Toggle, Modal, Mark, save } from './ui.jsx'
@@ -43,6 +44,7 @@ import {
   parseRoster,
   planImport,
   attendanceCsv,
+  attendanceMatrix,
   rosterCsv,
   extras,
   columns,
@@ -299,6 +301,95 @@ function PersonForm({ person = {}, commit, scan, groups, defaultGroup = '' }) {
         {scan ? 'Register and check in' : person.id ? 'Save changes' : 'Add member'}
       </button>
     </form>
+  )
+}
+function LocalExport({ doc, rows, run }) {
+  const [open, show] = useState(false)
+  const [page, go] = useState(0)
+  const matrix = open ? attendanceMatrix(doc, rows) : []
+  const size = 60
+  return (
+    <>
+      <button
+        className="primary"
+        aria-haspopup="dialog"
+        disabled={!rows.length}
+        onClick={() => {
+          go(0)
+          show(true)
+        }}
+      >
+        Export {rows.length} rows
+      </button>
+      {open && (
+        <Modal title="Export preview" wide close={() => show(false)}>
+          <div className="stack afExport">
+            <strong>
+              {rows.length} records · {matrix[0].length} columns · {rows.at(-1)?.date} – {rows[0]?.date}
+            </strong>
+            <div className="row wrap noprint">
+              <button
+                className="primary"
+                onClick={() => run(() => sendCSV('Attendance', attendanceCsv(doc, rows)))}
+              >
+                Export CSV
+              </button>
+              <button
+                onClick={() =>
+                  run(async () =>
+                    save(
+                      'Attendance.xlsx',
+                      await workbook(matrix),
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    ),
+                  )
+                }
+              >
+                Export Excel
+              </button>
+              <button
+                onClick={() =>
+                  window.AttendForgeFiles ? window.AttendForgeFiles.print() : window.print()
+                }
+              >
+                Print / PDF
+              </button>
+            </div>
+            {rows.length > size && (
+              <div className="row noprint">
+                <button disabled={!page} onClick={() => go(page - 1)}>
+                  Previous
+                </button>
+                {page + 1} / {Math.ceil(rows.length / size)}
+                <button disabled={(page + 1) * size >= rows.length} onClick={() => go(page + 1)}>
+                  Next
+                </button>
+              </div>
+            )}
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {matrix[0].map((c, i) => (
+                      <th key={i}>{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {matrix.slice(1).map((row, i) => (
+                    <tr key={i} className={Math.floor(i / size) === page ? '' : 'printOnlyRow'}>
+                      {row.map((value, j) => (
+                        <td key={j}>{value}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
 function Records({ doc, run, change }) {
