@@ -2656,3 +2656,10 @@ dialog.templateDialog .modalhead {
   .afSpace .afShelf .afIdentity {font-size:15px}
   .afSpace .afShelf .afIdentity svg {width:26px;height:26px}
 }
+.templateDialog .previewActions > :is(button,select) { width:auto;flex:1 1 auto;min-height:44px;max-width:100% }
+.templateDialog .comparePane > .row {flex-wrap:wrap}
+.templateDialog .comparePane > .row > :is(select,button) {width:auto; flex:1 1 auto;max-width:100%}
+.templateDialog .catalogTile {position:relative; grid-template-rows:auto auto 1fr auto;align-content:stretch}
+.templateDialog .previewChoice::after {content:"";position:absolute;inset:12px 12px auto;height:160px;cursor:pointer}
+.templateDialog .catalogTile:has(.catalogPreview img) .previewChoice::after {height:202px}
+.templateDialog .previewChoice:focus-visible::after {outline:3px solid currentColor;border-radius:10px}
