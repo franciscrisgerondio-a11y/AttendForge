@@ -267,6 +267,87 @@ export class Hub extends DurableObject {
     this.init()
     return this.one('SELECT MAX(t) t FROM monitor WHERE kind=?', kind)?.t || 0
   }
+  // Optional account metrics. The directory serializes concurrent readers
+  // without persisting provider responses or credentials to tracker storage.
+  async accountUsage() {
+    const report = await this.provider()
+    return {
+      ...report,
+      directory: {
+        since: this.directorySince,
+        reads: this.reads,
+        writes: this.writes,
+        admissions: this.admissions || 0,
+        routes: this.routes || 0,
+      },
+    }
+  }
+  async provider() {
+    const { HEALTH_ACCOUNT: account, HEALTH_TOKEN: token } = this.env
+    if (!token || !/^[a-f0-9]{32}$/i.test(account || '')) return { unavailable: true }
+    const now = Date.now()
+    if (this.providerFlight) return this.providerFlight
+    if (this.providerAt && now - this.providerAt < 3600000) return this.providerData
+    this.providerAt = now
+    const query = async (dataset, aggregate, field) => {
+      // A field rejected by the current schema or plan stays unavailable.
+      const midnight = Date.parse(day())
+      const range = (start, end) =>
+        dataset +
+        '(filter:{datetime_geq:"' +
+        new Date(start).toISOString() +
+        '",datetime_lt:"' +
+        new Date(end).toISOString() +
+        '"},limit:1){' +
+        aggregate +
+        '{' +
+        field +
+        '}}'
+      const query =
+        '{viewer{accounts(filter:{accountTag:"' +
+        account +
+        '"}){today:' +
+        range(midnight, now) +
+        ' yesterday:' +
+        range(midnight - dayMs, midnight) +
+        '}}}'
+      try {
+        const response = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+          method: 'POST',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(8000),
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query }),
+        })
+        if (!response.ok) return [null, null]
+        const result = await response.json()
+        if (result.errors?.length) return [null, null]
+        return ['today', 'yesterday'].map((period) => {
+          const n = result.data?.viewer?.accounts?.[0]?.[period]?.[0]?.[aggregate]?.[field]
+          return Number.isFinite(n) && n >= 0 ? n : null
+        })
+      } catch {
+        return [null, null]
+      }
+    }
+    this.providerFlight = Promise.all([
+      query('durableObjectsInvocationsAdaptiveGroups', 'sum', 'requests'),
+      query('durableObjectsStorageGroups', 'max', 'storedBytes'),
+      query('durableObjectsStorageGroups', 'sum', 'rowsRead'),
+      query('durableObjectsStorageGroups', 'sum', 'rowsWritten'),
+    ])
+      .then(([requests, bytes, reads, writes]) => {
+        const metrics = { requests, bytes, reads, writes }
+        const sample = { at: now, metrics }
+        if (Object.values(metrics).every((pair) => pair.every((n) => n === null)))
+          return (this.providerData = { ...this.providerData, unavailable: true })
+        return (this.providerData = sample)
+      })
+      .finally(() => {
+        this.providerFlight = null
+      })
+    return this.providerFlight
+  }
   directory() {
     if (this.directoryReady) return
     this.directorySince = Date.now()
@@ -1453,17 +1534,9 @@ export default {
         v.length >= 3 &&
         v.length <= 32 &&
         slugPattern.test(v) &&
-        ![
-          'api',
-          'admin',
-          'shared',
-          'login',
-          'settings',
-          'help',
-          'local',
-          'support',
-          'attendforge',
-        ].includes(v)
+        !['api', 'admin', 'shared', 'login', 'settings', 'help', 'local', 'support', 'attendforge'].includes(
+          v,
+        )
       if (
         !['publish', 'list', 'account'].includes(action) &&
         !(typeof key === 'string' && (uuid.test(key) || validSlug(key)))
@@ -1478,9 +1551,7 @@ export default {
       if (action === 'publish') {
         if (!u.fresh) return fail('Sign back in before publishing.')
         if (!allowed)
-          return fail(
-            'Ask the service operator for publishing access. You can still use Quick Attendance.',
-          )
+          return fail('Ask the service operator for publishing access. You can still use Quick Attendance.')
         if (!uuid.test(body.project?.id)) return fail('Invalid draft identifier.', 400)
         if (body.project.owner && body.project.owner.toLowerCase().trim() !== u.email)
           return fail('Sign in as the designated owner.')
@@ -1527,13 +1598,7 @@ export default {
       let date = access.date
       const apply = () =>
         action === 'claimPass'
-          ? tracker.claim(
-              u,
-              { action, key: body.key, change: body.change },
-              access.bytes,
-              allowance,
-              date,
-            )
+          ? tracker.claim(u, { action, key: body.key, change: body.change }, access.bytes, allowance, date)
           : tracker.execute(u, { ...body, action }, access.bytes, allowance, date)
       let result = await apply()
       for (let i = 0; result.requested && i < 3; i++) {
@@ -1546,6 +1611,20 @@ export default {
       if (result.near) {
         await directory.expandSpace(tid, result.near)
         delete result.near
+      }
+      if (
+        result.data &&
+        action === 'state' &&
+        (result.data.role?.perm?.includes('health') || result.data.role?.id === 'owner')
+      ) {
+        result.data.healthScope = await digest(
+          JSON.stringify([tid, u.uid, result.data.role.id, result.data.role.perm, result.data.groups]),
+        )
+      }
+      if (action === 'usage' && result.data) {
+        result.data.sharedHigh = !!access.sharedHigh
+        result.data.admin = !!env.HEALTH_ADMIN_UID && u.uid === env.HEALTH_ADMIN_UID
+        if (result.data.admin && body.provider === true) result.data.provider = await directory.accountUsage()
       }
       if (action === 'dashboard' && result.data) result.data.pool = await directory.capacity()
       if (result.data && ['profile', 'accept'].includes(action)) result.data.slug = access.slug || ''
@@ -1565,12 +1644,17 @@ export default {
         const directory = index(env)
         const monitor = { ...env, ORIGIN: 'https://assets.local' }
         const http = (url, options) =>
-          url === monitor.ORIGIN + '/health.json'
-            ? env.ASSETS.fetch(new Request(url))
-            : fetch(url, options)
+          url === monitor.ORIGIN + '/health.json' ? env.ASSETS.fetch(new Request(url)) : fetch(url, options)
         const alerts = env.MAINT_REFRESH
           ? await maintenance(monitor, directory, event.scheduledTime, http)
           : []
+        if (
+          env.HEALTH_ADMIN_UID &&
+          env.HEALTH_ACCOUNT &&
+          env.HEALTH_TOKEN &&
+          new Date(event.scheduledTime).getUTCMinutes() < 15
+        )
+          ctx.waitUntil(directory.provider().catch(() => {}))
         for (const tid of await directory.all()) {
           try {
             const members = await hub(env, tid).maintain(event.scheduledTime, alerts)
