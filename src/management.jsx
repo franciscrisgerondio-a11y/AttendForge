@@ -420,6 +420,52 @@ function Resource({ name, amount, limit, warning }) {
     </div>
   )
 }
+function PreviousComparison({ report, history }) {
+  const date = report.dates?.[1]
+  if (!date || report.unavailable) return null
+  const saved = history?.find((row) => row.day === date && !row.legacy)
+  return (
+    <details>
+      <summary>Compare this tracker · {date} UTC</summary>
+      {!report.tracker ? (
+        <p>
+          {report.issues?.objects ||
+            'Cloudflare returned no matching object for this tracker. Account totals cannot replace it.'}
+        </p>
+      ) : !history ? (
+        <p>Select Load history and forecast above to compare the same tracker and day.</p>
+      ) : !saved ? (
+        <p>No matching daily tracker record is available.</p>
+      ) : (
+        <>
+          {['writes', 'reads'].map((key) => {
+            const n = report.tracker[key],
+              local = saved[key]
+            if (n == null || !Number.isFinite(local))
+              return <p key={key}>{metricNames[key]} · Unavailable</p>
+            const difference = n - local
+            return (
+              <div className="afResource" key={key}>
+                <strong>{metricNames[key]}</strong>
+                <span>
+                  Cloudflare {n.toLocaleString()} · AttendForge {local.toLocaleString()}
+                </span>
+                <small>
+                  Cloudflare minus tracker · {difference.toLocaleString()}
+                  {local > 0 ? ' (' + ((difference * 100) / local).toFixed(2) + '%)' : ''}
+                </small>
+              </div>
+            )
+          })}
+          <small>
+            Only this tracker’s SQL for the previous UTC day is compared. Provider delays and unsaved
+            reads after restarts can affect the difference.
+          </small>
+        </>
+      )}
+    </details>
+  )
+}
 function AccountMetrics({ report, load, waiting, history }) {
   const [ref, set] = useState({})
   return (
