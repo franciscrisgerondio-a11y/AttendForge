@@ -43,13 +43,15 @@ export class Tracker extends DurableObject {
   }
   count() {
     const day = new Date().toISOString().slice(0, 10)
+    this.pending(day)
     const v = this.q(
-      'INSERT INTO usage VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=requests+1,reads=reads+excluded.reads,writes=writes+excluded.writes RETURNING *',
+      'INSERT INTO usage VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=requests+excluded.requests,reads=reads+excluded.reads,writes=writes+excluded.writes RETURNING *',
       day,
-      1,
-      this.reads + 1,
+      this.pendingCount + 1,
+      this.pendingReads + this.reads + 1,
       this.writes + 1,
     )[0]
+    this.pendingCount = this.pendingReads = 0
     this.reads = this.writes = 0
     return { ...v, bytes: this.ctx.storage.sql.databaseSize }
   }
