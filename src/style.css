@@ -3086,4 +3086,14 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
     background-color: var(--paper);
     color: var(--ink);
   }
+  :is(.track, .entry) :is(input, select, textarea, button, summary):focus-visible {
+    outline-color: var(--active-ink);
+  }
+  :is(.track, .entry) button.chosen,
+  :is(.track, .entry) button.chosen:enabled:hover {
+    color: var(--ink);
+    border-color: var(--active-ink);
+    background: color-mix(in srgb, var(--active-ink) 14%, var(--paper));
+    box-shadow: inset 0 0 0 1px var(--active-ink);
+  }
 }
