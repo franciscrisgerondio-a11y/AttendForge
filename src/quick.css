@@ -2160,3 +2160,9 @@ body:has(.editor11) {
 .afSpace .passDemo button {border:1px solid #ffffff4a;background:transparent;color:white;min-height:44px}
 .afSpace .passDemo button:is(:hover,[aria-pressed=true]) {background:white;color:#133e36}
 .afSpace .passDemo .playPass {border-color:transparent}
+.passLooks {display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.afSpace .passLooks button {padding-inline:10px;border-radius:100px}
+.afBenefits {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;padding:42px 12px}
+.afBenefits svg {width:26px;height:26px;margin-bottom:14px}
+.afBenefits h2 {font-size:19px;letter-spacing:-.025em}
+.afBenefits p {font-size:15px;margin:8px 0 0}
