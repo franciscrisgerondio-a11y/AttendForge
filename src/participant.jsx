@@ -385,7 +385,7 @@ function Arrival({ request, query, logout }) {
             <small>Available when the organizer linked your Google account as a member.</small>
           </details>
           <p>Scan your personal QR or enter its pass code.</p>
-          <CameraBox manual={false} paused={busy} onCode={(value) => submit(value)} notify={set} />
+          <CameraBox manual={false} isBusy={() => busy} onCode={(value) => submit(value)} notify={set} />
           <form
             onSubmit={(e) => {
               e.preventDefault()
