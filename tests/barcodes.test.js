@@ -86,3 +86,75 @@ test('finds a small blurred badge between fixed scan lines', () => {
     frame.set(data.subarray(y * width * 4, (y + 1) * width * 4), ((226 + y) * 1280 + 420) * 4)
   assert.equal(readBadge({ width: 1280, height: 720, data: frame }), 'AB-00123')
 })
+
+// Deterministic optical simulation. No member data or real ID images required.
+import { Code39Reader } from '@zxing/library'
+const chars = Code39Reader.ALPHABET_STRING + '*'
+const values = [...Code39Reader.CHARACTER_ENCODINGS, Code39Reader.ASTERISK_ENCODING]
+function stress(seed, valid, count) {
+  function rnd() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+  function badge(text, r, s, blur, damage = 0) {
+    let a = [],
+      x = 17
+    for (const c of '*' + text + '*') {
+      let mask = values[chars.indexOf(c)]
+      for (let bit = 8; bit >= 0; bit--) {
+        a.push(x)
+        x += s * ((mask >> bit) & 1 ? r : 1)
+      }
+      a.push(x)
+      x += s
+    }
+    const width = Math.ceil(x + 17),
+      height = 20,
+      data = new Uint8ClampedArray(width * height * 4)
+    const line = new Float64Array(width).fill(225)
+    for (let i = 0; i < a.length; i += 2) {
+      const start = a[i],
+        end = a[i + 1]
+      for (let j = Math.floor(start - 5); j < end + 5; j++)
+        for (let k = 0; k < 12; k++) {
+          let delta = (j + 0.5 - start - ((end - start) * (k + 0.5)) / 12) / blur
+          line[j] -= ((185 * (end - start)) / 12 / (2.506628 * blur)) * Math.exp((-delta * delta) / 2)
+        }
+    }
+    for (let j = 0; j < width * height; j++) {
+      let i = j % width
+      let v = line[i] + (rnd() - 0.5) * 8
+      if ((damage === 1 && i < 17 + 12 * s) || (damage === 2 && i > x - 12 * s)) v = 225
+      if (damage === 3) v = rnd() * 255
+      data.fill(v, 4 * j, 4 * j + 3)
+    }
+    return { width, height, data }
+  }
+  let counts = {}
+  for (let i = 0; i < count; i++) {
+    let id = Array.from(
+      { length: 6 + (i % 6) },
+      () => chars[Math.floor(rnd() * (i % 2 ? 36 : 10))],
+    ).join('')
+    let d = i >= valid ? 1 + (i % 3) : 0,
+      r = 2 + rnd(),
+      s = 1 + rnd(),
+      blur = 0.85 + rnd() * 0.82
+    let result = readBadge(badge(id, r, s, blur, d))
+    let name = d ? (result ? 'false' : 'reject') : result === id ? 'correct' : result ? 'wrong' : 'skip'
+    counts[name] = (counts[name] || 0) + 1
+    assert.ok(!result || (!d && result === id), 'Unsafe decode in generated frame ' + i)
+  }
+  return counts
+}
+test('varied blurred IDs, missing guards and noise never produce a different member', () => {
+  const full = process.env.BARCODE_STRESS
+  const n = full ? 450 : 32
+  const stats = stress(123, n, full ? 600 : 48)
+  assert.ok(stats.correct >= n * 0.8, JSON.stringify(stats))
+  if (full) {
+    const extended = stress(342127, 1600, 2400)
+    assert.ok(extended.correct >= 1280)
+    console.log(stats, extended)
+  }
+})
