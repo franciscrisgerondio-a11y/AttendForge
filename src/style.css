@@ -3074,4 +3074,16 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
   :is(.track, .entry).Dark:not([data-skin]) {
     --active-ink: color-mix(in srgb, var(--accent) 32%, white);
   }
+  :is(.track, .entry) :is(input, select, textarea) {
+    caret-color: currentColor;
+    border-color: var(--control-edge);
+  }
+  :is(.track, .entry) :is(input, textarea)::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  :is(.track, .entry) select :is(option, optgroup) {
+    background-color: var(--paper);
+    color: var(--ink);
+  }
 }
