@@ -2852,3 +2852,9 @@ dialog:has(.searchPanel) {
 @media (prefers-reduced-motion: reduce) {
   :is(.builder,.editor11,.afSpace,.track) :is(button,.btn,summary,select) { transition: none; }
 }
+
+/* Staff workspace */
+.track nav button[aria-current="page"], .afMenu button[aria-current="page"] {
+  font-weight: 750;
+  box-shadow: inset 0 -3px currentColor;
+}
