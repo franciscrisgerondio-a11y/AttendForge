@@ -38,16 +38,7 @@ import { JoinCode } from './join-code.jsx'
 import { useAppearance } from './appearance.js'
 import { flushSync } from 'react-dom'
 import { Badge, UnitPicker } from './design.jsx'
-import {
-  allRows,
-  archive,
-  recover,
-  Year,
-  Meter,
-  ReportOptions,
-  columns,
-  Insights,
-} from './management.jsx'
+import { allRows, RecoveryPanel, Year, Meter, ReportOptions, columns, Insights } from './management.jsx'
 import { details } from './policy.js'
 import React, { useEffect, useState, useRef } from 'react'
 import {
@@ -76,7 +67,7 @@ import JSZip from 'jszip'
 import Papa from 'papaparse'
 import { id, summary, clock, check, available, sections, csvSafe, minutes, validRoles } from './model.js'
 import { Field, Navigation, Modal, Roles, Toggle, save, icons } from './ui.jsx'
-import { CameraBox, Offline, prepare, seal, unseal } from './scanner.jsx'
+import { CameraBox, Offline, prepare, unseal } from './scanner.jsx'
 const symbols = [
   LayoutGrid,
   ScanLine,
