@@ -329,6 +329,7 @@ export function resolved(p, screen = '') {
   if (local.alignment) skin.attrs['data-align'] = local.alignment
   const fx = mergeStyle(c, screen, p.mode)
   const motion = p.motion && fx.preset !== 'Static'
+  if (fx.motion.Background?.effect === 'None') skin.attrs['data-bg-still'] = 'yes'
   const shell = Object.fromEntries(
     ['layout', 'buttons', 'nav', 'table', 'density', 'inputStyle', 'spacing', 'radius', 'font'].map(
       (k) => [k, q[k]],
