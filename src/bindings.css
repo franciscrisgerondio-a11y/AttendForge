@@ -443,3 +443,7 @@
 .track[data-rule="3"] .card {border-style:dashed}
 .track[data-parts~=barWidth] .chart > div b {width:var(--part-barWidth);min-width:0}
 .track[data-parts~=barGap] .chart > div {padding-inline:min(var(--part-barGap),.5vw)}
+.track[data-parts~=buttonHeight] main button {min-height:var(--part-buttonHeight)}
+.track[data-parts~=buttonCorner] main button {border-radius:var(--part-buttonCorner)}
+.track[data-parts~=rowPadding] tbody td {padding-block:var(--part-rowPadding)}
+.track[data-parts~=inputCorner] main :is(input,select,textarea) {border-radius:var(--part-inputCorner)}
