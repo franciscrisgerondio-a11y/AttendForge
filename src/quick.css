@@ -2208,3 +2208,10 @@ body:has(.editor11) {
 .afProjects[data-view=grid] .projectTile .afIcon {display:inline-flex}
 .afProjects .projectTile:focus-within {border-color:var(--accent)}
 @media(max-width:390px){.libraryBar b{flex-basis:100%}.libraryBar select{margin-right:auto}}
+
+.launchStep {font-weight:730;letter-spacing:-.02em;font-size:16px;margin:12px 0 4px}
+.presetGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:6px}
+.presetGrid button {justify-content:flex-start;min-height:44px;gap:8px;padding:9px}
+.presetGrid i {width:14px;height:14px;border-radius:50%;flex:none}
+.presetGrid button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--accent)}
+.starter p {margin:10px 0}
