@@ -2149,3 +2149,14 @@ body:has(.editor11) {
 .afSpace .afWelcome h1 {font-size:clamp(40px,5.6vw,74px);letter-spacing:-.04em;line-height:1.03}
 .afWelcome h1 em {font-family:AFEditorial,Georgia,serif;color:#ffdb90;font-weight:490}
 .afSpace .afWelcome .passDemo {display:grid;justify-items:center;gap:10px;min-width:0}
+.passStage {width:100%;position:relative;perspective:950px;display:grid;place-items:center;padding:20px 0 46px}
+.passStage:before {content:'';position:absolute;inset:0;background:repeating-radial-gradient(ellipse at center,transparent 0 25px,#ddfff51c 26px,transparent 27px);mask-image:radial-gradient(ellipse,#000 15%,transparent 74%);transform:scale(1.65);pointer-events:none}
+.afSpace .passFace {width:230px;display:grid;justify-items:center;border-radius:19px;overflow:hidden;background:#fffef9;color:var(--deep);transform:rotateY(var(--turn,-12deg)) rotateZ(7deg);box-shadow:2px 3px #b4c8bf,4px 6px #92b6aa,0 32px 48px #001f1f91;padding-bottom:12px;position:relative}
+.passFace .passName {font-size:22px;font-weight:760;text-align:center;letter-spacing:-.04em;padding-top:9px}
+.afSpace .passFace small {font-size:10px;letter-spacing:.16em;color:var(--deep);font-weight:700}
+.passFace i {position:absolute;background:#087e57;height:3px;width:75%;box-shadow:0 3px 12px #48ff95}
+.passCount {position:absolute;bottom:12px;background:var(--mist);color:var(--deep);padding:12px 14px;border-radius:12px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:630;box-shadow:0 12px 20px #001c1840}
+.passCount b {margin-left:10px;font-variant-numeric:tabular-nums}
+.afSpace .passDemo button {border:1px solid #ffffff4a;background:transparent;color:white;min-height:44px}
+.afSpace .passDemo button:is(:hover,[aria-pressed=true]) {background:white;color:#133e36}
+.afSpace .passDemo .playPass {border-color:transparent}
