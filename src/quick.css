@@ -2222,3 +2222,11 @@ body:has(.editor11) {
 .hours {font-variant-numeric:tabular-nums}
 .launchSummary dl {margin:12px 0 0;display:grid;gap:8px}
 .launchSummary dd {margin:0;font-weight:620;overflow-wrap:anywhere}
+
+/* Inspection workspace */
+.editor11.qDesign {background:#e7efec;--line:#d3e1dc;color:#183831}
+.editor11 .studioLogo {border-radius:8px;object-fit:contain}
+.editor11 .editTop strong,.editor11 .hero2 b {font-weight:750;letter-spacing:-.035em}
+.editor11 .editTop button:not(.primary,.afMenu){background:transparent;border-color:transparent}
+.editor11 .editTop button:not(.primary,.afMenu):hover{background:#edf4f1}
+.editor11 .editTop .primary{min-height:44px;font-weight:700}
