@@ -1,0 +1,207 @@
+.afHorizon {
+  --sky: #91d0d4;
+  --haze: #ffc487;
+  --water: #65bcb1;
+  --veil: #fff3d9;
+  --text: #103e35;
+  --accentText: #006652;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  padding: 48px 4%;
+  min-height: 372px;
+  background: var(--veil);
+}
+.afHorizon.Afternoon {
+  --sky: #84c8ee;
+  --haze: #ffe6ac;
+  --water: #46a7b0;
+  --veil: #eaf7ff;
+}
+.afHorizon.Sunset {
+  --sky: #be94b4;
+  --haze: #ff975e;
+  --water: #857290;
+  --veil: #ffebe0;
+  --accentText: #993e24;
+}
+.afHorizon.Night {
+  --sky: #0c1b40;
+  --haze: #435681;
+  --water: #123751;
+  --veil: #102b39;
+  --text: #f7faf3;
+  --accentText: #ffdc88;
+}
+.afSpace.Dark .afHorizon {
+  --veil: #102d2c;
+  --text: #fffaf0;
+  --accentText: #ffda84;
+}
+.afSpace .afHorizon .afScenery {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  pointer-events: none;
+}
+.afHorizon:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--veil) 6%,
+    color-mix(in srgb, var(--veil) 93%, transparent) 25%,
+    transparent 63%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+.afSpace .afGreeting {
+  width: 49%;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.afSpace .afGreeting h1 {
+  font:
+    550 clamp(36px, 4.55vw, 58px)/1.07 AFEditorial,
+    Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  color: inherit;
+  margin: 18px 0 23px;
+}
+.afGreeting h1 span {
+  display: block;
+  color: var(--accentText);
+}
+.afSpace .afGreeting p {
+  font-size: 16px;
+  color: inherit;
+  max-width: 33ch;
+  line-height: 1.5;
+  margin: 0;
+}
+.afDate,
+.afPersonal,
+.afFlip,
+.afLibraryHead,
+.afTicketFace > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.afDate {
+  font-size: 12px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  font-weight: 720;
+}
+.afSpace .afResume,
+.afSpace .afLibraryHead .afMain {
+  background: #006856;
+  border: 0;
+  color: white;
+  min-height: 48px;
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 18px;
+  font-weight: 680;
+}
+.afSpace .afResume:hover,
+.afSpace .afLibraryHead .afMain:hover:not(:disabled) {
+  background: #08493d;
+}
+.afSpace.Dark .afResume,
+.afSpace.Dark .afLibraryHead .afMain,
+.afSpace .Night .afResume {
+  color: #122f2a;
+  background: #ffcf6e;
+}
+.afSpace.Dark .afLibraryHead .afMain:hover:not(:disabled),
+.afSpace.Dark .afResume:hover {
+  background: #ffe2a0;
+}
+.afResume span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.afResume svg {
+  flex: none;
+}
+.afSpace .afPersonal {
+  position: absolute;
+  top: 15px;
+  right: 16px;
+  gap: 4px;
+  z-index: 2;
+  flex-direction: row-reverse;
+}
+.afSpace :is(.afPersonal, .afFlip) button {
+  color: #0e4139;
+  background: #fffdf3;
+  border: 1px solid #123f3229;
+  border-radius: 99px;
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  gap: 5px;
+  box-shadow: 0 2px 5px #112a2814;
+}
+.afSpace :is(.afPersonal, .afFlip) button:hover {
+  background: #ffe5ac;
+}
+.afSpace .afPersonal .afProfile {
+  width: auto;
+  padding: 0 10px 0 5px;
+}
+.afProfile :is(b, img) {
+  background: #ffdb8a;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.afPersonal i {
+  width: 9px;
+  height: 9px;
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  background: #ab4017;
+  border: 1px solid white;
+  border-radius: 50%;
+}
+.afSpace .afPersonal svg {
+  width: 18px;
+  height: 18px;
+}
+.afHorizon.condensed {
+  min-height: 0;
+  padding: 20px 26px;
+}
+.condensed .afGreeting {
+  width: 76%;
+}
+.condensed .afGreeting h1 {
+  margin: 7px 0 12px;
+  font:
+    700 26px/1.15 Inter,
+    sans-serif;
+}
+.condensed .afGreeting h1 span {
+  display: inline;
+}
