@@ -194,6 +194,25 @@ export class Hub extends DurableObject {
     this.directory()
     if (this.one('SELECT 1 FROM projects WHERE tid=? AND ready=0', tid)) this.finish(tid, false)
   }
+  publishedPortal(id) {
+    this.directory()
+    return !!this.one('SELECT tid FROM projects WHERE ready=1 AND tid=?', id)
+  }
+  portalAppearance(key) {
+    this.init()
+    if (
+      !key ||
+      this.get('passPortal')?.key !== key ||
+      this.get('deleted') ||
+      this.get('paused') ||
+      !this.get('owner')
+    )
+      return null
+    const p = this.get('configuration')
+    if (!p) return null
+    const { card, ...style } = snapshot(p)
+    return { ...style, title: p.title }
+  }
   all() {
     this.directory()
     return this.q('SELECT tid FROM projects WHERE ready=1').map((x) => x.tid)
@@ -744,6 +763,39 @@ export default {
       !req.headers.get('content-type')?.startsWith('application/json')
     )
       return fail('Invalid request.')
+    // Public links expose only the published appearance. Pass credentials still require sign-in.
+    if (req.headers.get('X-AF-Portal') === 'appearance') {
+      const denied = () => fail('Portal unavailable.', 404)
+      try {
+        if (!req.body || +req.headers.get('Content-Length') > 512) return denied()
+        const reader = req.body.getReader(),
+          decoder = new TextDecoder()
+        let body = '',
+          size = 0
+        for (;;) {
+          const item = await reader.read()
+          if (item.done) break
+          if ((size += item.value.byteLength) > 512) {
+            await reader.cancel()
+            return denied()
+          }
+          body += decoder.decode(item.value, { stream: true })
+        }
+        const { tid, key } = JSON.parse(body + decoder.decode())
+        if (
+          typeof tid !== 'string' ||
+          typeof key !== 'string' ||
+          !uuid.test(tid) ||
+          !uuid.test(key) ||
+          !(await index(env).publishedPortal(tid))
+        )
+          return denied()
+        const theme = await hub(env, tid).portalAppearance(key)
+        return theme ? reply({ theme }) : denied()
+      } catch {
+        return denied()
+      }
+    }
     let u
     try {
       const { payload: p } = await jwtVerify(
