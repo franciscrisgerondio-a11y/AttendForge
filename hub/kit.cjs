@@ -6,6 +6,8 @@ module.exports = async function () {
   const zip = new JSZip()
   const publicFiles = new Set([
     'guide.html',
+    'web-cinema.mp4',
+    'web-vertical.mp4',
     'index.html',
     'icon.png',
     'icon192.png',
@@ -35,6 +37,8 @@ module.exports = async function () {
     'START-HERE.md',
     'sw-template.js',
     'site/guide.html',
+    'site/web-cinema.mp4',
+    'site/web-vertical.mp4',
     'site/index.html',
     'site/icon.png',
     'site/icon192.png',
