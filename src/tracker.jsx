@@ -1271,6 +1271,7 @@ export function Tracker({
             )}
             <CameraBox
               barcodes={can('manual')}
+              isBusy={() => lock.current}
               tr={tr}
               notify={(m) => {
                 resultType('error')
