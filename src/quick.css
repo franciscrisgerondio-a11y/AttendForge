@@ -2230,3 +2230,9 @@ body:has(.editor11) {
 .editor11 .editTop button:not(.primary,.afMenu){background:transparent;border-color:transparent}
 .editor11 .editTop button:not(.primary,.afMenu):hover{background:#edf4f1}
 .editor11 .editTop .primary{min-height:44px;font-weight:700}
+.editor11 .previewTools strong {font-size:16px;letter-spacing:-.025em}
+.editor11 .previewFrame {box-shadow:0 8px 24px #0c362118,0 0 0 1px #c3d5ce}
+.editor11 .steps2 {background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:0}
+.editor11 .steps2 button[aria-pressed=true] {
+  background:transparent;border-radius:0;color:#00594f;box-shadow:inset 0 -3px currentColor
+}
