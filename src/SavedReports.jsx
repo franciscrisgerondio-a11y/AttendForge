@@ -24,8 +24,8 @@ export function SavedReports({ scope, op, apply }) {
       <summary>My report layouts · Save and reuse columns and filters</summary>
       <div className="stack">
         <p>
-          Choose columns, year, session and status in Report filters &amp; columns, then
-          save this view on this device. Applying it keeps your current dates, group and search.
+          Choose columns, year, session and status in Report filters &amp; columns, then save this view
+          on this device. Applying it keeps your current dates, group and search.
         </p>
         <small>
           Current view · {op.cols.map((k) => columns[k]).join(', ')} ·{' '}
