@@ -1,3 +1,4 @@
+import {useRevisions} from './Library.jsx'
 import { Starter, Hours, Checklist } from './Launch.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
 import { askUser } from './ask.js'
@@ -907,7 +908,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 3.8.0</summary>
+              <summary>Updates & recovery · 3.9.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -992,7 +993,7 @@ import { quickPackage } from './quick-package.js'
 import { blank } from './quick-store.js'
 import { participant, mark } from './quick-data.js'
 import { snapshot } from './themes.js'
-const workTools={Easy:PanelsTopLeft,Themes:Layers,Brand:Palette,Media:ImagePlus,Components:Settings2,Layout:Settings2,Screens:Monitor,Motion:Activity,'QR cards':ScanLine,More:Folder}
+const workTools={Easy:PanelsTopLeft,Themes:Layers,Brand:Palette,Media:ImagePlus,Components:Settings2,Layout:Settings2,Screens:Monitor,Motion:Activity,'QR cards':ScanLine,Library:Folder,More:Settings2}
 function LocalDesign({ doc, shared, cancel, commit }) {
   const [selected, onSelect] = useState(''),
     [point, aim] = useState(false)
@@ -1085,6 +1086,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
   const cardTheme = useMemo(() => (cardSample ? compile(p) : null), [p, cardSample])
 
   const [notice, notify] = useState('')
+  useRevisions(doc.uid,p,dirty,notify)
   const [demo, D] = useState(() => {
     const person = participant({ id: 'P-101', name: 'Mia Santos' })
     return mark(
