@@ -709,7 +709,10 @@ export async function test(mf, origin, token, request) {
       await see('José Cruz', other)
       await click('Settings', other)
       await click('Publish & share', other)
-      await click('Publish & share', other.locator('dialog'))
+      if (await other.getByRole('button', { name: 'Use defaults & review' }).count()) {
+        await click('Use defaults & review', other)
+        await click('Publish tracker', other.locator('dialog'))
+      } else await click('Publish & share', other.locator('dialog'))
       await see('Device access', other)
       await click('Open tracker', other)
       await click('Reports', other)
@@ -774,14 +777,27 @@ export async function test(mf, origin, token, request) {
       await see('No shared trackers yet', first)
       await first.evaluate(() => (sessionStorage.fixtureSignedIn = '1'))
       await snap('create', first, btn(first, 'Create tracker'))
+      const setupCalls = []
+      const trackSetup = (req) => {
+        if (req.url() === url + 'api' && req.method() === 'POST')
+          setupCalls.push(req.postDataJSON().action)
+      }
+      first.on('request', trackSetup)
       await click('Create tracker', first)
       await first.getByLabel('Tracker name', { exact: true }).fill('Robotics Club')
+      const guided = !process.env.AF_SWITCH
+      if (guided) await click('Use defaults & review', first)
       await first.getByLabel('Custom address (optional)').fill('robotics-club')
       await snap('name', first, first.getByLabel('Custom address (optional)'))
+      if (guided) await click('Edit Staff roles', first)
       await first.getByText('Customize staff roles').first().click()
       await first.getByLabel('Role name', { exact: true }).fill('Coordinator')
       await snap('roles', first, first.getByLabel('Role name', { exact: true }))
       await first.getByText('Customize staff roles').first().click()
+      if (guided) {
+        await click('Return to review', first)
+        await click('Edit Design', first)
+      }
       await snap('style', first, btn(first, 'Brand & layout'))
       await click('Brand & layout', first)
       await see('Design Studio', first)
@@ -858,10 +874,20 @@ export async function test(mf, origin, token, request) {
       await first.setViewportSize({ width: 420, height: 840 })
       await snap('design', first, btn(first, 'Apply design'))
       await click('Apply design', first)
+      if (guided) await click('Return to review', first)
       assert.equal(await first.getByLabel('Custom address (optional)').inputValue(), 'robotics-club')
-      await snap('publish', first, btn(first, 'Publish & share'))
-      await click('Publish & share', first)
+      const publishLabel = guided ? 'Publish tracker' : 'Publish & share'
+      await snap('publish', first, btn(first, publishLabel))
+      if (guided) {
+        assert.equal(setupCalls.filter((x) => x === 'publish').length, 0)
+        await btn(first, publishLabel).evaluate((button) => {
+          button.click()
+          button.click()
+        })
+      } else await click(publishLabel, first)
       await see('Device access', first)
+      first.off('request', trackSetup)
+      assert.equal(setupCalls.filter((x) => x === 'publish').length, 1)
       assert.equal(
         await first.getByLabel('Shared tracker address').inputValue(),
         url + '#t=robotics-club',
@@ -1184,7 +1210,10 @@ export async function test(mf, origin, token, request) {
     await click('Settings')
     await snap('localpublish', p, btn(p, 'Publish & share'))
     await click('Publish & share')
-    await click('Publish & share', p.locator('dialog'))
+    if (await p.getByRole('button', { name: 'Use defaults & review' }).count()) {
+      await click('Use defaults & review', p)
+      await click('Publish tracker', p.locator('dialog'))
+    } else await click('Publish & share', p.locator('dialog'))
     await see('Device access')
     const tracker = await p.getByLabel('Shared tracker address').inputValue()
     assert.ok(tracker.startsWith(url + '#t='))
