@@ -705,7 +705,7 @@ export function Studio({
             {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
           />
         )}
-        {tab === 'Easy' && choices.includes('Overview') && <Layers p={p} patch={patch} />}
+        {tab === 'Easy' && choices.includes('Overview') && <Layers p={p} patch={patch} director={director} />}
         <section {...group('Themes')}>
           <Collections p={p} record={record} Mini={Mini} director={director} />
           <div className="styleNow">
@@ -838,6 +838,7 @@ export function Studio({
           <MotionEditor {...panel} />
         </section>
         <section {...group('Layout')}>
+          {tab==='Layout'&&choices.includes('Overview')&&<Layers p={p} patch={patch} director={director}/>}
           <h3>Layout templates</h3>
           <div className="pair">
             {layouts.map((x, i) => (
