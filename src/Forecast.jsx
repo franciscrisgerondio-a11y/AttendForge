@@ -20,14 +20,15 @@ export function Forecast({ stats, caps, recent, samples = [] }) {
           const avg = recent.reduce((a, x) => a + x[k], 0) / recent.length
           return (
             <p key={k}>
-              {k} · {Math.round(avg).toLocaleString()} per active day ·{' '}
-              {((avg * 100) / caps[k]).toFixed(1)}% of daily allowance
+              {k === 'requests' ? 'Tracker requests' : k} · {Math.round(avg).toLocaleString()} per active
+              day · {((avg * 100) / caps[k]).toFixed(1)}% of daily allowance
             </p>
           )
         })}
       <small>
-        Estimate from up to seven usage days and 30 days of storage samples. Other trackers and providers
-        may use shared limits.
+        {recent.some((r) => r.legacy) && 'Includes older reservation estimates. '}Estimate from up to
+        seven usage days and 30 days of storage samples. Other trackers and providers may use shared
+        limits.
       </small>
     </details>
   )
