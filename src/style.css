@@ -2907,3 +2907,6 @@ dialog:has(.searchPanel) {
   overflow-wrap:anywhere; padding:10px 8px; line-height:1.35; cursor:pointer;
 }
 .captureDesk .captureActions > button.primary { grid-column:1/-1; min-height:56px; font-size:1.05rem; }
+.captureReader input { min-width:0; flex:1; font-size:16px; }
+.captureReader button { min-height:44px; }
+.offlineBacklog { margin-top:8px; font-size:.9rem; font-variant-numeric:tabular-nums; }
