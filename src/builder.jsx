@@ -1,3 +1,4 @@
+import { version as releaseVersion } from '../package.json'
 import { useRevisions } from './Library.jsx'
 import { Starter, Hours, Checklist } from './Launch.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
