@@ -201,6 +201,10 @@ export function rowsFor(q, where, args, b, c) {
         },
       )
     const policy = policies.get(r.sid)
+    if (!r.visits && r.arrival) {
+      r.visits = 1
+      if (r.departure) r.minutes = minutes(r.departure) - minutes(r.arrival)
+    }
     r.year = policy.year
     r.choices = Object.keys(policy.credits).filter((k) => k !== 'Pending')
     r.credit = creditFor(policy, r)
