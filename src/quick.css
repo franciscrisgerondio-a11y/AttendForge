@@ -2236,3 +2236,10 @@ body:has(.editor11) {
 .editor11 .steps2 button[aria-pressed=true] {
   background:transparent;border-radius:0;color:#00594f;box-shadow:inset 0 -3px currentColor
 }
+.canvasStatus {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;min-height:36px}
+.canvasStatus b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.canvasStatus span,.canvasStatus button {flex:none}
+.canvasStatus button {min-height:36px;font-size:12px;padding:4px 10px}
+.canvasStatus button[aria-pressed=true] {background:#123e36;color:white}
+.editor11 .editTop small,.splitTools {display:none}
+.editor11 .previewFrame[data-pick=on] :is(.org,.banner,h1,button):hover {outline:3px solid #0b8069;outline-offset:-3px}
