@@ -2695,4 +2695,14 @@ dialog.templateDialog .modalhead {
   .hubBar.Dark { background: #0d1e1b; border-bottom: 1px solid var(--line) }
   .hubBar.Dark button { background: var(--paper); color: var(--ink) }
   .hubBar.Dark button:enabled:hover { background: #24473f; border-color: #87e5cb }
+  .hubBar.Dark ~ :is(dialog,.hubPage) a:not(.btn,.afHomeLink) { color: #96edd7 }
+  .hubBar.Dark ~ :is(dialog,.hubPage) :focus-visible, .hubBar.Dark :focus-visible { outline-color: #96edd7 }
+  .hubBar.Dark ~ :is(dialog,.hubPage) :is(input,select,textarea) { border-color:#799990 }
+  .hubBar.Dark ~ dialog :is(.hubItem,.hubCode) { border-color: var(--line) }
+  .hubBar.Dark ~ :is(dialog,.hubPage) .danger { color: #ffb4ba }
+  .hubBar.Dark ~ :is(dialog,.hubPage) .note:not(.warn) { background: #203e37; color: #d7f7ec }
+  .hubBar.Dark ~ :is(dialog,.hubPage) .note.warn, .hubOffline.Dark .note.warn {
+    background: #402f16;
+    color: #ffe1a8;
+  }
 }
