@@ -1,3 +1,4 @@
+import {Emblem,Reel} from './Reel.jsx'
 import { GroupAssignment } from './GroupAssignment.jsx'
 import { Inbox } from './Inbox.jsx'
 import { useLanguage } from './Language.jsx'
@@ -127,7 +128,7 @@ export function Entry({ p, children, screen = 'Sign in', inert }) {
 export function Logo({ p }) {
   return (
     <div className="row org">
-      {p.logo && <img alt="" src={p.logo} />}
+      <Emblem p={p}/>
       <strong>{p.school || 'Westbridge Academy'}</strong>
     </div>
   )
@@ -2133,9 +2134,7 @@ export function Tracker({
             <Logo p={p} />
           </div>
         )}
-        {p.banner && !heading(p, page).style && page === 'Overview' && (
-          <img className="banner" src={p.banner} alt="" />
-        )}
+        <Reel p={p} page={page}/>
         <div className="printOnly">
           <Logo p={p} />
           <p>
