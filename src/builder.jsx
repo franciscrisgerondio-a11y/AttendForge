@@ -488,6 +488,9 @@ function Sample({ p, device, rid, exit, large, d, fixed }) {
 }
 const autoDevice = () => (window.innerWidth <= 540 ? 2 : window.innerWidth <= 1130 ? 1 : 0)
 function App({ home, shared }) {
+  useEffect(() => {
+    if (window.afHosted) loadTemplate().catch(() => {}) // Review & export offers retry.
+  }, [])
   const edits = useRef({ past: [], future: [] })
   const [p, U] = useState(() => shared || { ...initial(), studio: defaultStudio() }),
     [step, S] = useState(0),
