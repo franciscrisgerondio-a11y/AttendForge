@@ -84,6 +84,21 @@ try {
     },
     { challenge: process.argv.includes('--challenge'), portrait: process.argv.includes('--portrait') },
   )
+  // Keep the original misses in the benchmark. Separately verify the
+  // counterfactual with the entire code visible, at identical scale and blur.
+  if (process.argv.includes('--check-framing')) {
+    const checked = await p.evaluate(() =>
+      [0, 0.6, 1].every(
+        (blur) =>
+          af.readBadge(make(2, 90, blur, 390, 242)) === undefined &&
+          af.readBadge(make(2, 90, blur, 390, 306)) === answer,
+      ),
+    )
+    if (!checked) throw Error('Clipped or re-centered control failed')
+    console.log('PASS clipped frames ignored, re-centered frames identified')
+  }
+  const required = process.env.MIN_READS
+  if (required && results.correct < Number(required)) process.exitCode = 1
   console.log(results)
   if (results.wrong || results.miss.includes('1/0/0/0')) process.exitCode = 1
 } finally {
