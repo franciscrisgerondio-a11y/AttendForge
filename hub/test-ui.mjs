@@ -126,8 +126,7 @@ export async function test(mf, origin, token, request) {
         'Settings',
         'Scan',
         'Records',
-        'People',
-        'Students',
+        'Members',
         'Overview',
         'Scanner',
         'Sessions',
@@ -147,6 +146,68 @@ export async function test(mf, origin, token, request) {
   }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
+    if (process.env.MEMBERGROUPS) {
+      const { data, error } = await request({
+        action: 'publish',
+        project: {
+          ...initial(),
+          studio: defaultStudio(),
+          shared: true,
+          scheduleEnabled: false,
+          groups: ['Blue', 'Gold'],
+          defaultGroup: 'Gold',
+        },
+      })
+      assert.ok(data, error)
+      const { tid } = data
+      const state = async () => (await request({ tid, action: 'state' })).data
+      assert.equal((await state()).defaultGroup, 'Gold')
+      await p.goto(url + '#t=' + tid)
+      await see('My trackers')
+      await click('Members')
+      const modal = p.locator('dialog:not(.afAsk)')
+      await p
+        .locator('input[accept=".csv"]')
+        .first()
+        .setInputFiles({
+          name: 'list.csv',
+          mimeType: 'text/csv',
+          buffer: Buffer.from('Member ID,Member Name\n001,Alex\n002,Jo'),
+        })
+      const target = modal.getByLabel('Group for rows without one')
+      await target.waitFor()
+      assert.equal(await target.inputValue(), 'Gold')
+      await target.selectOption({ label: 'No group' })
+      await click('Save', modal)
+      await p.getByRole('button', { name: 'Assign groups', exact: true }).waitFor()
+      const before = await state()
+      assert.deepEqual(
+        before.students.map((x) => x.g),
+        ['Everyone', 'Everyone'],
+      )
+      await p.context().setOffline(true)
+      await click('Assign groups')
+      await modal.getByLabel('Move selected members to').selectOption({ label: 'Blue' })
+      await modal.getByText('Only members without a group').click()
+      await click('Select all matching')
+      await click('Apply group')
+      await click('Confirm', p.locator('.afAsk'))
+      await see(/1 pending/)
+      await p.context().setOffline(false)
+      await p.locator('.afPending').waitFor({ state: 'detached' })
+      const after = await state()
+      assert.deepEqual(
+        after.students.map((x) => x.g),
+        ['Blue', 'Blue'],
+      )
+      assert.deepEqual(
+        after.students.map((x) => x.qr),
+        before.students.map((x) => x.qr),
+      )
+      assert.deepEqual(errors, [])
+      console.log('PASS shared default, CSV override, offline assignment and sync')
+      return
+    }
     if (process.env.BADGECAM) {
       const { examples } = await import('../tests/bar-patterns.js')
       const [, student, bars] = examples[0]
@@ -238,9 +299,9 @@ export async function test(mf, origin, token, request) {
       await noOverflow(g)
       await click('Submit for approval', g)
       await see(/Application sent/, g)
-      await p.getByPlaceholder('Assign student ID').fill('002')
+      await p.getByPlaceholder('Assign member ID').fill('002')
       await click('Approve and enroll')
-      await p.getByPlaceholder('Assign student ID').waitFor({ state: 'detached' })
+      await p.getByPlaceholder('Assign member ID').waitFor({ state: 'detached' })
       const state = (await request({ tid, action: 'state' })).data
       const qr = state.students.find((x) => x.id === '002').qr
       await click('Scanner')
@@ -447,7 +508,7 @@ export async function test(mf, origin, token, request) {
       await snap('link', first, btn(first, 'Copy link'))
       await snap('usage', first, first.locator('progress').first())
       await click('Open tracker', first)
-      await click('Students', first)
+      await click('Members', first)
       await first.locator('.syncStatus[data-live=true]').waitFor()
       assert.equal(await first.getByRole('columnheader', { name: 'Group' }).count(), 0)
       const groups = first.locator('.groupTools')
@@ -497,13 +558,13 @@ export async function test(mf, origin, token, request) {
       await click('Generate invitation', first)
       const url2 = await dialogue.getByLabel('Invitation link').inputValue()
       await click('Close', dialogue)
-      await click('Students', first)
+      await click('Members', first)
       await admin.goto(url2)
       await admin.locator('.syncStatus[data-live=true]').waitFor()
-      await click('Students', admin)
-      await click('Add student', admin)
-      await admin.getByLabel('Student ID', { exact: true }).fill('number11')
-      await admin.getByLabel('Student name', { exact: true }).fill('River Garcia')
+      await click('Members', admin)
+      await click('Add member', admin)
+      await admin.getByLabel('Member ID', { exact: true }).fill('number11')
+      await admin.getByLabel('Member name', { exact: true }).fill('River Garcia')
       const at = Date.now()
       await click('Save', admin.locator('dialog'))
       await see('River Garcia', first)
@@ -512,9 +573,9 @@ export async function test(mf, origin, token, request) {
       await admin.waitForFunction(() => !!navigator.serviceWorker.controller)
       await admin.context().setOffline(true)
       await admin.locator('.afPending').waitFor()
-      await click('Add student', admin)
-      await admin.getByLabel('Student ID', { exact: true }).fill('off23')
-      await admin.getByLabel('Student name', { exact: true }).fill('Offline Student')
+      await click('Add member', admin)
+      await admin.getByLabel('Member ID', { exact: true }).fill('off23')
+      await admin.getByLabel('Member name', { exact: true }).fill('Offline Student')
       await click('Save', admin.locator('dialog'))
       await see('Offline Student', admin)
       await admin
@@ -560,8 +621,8 @@ export async function test(mf, origin, token, request) {
         .filter({ hasText: 'Offline lab' })
         .getByText('Present', { exact: true })
         .waitFor()
-      await click('Students', first)
-      await click('Students', admin)
+      await click('Members', first)
+      await click('Members', admin)
       console.log(
         'Offline student, new session, offline reload, new QR scan and automatic cross-device delivery passed',
       )
@@ -572,7 +633,7 @@ export async function test(mf, origin, token, request) {
           .filter({ hasText: 'Offline Student' })
           .getByText('Edit', { exact: true })
           .click()
-        await page.getByLabel('Student name', { exact: true }).fill(next)
+        await page.getByLabel('Member name', { exact: true }).fill(next)
         await click('Save', page.locator('dialog'))
         await see(next, page)
       }
@@ -589,18 +650,18 @@ export async function test(mf, origin, token, request) {
       await see('Owner change', admin)
       assert.equal(await first.getByText('Local change').count(), 0)
       console.log('Conflicting student edit held for review and original owner change preserved')
-      await click('Add student', first)
-      await first.getByLabel('Student name', { exact: true }).fill('Unfinished entry')
+      await click('Add member', first)
+      await first.getByLabel('Member name', { exact: true }).fill('Unfinished entry')
       await admin
         .getByRole('row')
         .filter({ hasText: 'River Garcia' })
         .getByText('Edit', { exact: true })
         .click()
-      await admin.getByLabel('Student name', { exact: true }).fill('River B Garcia')
+      await admin.getByLabel('Member name', { exact: true }).fill('River B Garcia')
       await click('Save', admin.locator('dialog'))
       await see('River B Garcia', first)
       assert.equal(
-        await first.getByLabel('Student name', { exact: true }).inputValue(),
+        await first.getByLabel('Member name', { exact: true }).inputValue(),
         'Unfinished entry',
       )
       await click('Close', dialogue)
