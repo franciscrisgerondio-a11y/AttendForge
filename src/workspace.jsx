@@ -42,6 +42,7 @@ function useMemoPrefs(key, current) {
 export function Workspace({ user, ready, account, busy, msg, login, logout, refresh, create, remove }) {
   const [tr, language] = useLanguage()
   const [mode, toggle] = useMode({ id: 'workspace', mode: 'Light' })
+  const [look, setLook] = useState(0)
   const [target, choose] = useState(null)
   const [filter, F] = useState('All'),
     [search, S] = useState(''),
@@ -164,9 +165,9 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   {tr('Sign in to create or join a shared tracker. No installation required.')}
                 </small>
               </div>
-              <Showcase />
+              <Showcase look={look} setLook={setLook} />
             </section>
-            <Highlights />
+            <Highlights look={look} />
           </>
         ) : (
           <>
@@ -365,7 +366,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         </section>
         <footer style={{ flexWrap: 'wrap' }}>
           {language}
-          <span>AttendForge · 2.9.1</span>
+          <span>AttendForge · 3.0.0</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -400,7 +401,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-2.9.1-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-3.0.0-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
