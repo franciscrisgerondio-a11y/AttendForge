@@ -17,3 +17,31 @@ export function scanCue({ feedback, sound, vibrate }, error = false) {
     osc.stop(audio.currentTime + (error ? 0.21 : 0.12))
   } catch {}
 }
+
+// The queue must explicitly acknowledge persistence. Never infer success from text.
+export function scanOutcome(reply) {
+  if (reply.pending || reply.review) return 'pending'
+  if (reply.warning) return 'warning'
+  return 'success'
+}
+export function scanFailure(error) {
+  const text = error?.message || String(error)
+  if (/^(already (recorded|checked|pending|queued)|duplicate entry)/i.test(text)) return 'duplicate'
+  if (
+    error?.network ||
+    /storage|quota|failed|retry|network|connection|interrupted|busy|saving|timed out|another window/i.test(
+      text,
+    )
+  )
+    return 'retry'
+  return 'error'
+}
+
+// Timings contain no identifiers or credential data. Keep the timeline bounded.
+export function scanTiming(stage, start) {
+  try {
+    const name = 'af.' + stage
+    if (performance.getEntriesByName(name).length >= 128) performance.clearMeasures(name)
+    performance.measure(name, { start })
+  } catch {}
+}
