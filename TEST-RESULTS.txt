@@ -1,3 +1,8 @@
+AttendForge 2.3.2 • Color-aware Code 39
+Chromium offline test with a dark red card. The original WebP and a simulated 720 × 960 camera feed both recorded one matching member and exported one row. The decoder read 106 of 126 transformed views vs 0 in 2.3.1. Median time across the set dropped from 43 ms to 1.4 ms. Warm full-size decode took 2.5 ms vs a 56.2 ms failed attempt. Measurements exclude image acquisition, QR checks, rendering and storage.
+The earlier photo retained 238/252 reads (median 3.6 ms vs 6.4 ms) and 194/360 on the harder set. No wrong matches observed in these comparisons. Tiny blurred or clipped symbols may require another frame or camera zoom. These tests cannot guarantee performance on a physical phone.
+Run node tests/barcode-photo.mjs /path/to/card.webp --portrait and node tests/badge-input.mjs /path/to/card.webp with EXPECTED_BADGE set to the printed ID. Images and private identifiers are not included. BARCODE_STRESS=1 enables the generated colored and grayscale card sets in tests/barcodes.test.js.
+
 AttendForge 2.3.1 • Small and blurred Code 39 barcodes
 Reconstructed 252-frame WebP test (Chromium, 1280 × 720). On identical inputs version 2.3.0 read 199 frames and version 2.3.1 read 238. Neither produced a different payload. Median decoder time was 14.7 ms and 7.7 ms respectively. These are single-run decoder measurements, excluding camera capture and QR scanning. The earlier 2.3.0 run reported 201, so the reconstructed transforms are not an exact replay.
 The 14 unread frames were 11 at 70% scale with 1 px blur and 3 with part of the rotated barcode beyond the image edge. The extra 360-frame stress set read 194, with no incorrect matches. These frames all come from a single photo and do not measure field accuracy.
