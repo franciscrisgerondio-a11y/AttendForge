@@ -658,7 +658,9 @@ export function QuickBoard({
   const act = (fn) => run(fn, (e) => notify(e.message, true))
   const mutate = (fn, title, after) =>
     act(async () => {
+      const start = performance.now()
       const updated = await change(fn)
+      if (title === saved) scanTiming('localWrite', start)
       close()
       notify(typeof title === 'function' ? title(updated) : title)
       after?.(updated)
@@ -676,22 +678,29 @@ export function QuickBoard({
       (preview ? ' · Preview' : '')
     )
   }
-  function record(person, source = 'Manual', newPerson = false, at = Date.now()) {
+  const [writing, writingNow] = useState(false)
+  async function record(person, source = 'Manual', newPerson = false, at = Date.now()) {
     tick(at)
-    return mutate(
-      (d) => {
-        if (newPerson)
-          check(
-            !d.people.some((x) => x.id === person.id || x.qr === person.qr),
-            'ID or code already exists.',
-          )
-        return mark(newPerson ? { ...d, people: [...d.people, person] } : d, person, at, source)
-      },
-      saved,
-      () => {
-        scanCue(o)
-      },
-    )
+    M('')
+    writingNow(true)
+    try {
+      await mutate(
+        (d) => {
+          if (newPerson)
+            check(
+              !d.people.some((x) => x.id === person.id || x.qr === person.qr),
+              'ID or code already exists.',
+            )
+          return mark(newPerson ? { ...d, people: [...d.people, person] } : d, person, at, source)
+        },
+        saved,
+        () => {
+          scanCue(o)
+        },
+      )
+    } finally {
+      writingNow(false)
+    }
   }
   useEffect(() => setUnknown(null), [tab, modal])
   function scan(code, source = 'QR', live = false) {
@@ -852,8 +861,10 @@ export function QuickBoard({
                 quick
                 feedback={
                   !modal &&
-                  (unknown ? (
-                    <div className="stack note warn" key={unknown.at}>
+                  (writing ? (
+                    <ScanResult status="saving" />
+                  ) : unknown ? (
+                    <div className="stack note warn" data-result="error" key={unknown.at}>
                       <div role="status">
                         {unknown.source === 'Barcode'
                           ? 'Unknown ID barcode · ' + unknown.person.id
@@ -882,8 +893,13 @@ export function QuickBoard({
                         <button onClick={() => setUnknown(null)}>Dismiss</button>
                       </div>
                     </div>
-                  ) : (
+                  ) : msg && !warn && !/ · Checked (in|out) at /.test(msg) ? (
                     notification
+                  ) : (
+                    <ScanResult
+                      status={warn ? scanFailure(msg) : msg ? 'success' : 'ready'}
+                      message={msg}
+                    />
                   ))
                 }
                 paused={!!modal}
