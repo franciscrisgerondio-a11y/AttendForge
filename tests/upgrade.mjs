@@ -138,7 +138,9 @@ try {
     await call({ action: 'accept', tid, code }, 'staff@example.org')
     const session = (await call({ action: 'state', tid })).sessions[0]
     await call({ action: 'scan', value: 'original-card', sid: session.id, event: id(), tid })
-    if (process.argv[2].includes('4.1.0')) {
+    const hasContacts = /4\.[12]\./.test(process.argv[2])
+    let priorKey
+    if (hasContacts) {
       const oldRow = (await call({ action: 'state', tid })).students[0]
       await call({
         action: 'edit',
@@ -149,21 +151,33 @@ try {
         contactEmail: 'pass@example.org',
       })
     }
+    if (/4\.2\./.test(process.argv[2])) {
+      priorKey = (
+        await call({
+          action: 'managePass',
+          tid,
+          op: 'save',
+          current: '',
+          enabled: true,
+          message: 'Welcome',
+        })
+      ).key
+    }
     await mf.setOptions(options(current))
-    if (process.argv[2].includes('4.1.0')) {
+    if (hasContacts) {
       const config = await call({ action: 'managePass', op: 'load', tid })
-      assert.equal(config.key, '')
+      assert.equal(config.key, priorKey || '')
       const { key } = await call({
         action: 'managePass',
         op: 'save',
-        current: '',
+        current: config.key,
         enabled: true,
         message: 'Welcome',
         tid,
       })
       const result = await call({ action: 'claimPass', tid, key }, 'pass@example.org')
       assert.equal(result.member.qr, 'original-card')
-      console.log('4.1.0 QR email preserved, portal initially disabled, existing QR retrieved.')
+      console.log('QR email and portal state preserved, existing QR retrieved.')
     }
     const state = await call({ action: 'state', tid: 'upgrade-test' }, 'staff@example.org')
     assert.equal(state.students[0].qr, 'original-card')
@@ -188,7 +202,7 @@ try {
       console.log('Hosted media save, staff profile, routine state separation and removal passed.')
     }
     console.log(
-      'Local Previous release → 4.2.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
+      'Local Previous release → 4.2.1 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
     )
   } finally {
     await mf.dispose()
