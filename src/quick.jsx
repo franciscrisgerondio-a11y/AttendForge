@@ -639,8 +639,10 @@ function SettingsPanel({ remove, doc, change, design, backup, download, cloud, l
       <div className="card stack">
         <h2>Storage and recovery</h2>
         <small>
-          Only on this device. Clearing site data erases local trackers. Save a backup before moving
-          devices or changing the app address.
+          Local .afquick backups contain members, passes, settings and attendance. Open Restore backup to
+          verify a file and preview its contents. Cancel at the preview to leave this device unchanged.
+          Clearing site data erases local trackers. Save a backup before moving devices or changing the
+          app address.
         </small>
         <button onClick={backup}>Backup tracker</button>
         {restore && <button onClick={restore}>Restore backup</button>}
