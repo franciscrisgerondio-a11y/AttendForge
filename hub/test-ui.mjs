@@ -179,6 +179,12 @@ export async function test(mf, origin, token, request) {
             ),
           })
         await click('Save', p.locator('dialog[open]'))
+        const toolbar = p.locator('.memberTools')
+        await toolbar.getByRole('button', { name: 'Share QR portal' }).waitFor()
+        const heights = await toolbar.evaluate((el) =>
+          Array.from(el.children, (x) => x.offsetHeight).filter(Boolean),
+        )
+        assert.ok(heights.length >= 6 && heights.every((h) => h === 48), JSON.stringify(heights))
         await click('Share QR portal')
         const dialog = p.locator('dialog.passPanel')
         await dialog.locator('textarea').fill('Welcome, {{FirstName}}!')
@@ -265,6 +271,13 @@ export async function test(mf, origin, token, request) {
             },
           })
         })
+        await p.locator('.reportToolbox > summary').click()
+        await p.locator('summary').filter({ hasText: 'My report layouts' }).click()
+        await p.getByText(/No saved layouts yet/).waitFor()
+        await p.getByLabel('Layout name', { exact: true }).fill('Daily view')
+        await click('Save layout')
+        await click('Apply Daily view')
+        await p.getByText('Applied “Daily view”.').waitFor()
         await click('Share report')
         const share = p.locator('dialog[open]')
         await share.getByLabel('Member', { exact: true }).selectOption('001')
