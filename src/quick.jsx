@@ -1,5 +1,6 @@
 import { ShareQR } from './ShareQR.jsx'
-import { scanCue } from './scan-feedback.js'
+import { ScanResult } from './scanner.jsx'
+import { scanCue, scanFailure, scanTiming } from './scan-feedback.js'
 import { TrendChart } from './TrendChart.jsx'
 import { Emblem, Reel } from './Reel.jsx'
 import { GroupAssignment } from './GroupAssignment.jsx'
