@@ -22,7 +22,7 @@ const btn = async (name, root = p) => {
       'Scan',
       'Records',
       'People',
-      'Students',
+      'Members',
       'Overview',
       'Scanner',
       'Sessions',
@@ -78,7 +78,7 @@ try {
   await p.getByLabel('Choose a part').selectOption('Buttons')
   await btn('Bounce')
   await btn('Tour')
-  await btn('Students', p.locator('.ease2'))
+  await btn('Members', p.locator('.ease2'))
   const examples = p.getByLabel('Animation example')
   assert.equal(await examples.locator('option').count(), 78)
   await examples.selectOption('77')

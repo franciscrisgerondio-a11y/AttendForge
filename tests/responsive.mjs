@@ -202,6 +202,7 @@ export async function responsive(origin, chrome, engine) {
     await frames(p)
     await arrows('.track .navStrip')
     const open = async (n) => {
+      if (n==='Students') n='Members'
       await button(p.locator('.track nav'), n).click()
       await p.getByRole('heading', { name: n, exact: true }).first().waitFor()
     }
@@ -215,7 +216,7 @@ export async function responsive(origin, chrome, engine) {
         await frames(p)
         assert.equal(await p.locator('.dataScroll .columnLabel').first().isVisible(), true, section)
         if (section === 'Students') {
-          await button(p, 'Add student').click()
+          await button(p, 'Add member').click()
           await check('new student')
           await button(p.locator('dialog'), 'Close').click()
           await button(p.locator('tr').filter({ hasText: 'S-120' }), 'QR').click()

@@ -24,6 +24,7 @@ const seed = {
   studio: { ...defaultStudio(), quality: 'Full quality' },
 }
 async function navigate(page, name) {
+  if (name==='Students') name='Members'
   const menu = page.locator('.afMenu').first()
   const mobile = await menu.isVisible()
   if (mobile) await menu.click()
