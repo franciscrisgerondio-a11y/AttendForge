@@ -1,3 +1,4 @@
+import { MotionDesk } from './MotionDesk.jsx'
 import { Collections } from './Collections.jsx'
 import { Layers } from './Layers.jsx'
 import { Easy, Artwork } from './easy.jsx'
@@ -826,6 +827,7 @@ export function Studio({
               onChange={(ev) => patch({ easy: { ...s.easy, speed: +ev.target.value } })}
             />
           </label>
+          {(!tab || tab === "Motion") && <MotionDesk {...panel} />}
           <MotionEditor {...panel} />
         </section>
         <section {...group('Layout')}>
