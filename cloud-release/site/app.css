@@ -8944,105 +8944,52 @@ header.hubBar.afBranded button.afShare,header.hubBar.afBranded button.afShare:en
 header.hubBar.afBranded .afShare{font-family:var(--af-body,inherit)}
 :is(header.hubBar.afBranded,.afPortalFrame,.personalPortal)[data-reduce=yes] *{animation:none!important;transition:none!important}
 }
-/* Public landing page only */
-.afSpace:has(.afCinema) :is(.afShelf,main){max-width:1370px}
-.afSpace:has(.afCinema) main{padding-top:clamp(20px,3.5vw,54px)}
-.afSpace .afWelcome.afCinema{--hero-ink:#113d34;--hero-copy:#46605a;--hero-paper:#fffefa;--hero-jade:#006b56;--hero-border:#cfdfd9;position:relative;background:var(--hero-paper);color:var(--hero-ink);display:grid;align-items:stretch;grid-template-columns:38% 62%;padding:0;gap:0;box-shadow:0 24px 52px -30px #103f3947,0 0 0 1px #12473414}
-.afSpace.Dark .afWelcome.afCinema{--hero-ink:#f6fff9;--hero-copy:#bed8d1;--hero-jade:#8ef3cd;--hero-paper:#102c28;--hero-border:#43675c}
-.afSpace .afCinema>div:first-child{padding:clamp(25px,3vw,44px);display:flex;flex-direction:column;justify-content:center;background:none;min-width:0}
-.afSpace .afCinema .afKicker{color:var(--hero-jade);font-size:11px}
-.afSpace .afCinema h1{font-size:clamp(40px,4.2vw,60px);font-weight:760;line-height:1.01;letter-spacing:-.058em;margin:16px 0;color:var(--hero-ink)}
-.afSpace .afCinema h1 em{color:var(--hero-jade);letter-spacing:-.05em}
-.afSpace .afCinema p{margin:0;color:var(--hero-copy);font-size:clamp(15px,1.14vw,17px);line-height:1.48;text-wrap:pretty}
-.afSpace .afCinema .afActions{margin:22px 0 10px;display:grid;gap:9px}
-.afSpace .afCinema .afActions button{width:100%;min-height:48px;background:transparent;color:var(--hero-ink);border:1px solid var(--hero-border);margin:0;border-radius:12px;font-weight:650}
-.afSpace .afCinema .afActions .afMain{background:var(--hero-jade);color:var(--hero-paper);border-color:transparent}
-.afSpace .afCinema .afActions button:hover:enabled{background:color-mix(in srgb,var(--hero-jade) 9%,var(--hero-paper))}
-.afSpace .afCinema .afActions .afMain:hover:enabled{background:color-mix(in srgb,var(--hero-jade) 90%,black)}
-.afSpace .afCinema>div>small{color:var(--hero-copy);text-align:center;font-size:12px}
-.afReel{position:relative;isolation:isolate;overflow:hidden;background:#041718;display:grid;align-items:center;aspect-ratio:16/9;width:100%;height:100%;min-height:0;min-width:0}
-.afReel:before{content:"";position:absolute;inset:-30px;background:var(--reel-art) center/cover;filter:blur(25px);opacity:.45;z-index:-1}
-.afReel video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:transparent;border:0;outline-offset:-4px}
-.afReelStatus{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:#02191555}
-.afReelStatus span,.afSpace .afReelStatus button{border-radius:12px;padding:12px 20px;background:#fff;color:#103c32;font-size:14px;pointer-events:auto}
-.afSpace button.afExplore{display:flex;gap:10px;margin:22px auto 30px;background:transparent;color:inherit;border:0;font-weight:650;align-items:center}
-.afExplore span{font-size:21px;line-height:1;color:inherit}
-.afSpace .afWalk{grid-template-columns:minmax(0,1fr) minmax(280px,1fr);padding-block:44px}
-.afWalk h2{font-size:clamp(38px,4vw,60px);letter-spacing:-.045em;line-height:1.1;margin:16px 0;color:white}
-.afWalk h2 em{font-family:AFEditorial,Georgia,serif;color:#ffdb90;font-weight:490}
-.afSpace .afWalk p{max-width:34ch;color:#edfffa}
-.afSpace .afWalk:focus{outline:none}
-.afSpace:has(.afCinema) :is(.afCinema button,.afExplore):focus-visible{outline:3px solid var(--hero-jade,currentColor);outline-offset:3px}
-@media(min-width:951px) and (max-width:1150px){
- .afSpace .afCinema>div:first-child{padding:22px}
- .afSpace .afCinema h1{margin:10px 0}
- .afSpace .afCinema .afActions{margin:14px 0 7px}
+.afSpace .afWelcome button.afWatch{display:flex;width:fit-content;align-items:center;justify-content:flex-start;gap:10px;border:0;background:none;padding:4px 0;margin:17px 0 0;color:white;font-size:14px;box-shadow:none;min-height:44px;font-weight:600}
+.afWatch span{display:grid;place-items:center;border:1px solid #ffdb90;border-radius:50%;color:#ffdb90;width:33px;height:33px;transition:.22s}
+.afWatch span svg{width:14px}
+.afWatch b{font-size:12px;color:#ade3d5;font-weight:500;white-space:nowrap}
+.afWatch:is(:hover,:focus-visible) span{background:#ffdb90;color:#072f2b;transform:scale(1.08)}
+html:has(.afTheater[open]){overflow:hidden}
+dialog.afTheater{position:fixed;inset:0;margin:auto;padding:0;border:none;background:none;color:white;width:fit-content;height:fit-content;max-width:none;max-height:none;overflow:visible}
+.afTheater:not([open]){display:none}
+.afTheater::backdrop{background:#031515c9;backdrop-filter:blur(15px)}
+.afScreen{width:min(94vw,1080px,calc((96dvh - 106px)*16/9));border-radius:22px;background:#082521;box-shadow:0 26px 95px #0008;overflow:hidden;color:#fff;font:600 16px Inter,system-ui,sans-serif}
+.vertical .afScreen{width:min(95vw,calc((97dvh - 106px)*9/16))}
+.afScreen video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000;object-fit:contain;cursor:pointer}
+.vertical .afScreen video{aspect-ratio:9/16}
+.afFilmHead,.afFilmBar{display:flex;align-items:center;gap:8px;height:50px;padding:0 9px 0 18px}
+.afFilmBar{padding:0 8px;height:56px;gap:5px}
+.afFilmHead button{margin-left:auto}
+.afSpace .afTheater button{background:none;border:none;color:white;display:grid;place-items:center;padding:0;width:44px;height:44px;min-height:0;flex:none;border-radius:50%;box-shadow:none}
+.afSpace .afTheater button:hover{background:#ffffff21}
+.afSpace .afFilmBar button:first-child{color:#ffdb90}
+.afTheater time{font-size:12px;line-height:1;font-variant-numeric:tabular-nums}
+.afSpace .afFilmBar input[type=range]{appearance:none;flex:1;min-width:0;width:0;margin:0 5px;border:0;padding:0;height:40px;cursor:pointer;background:linear-gradient(90deg,#98f2cf var(--progress),#ffffff40 var(--progress)) center/100% 4px no-repeat;accent-color:#98f2cf;box-shadow:none}
+.afFilmBar input::-webkit-slider-thumb{appearance:none;background:#98f2cf;border-radius:50%;height:13px;width:13px}
+.afSpace .afTheater button.afFilmRetry{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#103c32;border-radius:24px;width:auto;padding:0 16px}
+.afTheater :focus-visible,.afSpace .afWatch:focus-visible{outline:2px solid #ffdb90;outline-offset:-2px}
+.afScreen:fullscreen{width:100%;height:100%;border-radius:0}
+.afScreen:fullscreen video{height:calc(100% - 106px)}
+@media(max-width:760px){
+ .afSpace .afWelcome:has(.afWatch){padding-block:28px 12px;gap:0}
+ .afSpace .afWelcome button.afWatch{margin:10px auto 0;font-size:13px;gap:7px}
+ .afWelcome:has(.afWatch) .passDemo .passStage{padding-top:24px}
 }
-@media(max-width:950px){
- .afSpace .afWelcome.afCinema{grid-template-columns:minmax(0,1fr);max-width:760px;margin:auto}
- .afReel{height:auto}
- .afSpace .afCinema>div:first-child{padding:24px 26px}
- .afSpace .afCinema h1{margin:10px 0;font-size:clamp(34px,10.8vw,49px)}
- .afSpace .afCinema .afActions{margin:16px 0 7px}
- .afSpace .afCinema .afActions button{min-height:46px}
- .afSpace .afCinema p{font-size:15px}
-}
-@media(min-width:601px) and (max-width:950px){
- .afSpace .afCinema>div:first-child{display:grid;column-gap:24px;grid-template-columns:1fr 44%;align-content:center}
- .afSpace .afCinema .afActions{grid-area:1/2/3/3;align-self:end}
- .afSpace .afCinema>div>small{grid-area:3/2}
- .afSpace .afCinema h1{font-size:clamp(34px,5.4vw,46px)}
-}
-@media(max-width:760px){.afSpace .afWalk{grid-template-columns:minmax(0,1fr);padding:28px 24px 12px}}
-@media(max-width:600px){
- .afSpace:has(.afCinema) main{padding-top:16px}
- .afSpace .afCinema>div:first-child{padding:21px 22px 16px}
- .afSpace button.afExplore{margin:14px auto}
- .afReel.vertical{aspect-ratio:9/16}
-}
-@media(max-width:360px){.afSpace .afCinema>div:first-child{padding:17px 15px 14px}}
+@media(max-width:360px),(max-height:420px){.afFilmBar time:nth-of-type(2){display:none}.afFilmBar{gap:1px}.afSpace .afWelcome button.afWatch{font-size:12px}}
 @media(prefers-reduced-motion:no-preference){
- .afSpace .afCinema>div:first-child>*{animation:afIntro .55s cubic-bezier(.22,.72,.15,1) backwards}
- .afSpace .afCinema h1{animation-delay:50ms}
- .afSpace .afCinema p{animation-delay:95ms}
- .afSpace .afCinema .afActions{animation-delay:145ms}
- .afSpace .afCinema .afActions button,.afExplore span{transition:transform .23s cubic-bezier(.23,1.45,.48,1),background-color .19s}
- .afSpace .afCinema .afActions button:active{transform:scale(.975)}
- .afExplore:hover span{transform:translateY(4px)}
- .afReel{animation:afReveal .65s ease-out}
- @supports(animation-timeline:view()){
-  .afSpace .afWalk>div:first-child,.afSpace:has(.afCinema) .afExtras{animation:afIntro linear both;animation-timeline:view();animation-range:entry 0% entry 65%}
- }
+ .afTheater[open] .afScreen{animation:filmOpen .34s cubic-bezier(.18,.85,.25,1) both}
+ .afTheater[open].leaving .afScreen{animation:filmOpen .16s ease-in reverse both}
+ .afTheater[open]::backdrop{animation:filmShade .25s both}
+ .afTheater.leaving::backdrop{animation:filmShade .16s reverse both}
 }
-@keyframes afReveal{from{opacity:.75;transform:perspective(1200px) rotateY(-2deg)}}
-@keyframes afIntro{from{opacity:.25;transform:translateY(12px)}to{opacity:1;transform:none}}
-.afSpace .afWalk h2{display:block;max-width:none;text-wrap:initial}
-.afSpace .afWalk>div:first-child{min-width:0}
-.afSpace .afWalk .passDemo{position:static}
-@media(max-width:760px){.afSpace .afWalk .passDemo{position:relative}}
-@media(max-height:550px) and (max-width:600px){
- .afSpace .afCinema>div:first-child{padding:14px 16px}
- .afSpace .afCinema .afActions{margin:10px 0 4px}
- .afSpace .afCinema h1{margin:6px 0;font-size:32px}
+@keyframes filmOpen{from{opacity:0;transform:translateY(18px) scale(.93)}to{opacity:1;transform:none}}
+@keyframes filmShade{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){
+ .afSpace .afWelcome:has(.afWatch){padding:22px 20px 12px}
+ .afWelcome:has(.afWatch) h1{margin:11px 0}
+ .afWelcome:has(.afWatch) p{margin:0;font-size:15px;line-height:1.45}
+ .afWelcome:has(.afWatch) .afActions{margin:17px 0 10px}
+ .afWelcome:has(.afWatch) .afActions button{min-height:46px}
+ .afWelcome:has(.afWatch) .passDemo .passStage{padding-top:20px}
 }
-/* Use the outer corner radius on both sides of the join. */
-.afSpace .afWelcome.afCinema{background:transparent;box-shadow:none;overflow:visible;gap:12px;grid-template-columns:minmax(0,38fr) minmax(0,62fr)}
-.afSpace .afCinema>div:first-child{background:var(--hero-paper)}
-.afSpace .afCinema>div:first-child,.afSpace .afCinema .afReel{border-radius:inherit;box-shadow:0 24px 52px -30px #103f3947,0 0 0 1px #12473414}
-@media(max-width:950px){.afSpace .afWelcome.afCinema{grid-template-columns:minmax(0,1fr);gap:10px}}
-
-@media (min-width:951px){
- .afSpace .afWelcome.afCinema{gap:0;background:var(--hero-paper);box-shadow:0 24px 52px -30px #103f3947,0 0 0 1px #12473414}
- .afSpace .afCinema>div:first-child,.afSpace .afCinema .afReel{box-shadow:none}
- .afSpace .afCinema .afReel video:not(:fullscreen){object-fit:cover}
- .afSpace .afCinema>div:first-child{padding-block:clamp(16px,calc(10vw - 98px),37px)}
-}
-@media(min-width:951px) and (max-width:1100px){
- .afSpace .afCinema h1{font-size:36px;margin:8px 0}
- .afSpace .afCinema .afActions{margin:12px 0 6px;gap:7px}
- .afSpace .afCinema .afActions button{min-height:44px}
-}
-@media(min-width:951px) and (max-width:1024px){
- .afSpace .afCinema>div:first-child{padding:12px 16px}
- .afSpace .afCinema p{font-size:14px;line-height:1.35}
-}
+@media(orientation:landscape){.vertical .afScreen{width:min(95vw,520px)}.vertical .afScreen video{height:calc(96dvh - 106px)}}
