@@ -1,3 +1,4 @@
+import { Horizon, Crest } from './Horizon.jsx'
 import { Showcase, Highlights } from './Showcase.jsx'
 import { useLanguage } from './Language.jsx'
 import { Mode, useMode } from './controls.jsx'
@@ -12,7 +13,6 @@ import {
   ArrowUpRight,
   ChevronRight,
   ScanLine,
-  Cloud,
   Search,
   LogOut,
   RefreshCw,
@@ -20,7 +20,6 @@ import {
   SlidersHorizontal,
   Download,
   UserRound,
-  Users,
   Check,
   WifiOff,
   Settings2,
@@ -81,12 +80,16 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
       Number(pins.includes(b.tid)) - Number(pins.includes(a.tid)) ||
       (prefs.sort === 'Name' ? a.title.localeCompare(b.title) : rank(a.tid) - rank(b.tid)),
   )
+  function openTracker(item) {
+    changePrefs({ recent: [item.tid, ...recent.filter((id) => id !== item.tid)].slice(0, 50) })
+    location.hash = 't=' + (item.slug || item.tid)
+  }
   const local = () => {
     location.hash = 'local'
   }
   const unavailable = account?.full || account?.used >= account?.limit || !account?.allowed
   return (
-    <div className={'afSpace ' + mode}>
+    <div className={'afSpace ' + mode} data-motion={user && !prefs.still ? 'on' : 'off'}>
       <header>
         <div className="afShelf">
           <a
@@ -171,13 +174,15 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           </>
         ) : (
           <>
-            <section className="afHero">
+            <Horizon
+              key={prefKey}
+              {...{ user, account, projects, prefs, pins, recent, online, tr }}
+              update={changePrefs}
+              open={openTracker}
+            />
+            <section className="afLibraryHead">
               <div>
-                <span className="afKicker">
-                  <Cloud /> {tr('Shared workspace').toUpperCase()}
-                </span>
-                <h1>{tr('My trackers')}</h1>
-                <p>{user.email}</p>
+                <h2>{tr('My trackers')}</h2>
                 {account && (
                   <div className="libraryCounts">
                     <span>{projects.filter((x) => x.owner).length} owned</span>
@@ -268,15 +273,8 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
               <div className="afProjects" data-view={prefs.list ? 'list' : 'grid'}>
                 {items.map((item) => (
                   <article key={item.tid} className="projectTile">
-                    <button
-                      onClick={() => {
-                        changePrefs({
-                          recent: [item.tid, ...recent.filter((id) => id !== item.tid)].slice(0, 50),
-                        })
-                        location.hash = 't=' + (item.slug || item.tid)
-                      }}
-                    >
-                      <span className="afIcon">{item.owner ? <UserRound /> : <Users />}</span>
+                    <button onClick={() => openTracker(item)}>
+                      <Crest item={item} />
                       <span>
                         <strong>{item.title}</strong>
                         <small>
@@ -366,7 +364,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         </section>
         <footer style={{ flexWrap: 'wrap' }}>
           {language}
-          <span>AttendForge · 4.2.2</span>
+          <span>AttendForge · 4.3.0</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -401,7 +399,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-4.2.2-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-4.3.0-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
