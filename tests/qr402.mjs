@@ -156,7 +156,7 @@ try {
       for (const width of [390, 768, 1440]) {
         await p.setViewportSize({ width, height: width === 390 ? 844 : 900 })
         await p.waitForTimeout(250)
-        await p.screenshot({ path: '../Releases/QA/4.0.2/' + tone + 'QR' + width + '.png' })
+        await p.screenshot({ path: '../Releases/QA/' + (process.env.V || '4.0.2') + '/' + tone + 'QR' + width + '.png' })
         assert.ok(
           await p.locator('.memberPass').evaluate((el) => {
             const a = el.getBoundingClientRect(),
@@ -187,7 +187,7 @@ try {
       await click('Print cards')
       await p.locator('dialog.wide .pass').first().waitFor()
       assert.equal(await p.locator('dialog.wide .pass').count(), 20)
-      await p.screenshot({ path: '../Releases/QA/4.0.2/' + tone + 'Batch.png' })
+      await p.screenshot({ path: '../Releases/QA/' + (process.env.V || '4.0.2') + '/' + tone + 'Batch.png' })
       await click('Close')
     }
     assert.deepEqual(errors, [])
