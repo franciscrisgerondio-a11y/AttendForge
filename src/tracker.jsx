@@ -363,6 +363,7 @@ function Analytics({ rows, p, role, tr }) {
 }
 export function Tracker({
   reportArea,
+  startPage,
   p,
   api,
   logout,
@@ -790,6 +791,13 @@ export function Tracker({
     }, 30000)
     return () => clearInterval(next)
   }, [today, to, p.zone, p.hosted, preview, local])
+  const handledStart = useRef()
+  useEffect(() => {
+    if (startPage && startPage !== handledStart.current && state?.role?.id === 'owner') {
+      handledStart.current = startPage
+      change(startPage.view)
+    }
+  }, [startPage, state?.role?.id])
   const copies = useCopies(!preview && !local && state?.role?.id === 'owner', api, state?.uid, p.id)
   if (!state?.role)
     return (
