@@ -2609,24 +2609,46 @@ input[type='checkbox'] {
 .searchPanel {
   gap: 7px;
 }
-.searchPanel > button {
+.searchResults > button {
   text-align: left;
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
   flex-wrap: wrap;
 }
-.searchPanel > button:focus-visible {
+.searchResults > button:focus-visible {
   outline-offset: -3px;
 }
-.searchPanel > button > small {
+.searchResults > button > small {
   color: inherit;
 }
 .searchPanel > input {
   margin-bottom: 6px;
 }
-dialog:has(.searchPanel) {
-  scroll-padding-top: 90px;
+.searchResults {
+  display: grid;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 4px;
+  padding: 3px;
+}
+dialog.finderDialog[open], .finderDialog .searchPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.finderDialog .searchPanel > input, .finderDialog .modalhead { flex: none }
+@media screen {
+  dialog:has(> .modalhead):not(.memberPass) {
+    padding-top: 0;
+    scroll-padding-top: 88px;
+  }
+  dialog:not(.memberPass) > .modalhead {
+    top: 0;
+    margin: 0 0 14px;
+    padding-block: 16px;
+  }
 }
 .filterSwitch {
   display: none;
@@ -2999,3 +3021,4 @@ dialog:has(.searchPanel) {
   .track dialog.memberPass .replacePass:hover { background: color-mix(in srgb,currentColor 8%, transparent) }
   .track dialog.memberPass .idbody > img { height: auto }
 }
+
