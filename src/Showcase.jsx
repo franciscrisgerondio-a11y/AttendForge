@@ -121,8 +121,8 @@ export function Showcase({ look, setLook }) {
     let previous = -1,
       id
     const tick = (now) => {
-      const t = (elapsed.current = Math.max(0, now - start) % 9000)
-      const next = t < 1900 ? 0 : t < 3470 ? 1 : t < 4400 ? 2 : t < 8370 ? 3 : 0
+      const t = (elapsed.current = Math.max(0, now - start) % 13500)
+      const next = t < 2830 ? 0 : t < 5100 ? 1 : t < 6080 ? 2 : t < 12600 ? 3 : 0
       if (previous !== next) {
         setPhase(next)
         previous = next
@@ -165,6 +165,12 @@ export function Showcase({ look, setLook }) {
         }}
         onPointerLeave={(e) => e.currentTarget.style.removeProperty('--turn')}
       >
+        <div className="filmReport" aria-hidden="true">
+          <small>SUMMIT CLUB</small><strong>96%</strong>
+          <span>Morning attendance</span>
+          <div>{[42,65,49,73,68,96].map((h,i)=><b key={i} style={{height:h+'%', '--bar':i}}/>)}</div>
+          <span><Check/> All devices synced</span>
+        </div>
         <div className="passFlight">
           <div className="passFace">
             <svg viewBox="0 0 230 107" width="230" height="107" aria-hidden="true">
@@ -178,7 +184,7 @@ export function Showcase({ look, setLook }) {
             <div className="passName">
               Mia Santos<small>SUMMIT CLUB / 018</small>
             </div>
-            <svg viewBox="-2 -2 25 25" width="98" height="98" aria-hidden="true" fill="currentColor">
+            <svg className="passCode" viewBox="-2 -2 25 25" width="98" height="98" aria-hidden="true" fill="currentColor">
               <path d={ink} />
               {[
                 [0, 0],
@@ -190,7 +196,7 @@ export function Showcase({ look, setLook }) {
                 </g>
               ))}
             </svg>
-            <i aria-hidden="true" />
+            <svg aria-hidden="true" className="scanCorners" viewBox="0 0 118 118"><path fill="none" stroke="currentColor" strokeWidth="3" d="M2 22V2H22 M96 2H116V22 M116 96V116H96 M22 116H2V96"/></svg><i aria-hidden="true" />
           </div>
         </div>
         <div className="passCount" aria-hidden="true">
@@ -245,6 +251,7 @@ const chapters = [
     'See who’s missing',
     'Reconnect to sync the queue. Check the session totals, find absences and export the report.',
   ],
+  [ChartColumn,'Make it yours','Choose a template, add your badge and preview the same session on a phone. Try the studio colors below.'],
 ]
 function Proof({ index }) {
   return (
@@ -285,7 +292,7 @@ function Proof({ index }) {
               Morning session<small>08:15</small>
             </div>
           </>
-        ) : (
+        ) : index===3 ? <><strong>Design Studio</strong><div className="filmBrand">Summit Club</div><div className="proofRow">Brand colors <b style={{background:'var(--deep)'}}/><b style={{background:'var(--sun)'}}/></div></> : (
           <>
             <strong>48 of 50</strong>
             <div className="proofGraph">
@@ -303,7 +310,7 @@ function Proof({ index }) {
     </div>
   )
 }
-export function Highlights({ look }) {
+export function Highlights({ look, setLook }) {
   const [, deep, mist, sun] = looks[look]
   function jump(i) {
     const el = root.current.querySelectorAll('article')[i]
@@ -334,12 +341,12 @@ export function Highlights({ look }) {
       const narrow = innerWidth <= 760
       const y = innerHeight * (narrow ? 0.69 : 0.5)
       const first = chapters[0].getBoundingClientRect()
-      const last = chapters[2].getBoundingClientRect()
+      const last = chapters[3].getBoundingClientRect()
       const progress = Math.max(
         0,
         Math.min(1, (y - first.top - first.height / 2) / Math.max(1, last.top - first.top)),
       )
-      const next = Math.round(2 * progress)
+      const next = Math.round(3 * progress)
       if (next !== current) {
         select(next)
         current = next
@@ -373,7 +380,7 @@ export function Highlights({ look }) {
         <small>HOW IT WORKS</small>
         <h2>One morning at Summit Club</h2>
         <div className="storyLinks" role="group" aria-label="Jump to a sample step">
-          {['Roster', 'Offline scan', 'Report'].map((title, i) => (
+          {['Roster', 'Offline scan', 'Report','Studio'].map((title, i) => (
             <button key={title} onClick={() => jump(i)}>
               <span>0{i + 1}</span> {title}
             </button>
@@ -406,10 +413,11 @@ export function Highlights({ look }) {
             <article tabIndex={-1} key={title} data-active={index === i}>
               <div>
                 <div className="storyStep">
-                  <Icon aria-hidden="true" />0{i + 1} / 03
+                  <Icon aria-hidden="true" />0{i + 1} / 04
                 </div>
                 <h3>{title}</h3>
                 <p>{copy}</p>
+                {i===3 && <div className="storyLinks">{looks.map(([label],n)=><button key={label} aria-label={'Preview '+label} aria-pressed={look===n} onClick={()=>setLook(n)}>{label}</button>)}</div>}
               </div>
               <div className="inlineProof">
                 <Proof index={i} />
