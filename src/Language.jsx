@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 const filipino = {
+  'Attendance,': 'Pagdalo,',
+  'organized.': 'organisado.',
   'Scan mode': 'Paraan ng pag-scan',
   'Show an ID barcode': 'Ipakita ang barcode ng ID',
   'Barcode image': 'Larawan ng barcode',
