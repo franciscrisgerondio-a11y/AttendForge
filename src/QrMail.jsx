@@ -53,7 +53,10 @@ function Composer({ students, p, api, email, close }) {
   const ready = pool.filter((x) => x.reason === 'Ready'),
     person = ready.find((x) => x.id === who) || ready[0] || sample
   const qr = useCode(person.qr, p.card, p.logo)
-  const view = letter(brand, person, draft, qr, true)
+  const view = useMemo(
+    () => letter({ ...p, mailTheme: theme }, person, draft, qr, true),
+    [p, theme, person, draft, qr],
+  )
   function insert(k) {
     const el = editor.current
     el.setRangeText('{{' + k + '}}', el.selectionStart, el.selectionEnd, 'end')
@@ -109,7 +112,7 @@ function Composer({ students, p, api, email, close }) {
       let batch = current
       if (!batch) {
         const targets = ready.map((x) => [x.id, x.mailStamp])
-        const r = await call('start', { draft, targets })
+        const r = await call('start', { draft, targets, repeats: confirmed ? sent : [] })
         batch = {
           batch: r.batch,
           draft,
@@ -146,6 +149,8 @@ function Composer({ students, p, api, email, close }) {
     })
   }
   const count = (k) => current.targets.filter((x) => x.status === k).length
+  const [reviewed, review] = useState('')
+  const snapshot = JSON.stringify(ready.map((x) => [x.id, x.mailStamp, x.contactEmail]))
   const repeats = ready.filter((x) => sent.includes(x.id)).length
   const history = (
     <details>
@@ -399,6 +404,9 @@ function Composer({ students, p, api, email, close }) {
                   </>
                 ) : (
                   <>
+                    {snapshot !== reviewed && (
+                      <p role="alert">Roster changed. Go back and review the recipients again.</p>
+                    )}
                     <h3>{ready.length} individual emails</h3>
                     <p>
                       From {email}. Each person receives only their own QR, inline and attached as a PNG.
@@ -444,6 +452,7 @@ function Composer({ students, p, api, email, close }) {
             <div className="row wrap">
               <button
                 onClick={() => {
+                  if (busy || testing) return
                   N('')
                   S(step - 1)
                 }}
@@ -460,7 +469,14 @@ function Composer({ students, p, api, email, close }) {
                   )}
                   <button
                     className="primary"
-                    disabled={busy || testing || !valid || !loaded || (repeats > 0 && !confirmed)}
+                    disabled={
+                      snapshot !== reviewed ||
+                      busy ||
+                      testing ||
+                      !valid ||
+                      !loaded ||
+                      (repeats > 0 && !confirmed)
+                    }
                     onClick={() => run()}
                   >
                     Send all {ready.length} emails
@@ -481,7 +497,7 @@ function Composer({ students, p, api, email, close }) {
                 </button>
               )}
               {step === 2 && (
-                <button disabled={testing || !valid} onClick={test}>
+                <button disabled={busy || testing || !valid} onClick={test}>
                   Send sample to myself
                 </button>
               )}
@@ -491,6 +507,7 @@ function Composer({ students, p, api, email, close }) {
                   disabled={!valid}
                   onClick={() => {
                     C(false)
+                    review(snapshot)
                     S(2)
                   }}
                 >
