@@ -1,3 +1,9 @@
+AttendForge 2.3.1 • Small and blurred Code 39 barcodes
+Reconstructed 252-frame WebP test (Chromium, 1280 × 720). On identical inputs version 2.3.0 read 199 frames and version 2.3.1 read 238. Neither produced a different payload. Median decoder time was 14.7 ms and 7.7 ms respectively. These are single-run decoder measurements, excluding camera capture and QR scanning. The earlier 2.3.0 run reported 201, so the reconstructed transforms are not an exact replay.
+The 14 unread frames were 11 at 70% scale with 1 px blur and 3 with part of the rotated barcode beyond the image edge. The extra 360-frame stress set read 194, with no incorrect matches. These frames all come from a single photo and do not measure field accuracy.
+Separate optical simulation with 2,050 generated IDs and 950 negative frames. 1,826 correctly read, 224 skipped, 950 negatives rejected. No erroneous result observed. Code 39 lacks a mandatory checksum, so there is no guarantee that all damaged cards will be rejected.
+Reproduce the synthetic set with BARCODE_STRESS=1 node --test tests/barcodes.test.js. For the photo comparison, run node tests/barcode-photo.mjs /path/to/card.webp with the original private image and optionally --challenge. EXPECTED_BADGE supplies ground truth, otherwise the clean reference decode is used. No personal image or real ID is bundled.
+
 AttendForge 2.3.0 • Member groups and camera
 96 unit tests passed. Chromium simulated a mobile CSV import without a group column, empty-group filtering, bulk reassignment and a different default for new entries. Shared Worker tests covered owner permissions, rename, delete and offline reassignment through reconnect with unchanged QR credentials.
 Code 39 photo benchmark in Chromium, 252 combinations of scale, blur, angle and position. Correct reads rose from 40 to 201 with zero incorrect values observed. Severe blur at small scales remains a limitation. Physical camera speed and focus vary by device.
