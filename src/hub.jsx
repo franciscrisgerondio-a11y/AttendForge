@@ -209,7 +209,7 @@ export function Publish({ project, doc, address, setAddress, wizard }) {
     </div>
   )
 }
-function Manage({ p, api, done, editDesign, remove }) {
+function Manage({ p, api, done, editDesign, remove, start }) {
   const [data, D] = useState(null),
     [msg, M] = useState(''),
     [busy, B] = useState(false),
@@ -243,6 +243,17 @@ function Manage({ p, api, done, editDesign, remove }) {
         <p role="status" className="note">
           {msg}
         </p>
+      )}
+      {start && p.owner && !p.paused && (
+        <div className="afLaunchDone stack" role="status">
+          <strong>Tracker published</strong>
+          <div className="row wrap">
+            <button className="primary" onClick={() => start('Students')}>
+              Add members
+            </button>
+            <button onClick={() => start('Team')}>Invite staff</button>
+          </div>
+        </div>
       )}
       {p.owner && !p.paused && <button onClick={editDesign}>Brand & layout</button>}
       <details>
