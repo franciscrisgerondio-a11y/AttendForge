@@ -182,8 +182,11 @@ export function rosterCsv(people) {
   ])
 }
 export function attendanceCsv(doc, rows = doc.records) {
+  return csv(attendanceMatrix(doc, rows))
+}
+export function attendanceMatrix(doc, rows = doc.records) {
   const lookup = new Map(doc.people.map((x) => [x.id, x]))
-  return csv([
+  return [
     ['ID', 'Name', 'Date', 'Time', ...doc.options.columns],
     ...rows.map((r) => {
       const p = lookup.get(r.id)
@@ -211,7 +214,7 @@ export function attendanceCsv(doc, rows = doc.records) {
         ),
       ]
     }),
-  ])
+  ]
 }
 export function validateLog(doc) {
   check(
