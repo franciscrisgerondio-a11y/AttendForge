@@ -3132,4 +3132,10 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
   }
   .track .trendPlot > div:not(:last-of-type) b { opacity: .92 }
   .track .trendPlot > div:last-of-type b { opacity: 1 }
+  .track[data-wall=yes] .attendanceSummary > .row {
+    background: var(--paper);
+    color: var(--ink);
+    padding: 10px 14px;
+    border-radius: var(--curve);
+  }
 }
