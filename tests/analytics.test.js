@@ -50,3 +50,19 @@ test('Missing days, malformed values and duplicate object IDs never become zero'
   assert.deepEqual(s.metrics.bytes, [null, null])
   assert.equal(s.objects.get('ab'), null)
 })
+test('Schema rejection isolates a broken duration field without losing requests or SQL', async () => {
+  let count = 0
+  const s = await analytics(env, now, async (_, init) => {
+    count++
+    const q = JSON.parse(init.body).query
+    if (q.includes('duration') || q.includes('requests:durable')) return reject()
+    if (q.includes('yesterday:')) return reply({ today: [groups[1]], yesterday: [groups[0]] })
+    return reply({ sql: groups, objects: [], storage: groups })
+  })
+  assert.equal(count, 9)
+  assert.deepEqual(s.metrics.duration, [null, null])
+  assert.deepEqual(s.metrics.writes, [224, 224])
+  assert.deepEqual(s.metrics.requests, [97, 1015])
+  assert.match(s.issues.duration, /rejected/)
+  assert.ok(!JSON.stringify(s).includes('SECRET_VALUE'))
+})
