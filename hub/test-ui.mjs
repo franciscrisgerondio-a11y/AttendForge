@@ -1230,6 +1230,7 @@ export async function test(mf, origin, token, request) {
     await click('Submit', g)
     await see(/Kai · Present/, g)
     await p.getByRole('row').filter({ hasText: 'Kai' }).getByText('Present', { exact: true }).waitFor()
+    await click('Export report')
     await snap('reports', p, btn(p, 'Export CSV'))
     const report = p.waitForEvent('download')
     await click('Export CSV')
