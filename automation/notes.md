@@ -1,3 +1,5 @@
+Tracker usage now highlights remaining writes and local reset time. The visible summary refreshes separately from history. Eligible tabs can share a recent summary. Account analytics are optional and restricted to the configured platform administrator. Unsupported metrics stay unavailable. Existing thresholds, tracker addresses and setup choices are preserved.
+
 Create a shared tracker by entering a name, choosing an optional starting look and selecting Use defaults & review. For more control, select Continue to preview your design, add groups and customize staff roles. Check the roster and address before selecting Publish tracker. Your draft stays in this tab until you publish. Invite staff after publication.
 
 Health reuses recent estimates for one minute. Use Refresh for a newer reading or load history and forecast on demand. Shared tracker writes now carry saved totals across restarts. Recent read-only activity may be lost on restart. Older reservations remain in estimates until 00:00 UTC (8 AM Philippine time). Storage does not reset. Check provider dashboards for account usage.
