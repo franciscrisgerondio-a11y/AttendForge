@@ -54984,7 +54984,7 @@ const lab = (
         "import {Tracker} from './src/tracker.jsx'",
         "import {digest} from './src/model.js'",
         "const root=createRoot(document.getElementById('root'))",
-        "window.showChart=percentage=>root.render(<div className='track Dark' style={{width:280}}><TrendChart percentage={percentage} label='Trend' points={Array.from({length:14},(_,i)=>['2026-12-'+(10+i),percentage?[null,0,100,50][i%4]:12345-i])}/></div>)",
+        "window.showChart=percentage=>root.render(<div className='track Dark' style={{width:280}}><TrendChart key={String(percentage)} percentage={percentage} label='Trend' points={Array.from({length:14},(_,i)=>['2026-12-'+(10+i),percentage?[null,0,100,50][i%4]:12345-i])}/></div>)",
         "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
         "const api=async b=>{if(b.action==='scan' && window.reads){window.reads.push(b.value);await new Promise(resolve=>setTimeout(resolve,550))}const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
         "window.layout=(layout,mode,changes={})=>flushSync(()=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>)); window.layout(p.layout,'Light')}",
@@ -55194,6 +55194,20 @@ try {
       await p.screenshot({
         path: '../Releases/QA/' + (process.env.V || '4.0.2') + '/' + tone + 'Batch.png',
       })
+      const batch = p.locator('dialog.wide')
+      await batch.evaluate((el) => (el.scrollTop = 150))
+      await p.waitForTimeout(300)
+      assert.ok(
+        await batch.evaluate((el) => {
+          const heading = el.querySelector('.modalhead')
+          return (
+            el.scrollTop > 0 &&
+            Math.abs(
+              heading.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop,
+            ) < 2
+          )
+        }),
+      )
       await click('Close')
     }
     await p.setViewportSize({ width: 320, height: 640 })
