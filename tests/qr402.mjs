@@ -32,9 +32,11 @@ const lab = (
         "import {flushSync} from 'react-dom'",
         "import {createRoot} from 'react-dom/client'",
         "import {simulate} from './src/preview.js'",
+        "import {TrendChart} from './src/TrendChart.jsx'",
         "import {Tracker} from './src/tracker.jsx'",
         "import {digest} from './src/model.js'",
         "const root=createRoot(document.getElementById('root'))",
+        "window.showChart=percentage=>root.render(<div className='track Dark' style={{width:280}}><TrendChart key={String(percentage)} percentage={percentage} label='Trend' points={Array.from({length:14},(_,i)=>['2026-12-'+(10+i),percentage?[null,0,100,50][i%4]:12345-i])}/></div>)",
         "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
         "const api=async b=>{if(b.action==='scan' && window.reads){window.reads.push(b.value);await new Promise(resolve=>setTimeout(resolve,550))}const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
         "window.layout=(layout,mode,changes={})=>flushSync(()=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>)); window.layout(p.layout,'Light')}",
@@ -143,6 +145,58 @@ try {
     await p.evaluate((card) => (window.card = card), config.card)
     await p.getByText('Attendance trend').waitFor()
 
+    for (const mode of ['Dark', 'Light']) {
+      await p.evaluate((mode) => window.layout('Academy', mode), mode)
+      for (const width of [390, 768, 1440]) {
+        await p.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+        const chart = p.locator('.trendPlot').first()
+        await chart.scrollIntoViewIfNeeded()
+        await p.waitForTimeout(350)
+        const path = '../Releases/QA/' + (process.env.V || '4.0.3') + '/' + mode
+        await chart
+          .locator('xpath=ancestor::div[contains(@class,"card")][1]')
+          .screenshot({ path: path + 'Trend' + width + '.png' })
+        assert.deepEqual(await chart.locator('.trendTick').allTextContents(), [
+          '0%',
+          '25%',
+          '50%',
+          '75%',
+          '100%',
+        ])
+        assert.ok(
+          await chart.evaluate(
+            (el) =>
+              el.scrollHeight <= el.clientHeight &&
+              el.scrollWidth <= el.clientWidth + 1 &&
+              getComputedStyle(el).overflow === 'visible',
+          ),
+        )
+        await p.keyboard.press('Control+k')
+        const dialog = p.locator('.finderDialog[open]')
+        await dialog.waitFor()
+        await p.waitForTimeout(350)
+        const field = dialog.locator('input')
+        const y = (await field.boundingBox()).y
+        await field.press('ArrowUp')
+        await p.waitForTimeout(300)
+        await dialog.screenshot({ path: path + 'Search' + width + '.png' })
+        assert.ok(
+          await dialog
+            .locator('.searchResults')
+            .evaluate((el) => el.scrollTop > 0 && document.activeElement === el.lastElementChild),
+        )
+        assert.equal((await field.boundingBox()).y, y)
+        assert.ok(
+          await dialog.evaluate((el) => el.scrollTop === 0 && el.scrollHeight <= el.clientHeight + 1),
+        )
+        await field.fill('overview')
+        assert.equal(await dialog.locator('.searchResults').evaluate((el) => el.scrollTop), 0)
+        await field.fill('')
+        await p.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'hidden' })
+      }
+    }
+    console.log('Trend and scrolled search passed at 390, 768 and 1440 in both modes')
     await p.setViewportSize({ width: 1440, height: 900 })
     await click('Members')
     for (const tone of ['Dark', 'Light']) {
@@ -156,7 +210,9 @@ try {
       for (const width of [390, 768, 1440]) {
         await p.setViewportSize({ width, height: width === 390 ? 844 : 900 })
         await p.waitForTimeout(250)
-        await p.screenshot({ path: '../Releases/QA/' + (process.env.V || '4.0.2') + '/' + tone + 'QR' + width + '.png' })
+        await p.screenshot({
+          path: '../Releases/QA/' + (process.env.V || '4.0.2') + '/' + tone + 'QR' + width + '.png',
+        })
         assert.ok(
           await p.locator('.memberPass').evaluate((el) => {
             const a = el.getBoundingClientRect(),
@@ -187,9 +243,59 @@ try {
       await click('Print cards')
       await p.locator('dialog.wide .pass').first().waitFor()
       assert.equal(await p.locator('dialog.wide .pass').count(), 20)
-      await p.screenshot({ path: '../Releases/QA/' + (process.env.V || '4.0.2') + '/' + tone + 'Batch.png' })
+      await p.screenshot({
+        path: '../Releases/QA/' + (process.env.V || '4.0.2') + '/' + tone + 'Batch.png',
+      })
+      const batch = p.locator('dialog.wide')
+      await batch.evaluate((el) => (el.scrollTop = 150))
+      await p.waitForTimeout(300)
+      assert.ok(
+        await batch.evaluate((el) => {
+          const heading = el.querySelector('.modalhead')
+          return (
+            el.scrollTop > 0 &&
+            Math.abs(
+              heading.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop,
+            ) < 2
+          )
+        }),
+      )
       await click('Close')
     }
+    await p.setViewportSize({ width: 320, height: 640 })
+    for (const percentage of [true, false]) {
+      await p.evaluate((percentage) => window.showChart(percentage), percentage)
+      const chart = p.locator('.trendPlot')
+      await p.waitForTimeout(250)
+      const ticks = await chart.locator('.trendTick').allTextContents()
+      assert.deepEqual(
+        ticks,
+        percentage ? ['0%', '25%', '50%', '75%', '100%'] : ['0', '5000', '10000', '15000'],
+      )
+      const seen = new Set()
+      for (let i = 0; i < 14; i++) {
+        for (const date of await chart.locator('time').allTextContents()) seen.add(date)
+        assert.ok(
+          await chart.evaluate(
+            (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight,
+          ),
+        )
+        if (await p.getByLabel('Earlier dates').isDisabled()) break
+        await click('Earlier dates')
+      }
+      assert.equal(seen.size, 14)
+      if (percentage)
+        assert.deepEqual(
+          await chart
+            .locator('div > small:first-child')
+            .allTextContents()
+            .then((a) => a.slice(0, 3)),
+          ['—', '0%', '100%'],
+        )
+      await click('Later dates')
+      assert.deepEqual(await chart.locator('.trendTick').allTextContents(), ticks)
+    }
+    console.log('Paged percentages, missing values, zero, and large scan counts passed')
     assert.deepEqual(errors, [])
     console.log('Single QR centering, PNG download and batch grid passed in light and dark.')
   }
