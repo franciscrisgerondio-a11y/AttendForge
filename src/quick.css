@@ -2485,3 +2485,10 @@ body:has(.editor11) {
  .editor11 .previewTools {padding:3px 5px; margin:3px 0 6px;gap:4px}
  .editor11 .editSide {border-radius:18px 18px 0 0;box-shadow:0 -6px 18px #15332916}
 }
+
+.studioEditor .catalogLaunch { width:100%; background:#0b4037; color:#fff; min-height:48px; border:0; }
+.studioEditor .catalogLaunch:hover {background:#006856}
+.catalogTools {display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-block:12px}
+.catalogGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,246px),1fr));gap:16px;margin-bottom:16px}
+.catalogTile {min-width:0;display:grid;align-content:start;gap:8px;padding:12px;border:1px solid var(--line);border-radius:18px}
+.catalogTile > .row:last-child button {flex:1}
