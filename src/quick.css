@@ -2382,3 +2382,18 @@ body:has(.editor11) {
   .proofGraph { height:62px; }
   .storyText article { min-height:43svh; padding:36px 8px; }
 }
+@media(prefers-reduced-motion:no-preference) and (min-height:581px) {
+  .storyText article > div:first-child { transition:transform .35s cubic-bezier(.2,.8,.3,1); }
+  .storyText article[data-active=true] > div:first-child { transform:translateX(6px); }
+  .storyStage .proofBody { animation:storySlide .36s cubic-bezier(.22,.85,.24,1) both; }
+  .storyStage .proofGraph i { animation:storyGrow .48s var(--delay) cubic-bezier(.16,1,.3,1) both; }
+}
+@keyframes storySlide { from { opacity:.2;transform:translateY(12px) } }
+@keyframes storyGrow { from { transform:scaleY(.05) } }
+@media(prefers-reduced-motion:reduce),(max-height:580px),print {
+  .storyStage { display:none; }
+  .storyTrack { display:block; }
+  .storyText article { min-height:auto; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:20px; align-items:center; }
+  .inlineProof { display:grid; place-items:center; background:#b1e3d3; padding:24px 0; border-radius:20px; }
+  .inlineProof .proofSheet { width:min(94%,318px); }
+}
