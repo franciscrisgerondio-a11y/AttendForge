@@ -3,7 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { build } from 'esbuild'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const name = process.argv[2] || 'chromium'
+const name = process.argv[3] || 'chromium'
 const b = await { chromium, webkit, firefox }[name].launch(
   name === 'chromium' ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {},
 )
@@ -61,10 +61,10 @@ try {
         .evaluate((e) => getComputedStyle(e).getPropertyValue('--deep').trim()),
       '#163875',
     )
-    await p.locator('.storyLinks button').last().focus()
+    await p.locator('.storyHeading .storyLinks button').last().focus()
     await p.keyboard.press('Enter')
     await p.waitForFunction(
-      () => document.activeElement === document.querySelectorAll('.storyText article')[2],
+      () => document.activeElement === document.querySelectorAll('.storyText article')[3],
     )
     await p.locator('.storyEnd button').click()
     assert.equal(
