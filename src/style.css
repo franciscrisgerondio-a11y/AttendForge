@@ -3189,3 +3189,24 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
   .track .captureDesk .note,.track [data-result],.scanStatus {animation:scanNotice .32s ease-out}
   @keyframes scanNotice {from{outline:3px solid currentColor;outline-offset:2px}to{outline:0 solid transparent;outline-offset:5px}}
 }
+
+/* Set-up follows the tracker palette and the selected component shapes. */
+.track .afOnboard {display:grid; gap:14px; padding:16px 20px; min-width:0}
+.track .afOnboard > div:first-child button {min-width:36px;min-height:36px;padding:6px;border:none;background:transparent;color:var(--muted)}
+.track .afOnboard ol {display:flex;list-style:none;gap:12px 20px;margin:0;padding:0;flex-wrap:wrap}
+.track .afOnboard li {display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.track .afOnboard li b {display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;width:25px;height:25px;flex:none}
+.track .afOnboard li b svg {width:15px;height:15px}
+.track .afOnboard li[data-done=true] b {color:var(--ink);background:color-mix(in srgb,var(--accent) 15%,var(--paper))}
+.track .afOnboard li[aria-current] {font-weight:700;color:var(--ink)}
+.track .afOnboard li[aria-current] b {border:2px solid var(--accent)}
+.track .afOnboard > div:last-child {border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.track .navExtra button, .track .navExtra summary {display:flex;gap:12px;align-items:center;justify-content:flex-start;width:100%;min-height:46px}
+.track .navExtra summary {padding:10px 14px;cursor:pointer}
+.track .navExtra summary::after {content:'+';margin-left:auto}
+.track .navExtra[open] summary::after {content:'−'}
+@media(max-width:650px){
+.track .afOnboard {padding:12px;gap:10px}
+.track .afOnboard ol {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:10px}
+.track .afOnboard > div:last-child button {width:100%}
+}
