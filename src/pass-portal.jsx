@@ -351,10 +351,14 @@ export function PersonalPass({ portalBrand, email, logout, fetchPass, compile, b
   return <PassView {...data} {...{ brandStyle, logout, refresh, email }} />
 }
 export function PassView({ member, p, message, brandStyle, logout, refresh, email }) {
-  const visual = useAppearance(p, 'Students', brandStyle(p))
+  p = screenProject(p, 'Students')
+  const visual = usePortalVisual(p, 'Students')
   const [error, E] = useState('')
   return (
-    <main className={'track personalPortal ' + p.mode + ' ' + p.buttons} {...visual}>
+    <main
+      className={'track personalPortal ' + p.mode + ' ' + p.buttons + (p.motion ? '' : ' still')}
+      {...visual}
+    >
       <section className="portalStack">
         {p.banner && <img className="passCover" alt="" src={p.banner} />}
         <h1>{p.title}</h1>
