@@ -623,6 +623,7 @@ export function QuickBoard({
   const o = doc.options
   const [tab, go] = useState(start),
     [modal, open] = useState(opening || null),
+    [unknown, setUnknown] = useState(null),
     [query, Q] = useState(''),
     [limit, L] = useState(50),
     [now, tick] = useState(Date.now()),
@@ -690,7 +691,7 @@ export function QuickBoard({
   }
   function record(person, source = 'Manual', newPerson = false, at = Date.now()) {
     tick(at)
-    mutate(
+    return mutate(
       (d) => {
         if (newPerson)
           check(
@@ -707,8 +708,10 @@ export function QuickBoard({
       },
     )
   }
-  function scan(code, source = 'QR') {
+  useEffect(() => setUnknown(null), [tab, modal])
+  function scan(code, source = 'QR', live = false) {
     if (modal) return
+    setUnknown(null)
     if (!code.trim() || code.length > 512 || code.includes('\0'))
       return notify('Choose a QR code with a shorter identifier.', true)
     const badge = source === 'Barcode'
@@ -720,6 +723,11 @@ export function QuickBoard({
     if (person) return record(person, source)
     const identity = { group: defaultGroup, ...(badge ? { id: code } : { qr: code }) }
     if (o.unknown === 'Anonymous') return record(participant(identity), source, true)
+    if (live) {
+      M('')
+      setUnknown({ person: identity, at: Date.now(), source })
+      return
+    }
     open({
       type:
         o.unknown === 'Register' ? 'Register code' : badge ? 'Unknown ID barcode' : 'Unknown QR code',
@@ -855,7 +863,42 @@ export function QuickBoard({
             <section className="card stack scanCard">
               <CameraBox
                 quick
-                feedback={!modal && notification}
+                feedback={
+                  !modal &&
+                  (unknown ? (
+                    <div className="stack note warn" key={unknown.at}>
+                      <div role="status">
+                        {unknown.source === 'Barcode'
+                          ? 'Unknown ID barcode · ' + unknown.person.id
+                          : 'Unknown QR code'}{' '}
+                        · Scan the next card or register this one.
+                      </div>
+                      <div className="row wrap">
+                        <button onClick={() => open({ ...unknown, type: 'Register code' })}>
+                          Register with name
+                        </button>
+                        {o.unknown === 'Ask' && (
+                          <button
+                            onClick={() => {
+                              setUnknown(null)
+                              return record(
+                                participant(unknown.person),
+                                unknown.source,
+                                true,
+                                unknown.at,
+                              )
+                            }}
+                          >
+                            Record anonymously
+                          </button>
+                        )}
+                        <button onClick={() => setUnknown(null)}>Dismiss</button>
+                      </div>
+                    </div>
+                  ) : (
+                    notification
+                  ))
+                }
                 paused={!!modal}
                 onCode={scan}
                 notify={(m) => notify(m, true)}
