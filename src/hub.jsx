@@ -279,6 +279,10 @@ function Manage({ p, api, done, editDesign, remove }) {
             member. Previously downloaded copies stay on their devices.
           </small>
           <h3>Cloud usage</h3>
+          {data.usage.legacy && <small>Includes legacy reservations until the daily reset.</small>}
+          {data.usage.resumed && (
+            <small>Recent read-only activity may be missing after a restart.</small>
+          )}
           <small>
             Estimated tracker use today (UTC) against the service’s free-tier budgets. Storage is
             cumulative. Provider limits apply across the service.
@@ -300,7 +304,7 @@ function Manage({ p, api, done, editDesign, remove }) {
                 <b>
                   {
                     {
-                      requests: 'Database calls',
+                      requests: 'Tracker requests',
                       reads: 'Rows read',
                       writes: 'Rows written',
                       bytes: 'Storage · auto-growing allowance',
