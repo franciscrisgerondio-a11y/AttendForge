@@ -1,19 +1,23 @@
 import { version as releaseVersion } from '../package.json'
 import { useRevisions } from './Library.jsx'
-import { Starter, Hours, Checklist } from './Launch.jsx'
+import { starters, Starter, Hours, Checklist } from './Launch.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
 import { askUser } from './ask.js'
 import { useCode } from './qr-render.js'
 import { Publish, HubPortal } from './hub.jsx'
 import { useDirector, Tools, Affected, Comparison, PreviewScene } from './preview-controller.jsx'
 import { Studio } from './studio.jsx'
-import { defaultStudio, screens } from './themes.js'
-import { checkTheme, compile } from './theme-engine.js'
+import { defaultStudio, screens, byId } from './themes.js'
+import { checkTheme, compile, edit as editTheme } from './theme-engine.js'
 import { defaults, verifyPolicy, estimateUsage } from './policy.js'
 import { Badge, PolicyEditor } from './design.jsx'
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Landmark,
+  Building2,
+  Ticket,
+  Trophy,
   PanelsTopLeft,
   CalendarClock,
   Users,
@@ -57,7 +61,8 @@ import { normalized, initial, types, validate, validRoles, id, check } from './m
 import { Roles, Navigation, Modal, Field, Toggle, Mark, save } from './ui.jsx'
 import { Tracker } from './tracker.jsx'
 import loadTemplate from 'virtual:bundle'
-import { projectZip } from './generate.js'
+import { buildLook } from './catalog.js'
+import { processImage, projectZip } from './generate.js'
 import { simulate } from './preview.js'
 const steps = [
   ['Project setup', PanelsTopLeft, 'Name your tracker and choose who owns it.'],
@@ -1472,6 +1477,444 @@ function LocalDesign({ doc, shared, cancel, commit }) {
     </div>
   )
 }
+function GuidedSetup({ doc, p, name, N, update, close, slug, Slug, children }) {
+  const [step, setStep] = useState(0),
+    [back, setBack] = useState(0),
+    [editing, editingSet] = useState(false)
+  const [studio, openStudio] = useState(false),
+    [choice, choose] = useState(-1),
+    [phone, device] = useState(innerWidth < 660)
+  const [error, fail] = useState(''),
+    [busy, working] = useState(false),
+    [changed, dirty] = useState(false)
+  const [publishSlot, slot] = useState(null)
+  const [open, expand] = useState(innerWidth > 660),
+    [reverse, direction] = useState(false)
+  const pane = useRef(),
+    heading = useRef(),
+    manualName = useRef(false),
+    lock = useRef(false)
+  const steps = ['Basics', 'Design', 'Groups & access', 'Review']
+  const groups = doc ? ['Everyone', ...(doc.groups || []).filter((g) => g !== 'Everyone')] : p.groups
+  const roles = p.roles.filter((r) => r.enabled)
+  const patch = (diff) => {
+    dirty(true)
+    fail('')
+    update(diff)
+  }
+  const paint = (diff) => patch(snapshot(editTheme(p, diff)))
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const dialog = pane.current?.closest('dialog')
+    if (!viewport || !dialog) return
+    const size = () => {
+      dialog.style.setProperty('--keyboard-height', viewport.height + 'px')
+      dialog.style.setProperty('--keyboard-top', viewport.offsetTop + 'px')
+    }
+    size()
+    viewport.addEventListener('resize', size)
+    viewport.addEventListener('scroll', size)
+    return () => {
+      viewport.removeEventListener('resize', size)
+      viewport.removeEventListener('scroll', size)
+    }
+  }, [studio])
+  const discard = async () => {
+    if (
+      !busy &&
+      (!changed || (await askUser.confirm('Discard this tracker draft and all setup changes?')))
+    )
+      close()
+  }
+  useEffect(() => {
+    if (!changed || busy) return
+    const guard = (e) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [changed, busy])
+  React.useLayoutEffect(() => {
+    if (!studio && pane.current) {
+      pane.current.scrollTop = 0
+      heading.current.focus({ preventScroll: true })
+    }
+  }, [step, studio])
+  function invalid(text, selector) {
+    fail(text)
+    requestAnimationFrame(() => {
+      const field = pane.current?.querySelector(selector)
+      if (field?.tagName === 'SUMMARY') field.parentElement.open = true
+      field?.focus()
+      field?.scrollIntoView({ block: 'center' })
+    })
+  }
+  function move(next, quick = false) {
+    if (busy) return
+    if (next > step || next === 3) {
+      if (step === 0 && !name.trim()) return invalid('Enter a tracker name.', '#afName')
+      if (step === 2 || next === 3) {
+        try {
+          validRoles(p.roles, p.ownerLabel)
+        } catch (e) {
+          setStep(2)
+          return invalid(e.message, '.afPermissions summary')
+        }
+      }
+      if ((step === 2 || next === 3) && !doc) {
+        const trimmed = groups.map((g) => g.trim())
+        const bad = trimmed.findIndex((g, i) => !g || trimmed.indexOf(g) !== i)
+        if (bad >= 0) setStep(2)
+        if (bad >= 0)
+          return invalid(
+            'Enter a different name for each group, or remove the empty row.',
+            '#group' + bad,
+          )
+      }
+    }
+    if (next === 3) {
+      if (!editing) setBack(quick ? 0 : 2)
+      editingSet(false)
+    }
+    direction(next < step)
+    fail('')
+    setStep(next)
+  }
+  const design = async (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    working(true)
+    try {
+      const image = await processImage(file, false)
+      check(image.data.length < 1500000, 'Choose a smaller image.')
+      paint({ logo: image.data, easy: { ...p.studio.easy, gif: '', strip: '' } })
+    } catch (err) {
+      fail(err.message)
+    } finally {
+      working(false)
+    }
+  }
+  function groupChange(next) {
+    const def = groups.findIndex((g) => g.trim() === p.defaultGroup)
+    patch({ groups: next, defaultGroup: next[def]?.trim() || 'Everyone' })
+  }
+  if (studio)
+    return (
+      <LocalDesign
+        shared={p}
+        cancel={() => openStudio(false)}
+        commit={async (diff) => {
+          patch(diff)
+          openStudio(false)
+        }}
+      />
+    )
+  const summary = [
+    ['Tracker', p.title + ' · All-day check-in', 0],
+    ['Design', (byId(p.studio.id)?.name || p.layout) + ' · ' + p.layout + ' · ' + p.mode, 1],
+    [
+      'Groups',
+      groups.join(', ') + ' · Default group is ' + (doc?.defaultGroup || p.defaultGroup || 'Everyone'),
+      2,
+    ],
+    ['Staff roles', roles.map((r) => r.name).join(', ') || 'Owner only', 2],
+    [
+      'Roster',
+      doc
+        ? doc.people.length + ' members · ' + doc.records.length + ' scans'
+        : 'No members yet. Add or import them after publishing.',
+      null,
+    ],
+  ]
+  return (
+    <Modal title="Create a shared tracker" variant="afSetup" close={discard}>
+      <ol aria-label="Setup progress" className="afSteps">
+        {steps.map((s, i) => (
+          <li key={s} aria-current={step === i ? 'step' : undefined} data-done={step > i}>
+            <b>{step > i ? <Check /> : i + 1}</b>
+            <span>{s}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="afPane" ref={pane}>
+        <fieldset disabled={busy} className="afContent" data-back={reverse} key={step}>
+          <h3 tabIndex={-1} ref={heading} aria-describedby={error ? 'afSetupError' : undefined}>
+            {['Name your tracker', 'Make it yours', 'Groups and access', 'Review your tracker'][step]}
+          </h3>
+          {step === 0 && (
+            <>
+              <p>
+                Share daily check-ins across devices. A personal Google account works. Participants need
+                no account to check in.
+              </p>
+              <Field
+                id="afName"
+                label="Tracker name"
+                maxLength={70}
+                value={name}
+                onChange={(v) => {
+                  manualName.current = true
+                  N(v)
+                  dirty(true)
+                  fail('')
+                }}
+              />
+              {doc ? (
+                <p className="note">
+                  Keep your Quick Attendance design and copy {doc.people.length} members and{' '}
+                  {doc.records.length} scans. Your local copy stays on this device.
+                </p>
+              ) : (
+                <>
+                  <h4>
+                    Starting look <small> · Optional</small>
+                  </h4>
+                  <div className="afLooks">
+                    {starters.map(([label, t], i) => {
+                      const Icon = [School, Landmark, Building2, Ticket, Users, Trophy][i]
+                      return (
+                        <button
+                          key={label}
+                          aria-pressed={choice === i}
+                          style={{ '--hue': [218, 258, 171, 20, 119, 332][i] }}
+                          onClick={() => {
+                            choose(i)
+                            patch(snapshot(buildLook(p, t)))
+                            if (!manualName.current)
+                              N(
+                                [
+                                  'Class attendance',
+                                  'Course attendance',
+                                  'Team attendance',
+                                  'Event check-in',
+                                  'Community attendance',
+                                  'Club attendance',
+                                ][i],
+                              )
+                          }}
+                        >
+                          <span className="afArt">
+                            <Icon />
+                          </span>
+                          <span>
+                            {label}
+                            {choice === i && <Check />}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+              <div className="afHours">
+                <CalendarClock /> All-day check-in · Every day · No late cutoff
+              </div>
+            </>
+          )}
+          {step === 1 && (
+            <>
+              <p>Use your organization’s colors or fine-tune the full design in Design Studio.</p>
+              <div className="afSplit">
+                <div className="stack">
+                  {p.logo && (
+                    <div className="row">
+                      <img src={p.logo} width="52" alt="Tracker logo" />
+                      <button onClick={() => paint({ logo: '' })}>Remove logo</button>
+                    </div>
+                  )}
+                  <label className="field">
+                    Upload logo
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={design} />
+                  </label>
+                  <Field
+                    label="Brand color"
+                    type="color"
+                    value={p.brand}
+                    onChange={(brand) => paint({ brand })}
+                  />
+                  <Field
+                    label="Appearance"
+                    value={p.mode}
+                    options={['Light', 'Dark']}
+                    onChange={(mode) => paint({ mode })}
+                  />
+                  <button onClick={() => openStudio(true)}>
+                    <Palette />
+                    Brand & layout
+                  </button>
+                </div>
+                <div className="afCanvas">
+                  <button className="afReveal" aria-expanded={open} onClick={() => expand(!open)}>
+                    {open ? 'Hide' : 'Show'} live preview
+                  </button>
+                  {open && (
+                    <>
+                      <div className="row wrap">
+                        <button aria-pressed={!phone} onClick={() => device(false)}>
+                          <Monitor />
+                          Desktop
+                        </button>
+                        <button aria-pressed={phone} onClick={() => device(true)}>
+                          <Smartphone />
+                          Mobile
+                        </button>
+                      </div>
+                      <div className="afSample" data-phone={phone} inert>
+                        <Sample p={p} rid="owner" device={phone ? 2 : 0} fixed exit={() => {}} />
+                      </div>
+                      <small>Live preview · Sample data only</small>
+                    </>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <p>You own this tracker. Staff can join by invitation after you publish.</p>
+              <div className="afSplit">
+                <div className="stack">
+                  <h4>Member groups</h4>
+                  {doc ? (
+                    <p>{groups.join(', ')}. Quick Attendance groups transfer with your roster.</p>
+                  ) : (
+                    <>
+                      <small>Everyone is always available.</small>
+                      {groups.slice(1).map((g, i) => (
+                        <div className="row afGroup" key={i}>
+                          <input
+                            maxLength={80}
+                            id={'group' + (i + 1)}
+                            aria-label={'Group ' + (i + 1)}
+                            placeholder="Group name"
+                            value={g}
+                            onChange={(e) =>
+                              groupChange(groups.map((v, j) => (j === i + 1 ? e.target.value : v)))
+                            }
+                          />
+                          <button
+                            aria-label={'Remove group ' + (i + 1)}
+                            onClick={() => groupChange(groups.filter((_, j) => j !== i + 1))}
+                          >
+                            <Trash2 />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        disabled={groups.length >= 120}
+                        onClick={() => {
+                          groupChange([...groups, ''])
+                          requestAnimationFrame(() =>
+                            pane.current?.querySelector('#group' + groups.length)?.focus(),
+                          )
+                        }}
+                      >
+                        <Plus />
+                        Add group
+                      </button>
+                      <Field
+                        label="Default group"
+                        value={p.defaultGroup || 'Everyone'}
+                        options={[...new Set(groups.map((g) => g.trim()).filter(Boolean))]}
+                        onChange={(defaultGroup) => patch({ defaultGroup })}
+                      />
+                    </>
+                  )}
+                </div>
+                <div>
+                  <h4>Staff roles</h4>
+                  {roles.map((r) => (
+                    <div className="afRole" key={r.id}>
+                      <strong>{r.name}</strong>
+                      <small>
+                        {[
+                          r.perm.includes('scan') && 'Scan passes',
+                          r.perm.includes('roster') && 'Manage members',
+                          r.perm.includes('sessions') && 'Run sessions',
+                          r.perm.includes('records') && 'View records',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || 'See custom permissions'}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <details className="afPermissions" onCancel={(e) => e.stopPropagation()}>
+                <summary>Customize staff roles</summary>
+                <Roles p={p} set={patch} />
+              </details>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              {summary.map(([label, v, i]) => (
+                <div key={label} className="afReview">
+                  <div>
+                    <strong>{label}</strong>
+                    <div>{v}</div>
+                  </div>
+                  {i !== null && (
+                    <button
+                      aria-label={'Edit ' + label}
+                      onClick={() => {
+                        editingSet(true)
+                        move(i)
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
+              ))}
+              <Publish
+                project={{ ...p, owner: '' }}
+                doc={doc}
+                address={slug}
+                setAddress={(v) => {
+                  Slug(v)
+                  dirty(true)
+                }}
+                wizard={{ working, lock, publishSlot }}
+              />
+            </>
+          )}
+          {(step === 0 || step === 3) && children}
+        </fieldset>
+        {error && (
+          <div id="afSetupError" role="alert" className="note warn">
+            {error}
+          </div>
+        )}
+      </div>
+      <div className="afSetupActions">
+        {step > 0 && (
+          <button disabled={busy} onClick={() => move(step === 3 ? back : step - 1)}>
+            <ChevronLeft />
+            Back
+          </button>
+        )}
+        {step === 0 && !editing && <button onClick={() => move(3, true)}>Use defaults & review</button>}
+        {step > 0 && step < 3 && !editing && (
+          <button disabled={busy} onClick={() => move(step + 1)}>
+            Skip
+          </button>
+        )}
+        {step === 3 ? (
+          <span key="publish" ref={slot} />
+        ) : (
+          <button disabled={busy} className="primary" onClick={() => move(editing ? 3 : step + 1)}>
+            {editing ? 'Return to review' : 'Continue'}
+            <ArrowRight />
+          </button>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
 function SharedSetup({ doc, close, more }) {
   const [custom, adjust] = useState({})
   const [slug, Slug] = useState('')
