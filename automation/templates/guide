@@ -403,7 +403,7 @@ Member ID,Member Name,Group,QR email
 <li>Next week, choose the new dates and group, then select <strong>Apply Late arrivals</strong>. It restores columns, year, session and status. Current dates, group and search stay in place. Check the session if it changed.</li>
 </ol>
 <h3>Choose the right output</h3>
-<p><strong>CSV or Excel.</strong> Export the current selection for analysis. Import ID columns as text to preserve leading zeros. <strong>Print / PDF</strong> produces a paper or PDF copy using your browser’s print dialog. Print a blank roster for an emergency paper list.</p>
+<p><strong>CSV or Excel.</strong> Select Export report and review the preview. Choose individual records or grouped totals. Import ID columns as text to preserve leading zeros. <strong>Print / PDF</strong> produces a paper or PDF copy using your browser’s print dialog. Print a blank roster for an emergency paper list.</p>
 <p><strong>One member.</strong> A hosted owner selects <strong>Share report</strong>, chooses one active member and reviews the preview. Confirm the destination in the device share menu. If unavailable, send the downloaded text file privately.</p>
 <p><strong>Google Sheets.</strong> With the optional Sheets API enabled, choose <strong>Google Sheets → Sync report to Google Sheets</strong>. Authorize the same account. The first sync creates a private report. Each manual sync replaces the Attendance tab with the current selection. Keep formulas elsewhere. Unlink leaves the Drive file intact.</p>
 <aside><b>Before sending</b>Open the exported file and verify the date range, columns, members and recipient. A saved layout can be reused. A distributed file cannot be recalled by changing the layout.</aside>
