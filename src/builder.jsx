@@ -56,6 +56,7 @@ import { get, set as put, del, entries } from 'idb-keyval'
 import { normalized, initial, types, validate, validRoles, id, check } from './model.js'
 import { Roles, Navigation, Modal, Field, Toggle, Mark, save } from './ui.jsx'
 import { Tracker } from './tracker.jsx'
+import loadTemplate from 'virtual:bundle'
 import { projectZip } from './generate.js'
 import { simulate } from './preview.js'
 const steps = [
@@ -69,6 +70,31 @@ const steps = [
 const historyKey = (id) => 'attendforge/history/' + id
 const pkey = 'attendforge/draft/'
 const defaultTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+function ExportReadiness() {
+  const [message, update] = useState('')
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    let active = true
+    update('Preparing export files…')
+    loadTemplate()
+      .then(({ saved }) => {
+        if (active)
+          update(saved ? 'Export files ready offline.' : 'Export files ready for this tab only.')
+      })
+      .catch((error) => {
+        if (active) update(error.message)
+      })
+    return () => {
+      active = false
+    }
+  }, [attempt])
+  return (
+    <small role="status">
+      {message} {message.includes('retry') && <button onClick={() => retry((n) => n + 1)}>Retry</button>}
+    </small>
+  )
+}
+
 function Config({ director, history, p, set, step, preview, notify, exportZip, busy }) {
   const estimate = estimateUsage(p)
   const f = (key, label, options, extra = {}) => (
