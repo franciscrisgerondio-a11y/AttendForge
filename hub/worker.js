@@ -127,9 +127,7 @@ export class Hub extends DurableObject {
               results[i].error ? results[i] : { error: 'Daily write budget reached. Check Usage.' },
             )
           if (!batch.some((x) => x.date === day() && x.allowance >= need))
-            return batch.map((_, i) =>
-              results[i].error ? results[i] : { requested: need, date: day() },
-            )
+            return batch.map((_, i) => (results[i].error ? results[i] : { requested: need, date: day() }))
           const last = this.one('SELECT seq,items FROM claim_pages ORDER BY seq DESC LIMIT 1')
           const items = last ? JSON.parse(last.items) : []
           if (last && items.length + added.size <= 128)
