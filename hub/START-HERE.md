@@ -1,15 +1,15 @@
-# AttendForge 4.1.0 · Shared service
+# AttendForge 4.2.0 · Shared service
 
-Release personalized QR emails for hosted tracker owners. See START-HERE.md for Gmail setup, privacy and recovery.
+Share one private QR portal link or poster. Members use Google sign-in to retrieve their own pass. No Gmail authorization is needed for QR distribution.
 
 Open site/guide.html for the 50-step illustrated guide. One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Participants need no account. Keep the operator folder private.
 
-## Update your live 1.0.0 through 4.0.9 site
+## Update your live 1.0.0 through 4.1.0 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.1.0 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.2.0 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
 ## Using the new shared tracker tools
@@ -73,20 +73,20 @@ Open the shared tracker while signed in on each trusted device. When the connect
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
 
-## Using 4.1.0
+## Using 4.2.0
 
 Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Students, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
 
 For the shared website on Android, open the site in Chrome outside messaging apps. Choose Install app, then Install on this device if offered. On Windows, open in Edge or Chrome and select Install app. If the prompt is unavailable use the browser's app menu. Reopen the installed app to sign in, open the tracker and wait for its initial load. The separate offline APK and Windows desktop installer use device-local data.
 
-### Email personal QR codes
+### Share personal QR codes
 
-On a hosted shared tracker, sign in as the **owner**. Enable Gmail API in the same Google Cloud project as Firebase and configure Google consent for `gmail.send` if needed. External use may require Google verification. Use a fictional member and send a sample first.
+Upgrade directly from 4.1.0 using **Update-Windows.cmd**. Sync pending attendance and make an owner backup before updating. Extract into a new folder and select your existing operator folder when prompted. Keep both folders. The tracker address, roster, QR codes and QR email fields stay in place. The new portal starts disabled. Finish any email batches before upgrading. Bulk QR email delivery is retired. Previous batch records stay in the database and cannot be resumed through the new interface.
 
-1. In **Members**, add a **QR email** or import a CSV with **Member ID**, **Member Name**, **Group** and **QR email**. The importer also recognizes Email, Email Address and E-mail. Prefer QR email to keep addresses separate from any visible custom Email field. Existing custom fields retain their visibility. For existing members use **Edit**. Importing duplicate IDs is rejected. Delivery addresses do not grant access.
-2. Choose **Email QR codes** next to Print cards. Select all, specific members, groups or Unsent. Correct missing, invalid and shared addresses in Members. Verify addresses against your roster. A valid format cannot prove mailbox ownership. Archived and expired passes are excluded.
-3. Customize the subject and message. Use the buttons to insert `{{Name}}`, `{{FirstName}}`, `{{MemberID}}`, `{{Group}}`, `{{Organization}}` or `{{TrackerName}}`. For example, “Good morning, {{FirstName}}!” Save the template for reuse. Check several previews and choose **Send sample to myself** for a dummy code. A static image replaces video when a banner is available. Email apps may adjust colors or hide inline images.
-4. Review the count and addresses. Confirm any repeats. **Send all** requests Google authorization and sends one message per person with the same personal code inline and as a PNG. No Gmail compose window opens. Tokens stay in memory. Keep this tab online and open. A batch can contain up to 5,000 entries. Gmail limits, tracker capacity or session expiration can pause it sooner.
-5. Pause between deliveries, reopen **Email QR codes** to resume or retry rejected messages, and finish the batch to start another. Sent means Gmail accepted the message. For uncertain results, wait a minute, check Gmail Sent and mark the result before retrying. Cancellation stops remaining work. Messages already accepted cannot be recalled. Skipped members need a new review. History shows the latest 20 batches by member ID.
+1. As the hosted tracker owner, open **Members**. Verify each **QR email** under Edit or import new members with Member ID, Member Name, Group and QR email. Email, E-mail and Email Address are recognized too. Each member must have their own matching Google account. Check addresses carefully because a wrong address could give a pass to someone else. Existing custom fields do not grant access.
+2. Select **Share QR portal**, customize the greeting, then **Enable portal**. Use **Copy link** or **Download poster** and share it with your group. The poster opens the portal. It does not contain attendance credentials.
+3. Members open the link in their browser, sign in with Google and download their own PNG or print their card. Retrieval needs a connection. A saved pass works offline. Google sign-in remains required. The portal never requests Gmail access or sends email. The separate optional email report feature still uses Gmail.
+4. Reopen the panel or select **Refresh status** to see claims. A claim means the server released the current pass. It does not confirm printing or attendance. Missing, shared, archived, expired and blocked entries cannot retrieve passes. Fix addresses under Edit. A changed record may require another claim.
+5. **Block** stops one member from retrieving a pass. **Disable portal** retires the link for everyone. Re-enabling creates a different link and requires a new poster. These controls cannot erase copies already viewed or saved. Use **Replace QR** on an individual card to invalidate its old code. Refresh the pass page to get its replacement. Sync offline scanners after changing credentials.
 
-Protect owner backups, which include QR contacts. Mail drafts and delivery logs stay with the hosted tracker and are excluded from attendance exports and portable backups. Review past deliveries before sending after a restore. Offline check-in works independently. Outgoing emails never enter the offline attendance queue.
+Portal links, blocks and claim history stay on the hosted tracker. Portable owner backups include addresses but exclude portal access settings and claim history. Verify access settings after recovery. For an emergency code rollback, use the Worker's **Deployments** history in Cloudflare and choose a known working deployment. This keeps the current database and does not undo data changes. Rolling back to 4.1.0 brings back its previous email interface. Disable any shared link before rolling back so it will not resume when you upgrade again.
