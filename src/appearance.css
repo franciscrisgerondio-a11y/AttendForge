@@ -899,3 +899,7 @@
 .track[data-skin='neo'] .attendanceSummary .card > small {
   color: inherit;
 }
+.track .afDash[data-columns="1"] {display:contents}
+.track .afDash[data-columns="2"] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--gap);min-width:0}
+.track .afDash[data-columns="2"] > * {min-width:0}
+.track .afDash[data-columns="2"] > :is(.attendanceSummary,.card:has(.chart),details) {grid-column:1/-1}
