@@ -1,3 +1,5 @@
+import { ShareQR } from './ShareQR.jsx'
+import { scanCue } from './scan-feedback.js'
 import { TrendChart } from './TrendChart.jsx'
 import { Emblem, Reel } from './Reel.jsx'
 import { GroupAssignment } from './GroupAssignment.jsx'
@@ -179,6 +181,7 @@ function Passes({ people, project, run }) {
   return (
     <div className="stack">
       <div className="row wrap noPaper passActions">
+        {people.length === 1 && <ShareQR url={codes[0]?.url} />}
         <button className="primary" disabled={!codes.length} onClick={() => run(download)}>
           <Download />
           {people.length === 1 ? 'Download PNG' : 'Download ZIP'}
@@ -296,20 +299,6 @@ function PersonForm({ person = {}, commit, scan, groups, defaultGroup = '' }) {
       </button>
     </form>
   )
-}
-function Feedback({ o }) {
-  if (o.vibrate) navigator.vibrate?.(70)
-  if (o.sound && window.AudioContext) {
-    const audio = new AudioContext(),
-      osc = audio.createOscillator(),
-      gain = audio.createGain()
-    gain.gain.value = 0.06
-    osc.frequency.value = 790
-    osc.connect(gain).connect(audio.destination)
-    osc.onended = () => audio.close()
-    osc.start()
-    osc.stop(audio.currentTime + 0.12)
-  }
 }
 function Records({ doc, run, change }) {
   const [from, F] = useState(''),
@@ -624,6 +613,7 @@ export function QuickBoard({
     [now, tick] = useState(Date.now()),
     [msg, M] = useState(''),
     [warn, W] = useState(false),
+    [attempt, bump] = useState(0),
     [low, setLow] = useState(false)
   const groups = [...new Set([...(doc.groups || []), ...doc.people.map((x) => x.group)].filter(Boolean))]
   const defaultGroup = groups.includes(doc.defaultGroup) ? doc.defaultGroup : ''
@@ -660,6 +650,8 @@ export function QuickBoard({
     if (preview) go(start)
   }, [start])
   const notify = (msg, err = false) => {
+    bump((n) => n + 1)
+    if (err && tab === 0 && !modal) scanCue(o, true)
     M(msg)
     W(err)
   }
@@ -697,9 +689,7 @@ export function QuickBoard({
       },
       saved,
       () => {
-        try {
-          Feedback({ o })
-        } catch {}
+        scanCue(o)
       },
     )
   }
@@ -718,6 +708,7 @@ export function QuickBoard({
     if (person) return record(person, source)
     const identity = { group: defaultGroup, ...(badge ? { id: code } : { qr: code }) }
     if (o.unknown === 'Anonymous') return record(participant(identity), source, true)
+    scanCue(o, true)
     if (live) {
       M('')
       setUnknown({ person: identity, at: Date.now(), source })
@@ -755,6 +746,7 @@ export function QuickBoard({
   const current = modal?.person
   const notification = msg && (
     <div
+      key={attempt}
       className={'note ' + (warn ? 'warn' : '')}
       role={warn ? 'alert' : 'status'}
       data-result={warn ? 'error' : 'success'}
@@ -838,7 +830,7 @@ export function QuickBoard({
       </nav>
       <main className="quickMain">
         <Reel p={p} page={tabId} quick />
-        {!modal && <Receipt p={p} msg={msg} error={warn} preview={preview} />}
+        {!modal && <Receipt key={'receipt-' + attempt} p={p} msg={msg} error={warn} preview={preview} />}
         <div
           className="row between wrap quickTitle"
           {...heading(p, ['Scanner', 'Students', 'Reports', 'Settings'][tab])}
@@ -963,7 +955,7 @@ export function QuickBoard({
         )}
         {tab === 1 && (
           <div className="card stack">
-            <div className="row wrap">
+            <div className="row wrap memberTools">
               <button className="primary" onClick={() => open({ type: 'Add member' })}>
                 <Plus />
                 Add member
