@@ -1,3 +1,4 @@
+import { TrendChart } from './TrendChart.jsx'
 import { Emblem, Reel } from './Reel.jsx'
 import { GroupAssignment } from './GroupAssignment.jsx'
 import { Inbox } from './Inbox.jsx'
@@ -326,27 +327,8 @@ function Analytics({ rows, p, role, tr }) {
             <h2 className="trendTitle">{tr('Attendance trend')}</h2>
           </div>
           {sorted.length ? (
-            <div
-              className="chart"
-              data-week={sorted.length <= 7 || undefined}
-              role="region"
-              aria-label="Attendance trend by date"
-              tabIndex={0}
-            >
-              {sorted.map(([k, rs]) => {
-                let s = summary(rs, p.excused)
-                return (
-                  <div
-                    key={k}
-                    title={k + ' · ' + (s.rate == null ? 'No eligible credits' : s.rate + '%')}
-                  >
-                    <small>{s.rate == null ? '—' : s.rate + '%'}</small>
-                    <b style={{ height: (s.rate ?? 0) + 'px' }} />
-                    <small>{k.slice(5)}</small>
-                  </div>
-                )
-              })}
-            </div>
+            <TrendChart percentage label="Attendance trend by date"
+              points={sorted.map(([date, records]) => [date, summary(records, p.excused).rate])} />
           ) : (
             <p>Open a session to see attendance here.</p>
           )}
