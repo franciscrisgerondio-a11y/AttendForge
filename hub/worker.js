@@ -322,6 +322,7 @@ export class Hub extends DurableObject {
   // creation limits continue to apply after eviction. No raw IP addresses are stored.
   admit(uid, network, action, key) {
     this.directory()
+    this.admissions = (this.admissions || 0) + 1
     const minute = Math.floor(Date.now() / 60000)
     if (this.minute !== minute) {
       this.hits = new Map()
@@ -370,7 +371,10 @@ export class Hub extends DurableObject {
       date,
       key,
     )
-    return row ? { ...row, date } : {}
+    if (row) this.routes = (this.routes || 0) + 1
+    return row
+      ? { ...row, date, sharedHigh: this.sharedWarning?.date === date && this.sharedWarning.high }
+      : {}
   }
   syncMembers(tid, uids) {
     this.directory()
