@@ -1,3 +1,4 @@
+import {Starter, Hours, Checklist} from './Launch.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
 import { askUser } from './ask.js'
 import { useCode } from './qr-render.js'
@@ -86,6 +87,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
     return (
       <>
         <div className="stack">
+          {!p.shared && <Starter p={p} update={set} />}
           {f('title', 'Tracker name', null, { maxLength: 70 })}
           {f('school', 'Institution', null, { placeholder: 'e.g. Westbridge Academy', maxLength: 100 })}
           <small>Tracker, institution and full name are optional. Defaults apply if blank.</small>
@@ -192,6 +194,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
             {f('holidays', 'Excluded dates', null, { placeholder: '2026-12-25, 2027-01-01' })}
           </>
         )}
+        <Hours p={p} />
         {t('checkout', 'Require a separate check-out scan')}
         {t('excused', 'Exclude excused absences from rates')}
         <small>
@@ -904,7 +907,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 2.4.1</summary>
+              <summary>Updates & recovery · 2.4.2</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -1311,12 +1314,16 @@ function SharedSetup({ doc, close, more }) {
     )
   return (
     <Modal title="Shared attendance" close={close}>
+      <div className="launchStep">1 · Name and style</div>
       <div className="stack">
         <p>
           Share daily check-ins across devices. A personal Google account works. Participants need no
           accounts.
         </p>
         <Field label="Tracker name" maxLength={70} value={name} onChange={N} />
+        {!doc && <Starter p={p} update={update} shared />}
+        <Hours p={p} />
+        <div className="launchStep">2 · People and access</div>
         {!doc && (
           <details>
             <summary>Groups (optional)</summary>
@@ -1351,6 +1358,8 @@ function SharedSetup({ doc, close, more }) {
             <Roles p={p} set={(diff) => adjust((prev) => ({ ...prev, ...diff }))} />
           </details>
         )}
+        <div className="launchStep">3 · Review and share</div>
+        <Checklist p={p} doc={doc} />
         <Publish project={{ ...p, owner: '' }} doc={doc} address={slug} setAddress={Slug} />
         <details open={!window.afHosted}>
           <summary>Developer settings</summary>
