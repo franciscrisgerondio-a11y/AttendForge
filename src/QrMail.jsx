@@ -1,3 +1,4 @@
+import { deliver } from './deliver.js'
 import { gmail, prepareMail } from './gmail.js'
 import React, { useRef, useState, useEffect, useMemo } from 'react'
 import { Modal } from './ui.jsx'
@@ -59,6 +60,113 @@ function Composer({ students, p, api, email, close }) {
     D({ ...draft, [el.name]: el.value })
     el.focus()
   }
+  const [batches, L] = useState([]),
+    [busy, U] = useState(false),
+    [loaded, R] = useState(false),
+    [confirmed, C] = useState(false)
+  const stop = useRef(false),
+    locked = useRef(false)
+  const current = batches.find((x) => !x.closed)
+  const call = (op, data) => api({ action: 'qrMail', op, ...data })
+  async function load(first = false) {
+    const r = await call('load')
+    L(r.batches)
+    H(r.sent)
+    if (first && r.draft) D(r.draft)
+    R(true)
+  }
+  useEffect(() => {
+    load(true).catch((e) => N(e.message))
+    return () => {
+      stop.current = true
+    }
+  }, [])
+  async function action(fn) {
+    if (locked.current) return
+    locked.current = true
+    U(true)
+    N('')
+    try {
+      await fn()
+    } catch (e) {
+      N(e.message)
+    } finally {
+      try {
+        await load()
+      } catch {
+        N('Reconnect and reopen Email QR codes to check progress.')
+        R(false)
+      }
+      U(false)
+      locked.current = false
+    }
+  }
+  function run(retry = false) {
+    action(async () => {
+      stop.current = false
+      const token = await window.afHosted.grant('gmail.send')
+      if (stop.current) return
+      let batch = current
+      if (!batch) {
+        const targets = ready.map((x) => [x.id, x.mailStamp])
+        const r = await call('start', { draft, targets })
+        batch = {
+          batch: r.batch,
+          draft,
+          created: Date.now(),
+          targets: targets.map(([student, stamp]) => ({ student, stamp, status: 'Pending' })),
+        }
+        L([batch, ...batches])
+        S(0)
+        C(false)
+      }
+      const reason = await deliver({
+        call,
+        brand,
+        batch,
+        students,
+        token,
+        retry,
+        stop,
+        update: (student, status) =>
+          L((list) =>
+            list.map((v) =>
+              v.batch !== batch.batch
+                ? v
+                : {
+                    ...v,
+                    targets: v.targets.map((x) =>
+                      x.student !== student ? x : { ...x, status, updated: Date.now() },
+                    ),
+                  },
+            ),
+          ),
+      })
+      N(reason || (stop.current ? 'Paused.' : 'Check the results below.'))
+    })
+  }
+  const count = (k) => current.targets.filter((x) => x.status === k).length
+  const repeats = ready.filter((x) => sent.includes(x.id)).length
+  const history = (
+    <details>
+      <summary>Sending history · latest 20 batches</summary>
+      {batches.map((v) => (
+        <details key={v.batch}>
+          <summary>
+            {new Date(v.created).toLocaleString()} · {v.draft.subject} ·{' '}
+            {v.targets.filter((t) => t.status === 'Sent').length}/{v.targets.length} sent
+          </summary>
+          <div className="mailList">
+            {v.targets.map((x) => (
+              <div key={x.student}>
+                {x.student} · {x.status} {x.updated && new Date(x.updated).toLocaleString()}
+              </div>
+            ))}
+          </div>
+        </details>
+      ))}
+    </details>
+  )
   const [testing, B] = useState(false)
   async function test() {
     B(true)
@@ -88,12 +196,110 @@ function Composer({ students, p, api, email, close }) {
       ),
     )
   return (
-    <Modal wide title="Email QR codes" close={close} variant="qrMail">
+    <Modal
+      wide
+      title="Email QR codes"
+      close={() => {
+        if (busy) {
+          stop.current = true
+          N('Pausing before closing…')
+        } else if (!testing) close()
+      }}
+      variant="qrMail"
+    >
       <div ref={root} className="mailStack">
-        <strong>{['1 of 3 · Recipients', '2 of 3 · Message', '3 of 3 · Review and send'][step]}</strong>
+        <strong>
+          {current
+            ? 'Delivery progress'
+            : ['1 of 3 · Recipients', '2 of 3 · Message', '3 of 3 · Review and send'][step]}
+        </strong>
         {note && <div role="status">{note}</div>}
-        {step === 0 ? (
+        {current ? (
           <>
+            <h3>{current.draft.subject}</h3>
+            <progress
+              aria-label="Batch progress"
+              style={{ width: '100%' }}
+              value={current.targets.length - count('Pending')}
+              max={current.targets.length}
+            />
+            <div role="status">
+              Sent {count('Sent')} · Remaining {count('Pending')} · Failed {count('Failed')} · Uncertain{' '}
+              {count('Uncertain')} · Skipped {count('Skipped')} · Total {current.targets.length}
+            </div>
+            <small>
+              Keep AttendForge open. Changed, shared or expired records are skipped. Check Gmail Sent for
+              uncertain results before marking them sent or failed. Review unlocks after one minute.
+            </small>
+            <div className="row wrap">
+              {busy ? (
+                <button
+                  onClick={() => {
+                    stop.current = true
+                    N('Pausing after the current email…')
+                  }}
+                >
+                  Pause
+                </button>
+              ) : (
+                <>
+                  {count('Pending') > 0 && (
+                    <button disabled={!loaded} className="primary" onClick={() => run()}>
+                      Resume {count('Pending')} emails
+                    </button>
+                  )}
+                  {count('Failed') > 0 && (
+                    <button disabled={!loaded} onClick={() => run(true)}>
+                      Retry failed ({count('Failed')})
+                    </button>
+                  )}
+                  <button
+                    disabled={!!count('Uncertain')}
+                    onClick={() => {
+                      if (!count('Pending') || window.confirm('Cancel all remaining emails?'))
+                        action(() => call('cancel', { batch: current.batch }))
+                    }}
+                  >
+                    {count('Pending') ? 'Cancel batch' : 'Finish batch'}
+                  </button>
+                </>
+              )}
+            </div>
+            <details open={!!count('Uncertain') && !busy}>
+              <summary>View details</summary>
+              <div className="mailList">
+                {current.targets.map((x) => (
+                  <div key={x.student}>
+                    {x.student} · {x.status}
+                    {!busy &&
+                      x.status === 'Uncertain' &&
+                      ['Sent', 'Failed'].map((status) => (
+                        <button
+                          key={status}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                'Verified in Gmail Sent? Mark ' + x.student + ' as ' + status + '?',
+                              )
+                            )
+                              action(() =>
+                                call('review', { batch: current.batch, student: x.student, status }),
+                              )
+                          }}
+                        >
+                          Mark {status}
+                        </button>
+                      ))}
+                  </div>
+                ))}
+              </div>
+            </details>
+            {history}
+          </>
+        ) : step === 0 ? (
+          <>
+            {history}
+
             <label>
               Send to
               <select
@@ -103,7 +309,7 @@ function Composer({ students, p, api, email, close }) {
                   A([])
                 }}
               >
-                {['All', 'Selected members', 'Groups', ...(sent.length ? ['Unsent'] : [])].map((m) => (
+                {['All', 'Selected members', 'Groups', 'Unsent'].map((m) => (
                   <option key={m}>{m}</option>
                 ))}
               </select>
@@ -147,7 +353,7 @@ function Composer({ students, p, api, email, close }) {
                 </div>
               ))}
             </div>
-            <button className="primary" disabled={!ready.length} onClick={() => S(1)}>
+            <button className="primary" disabled={!loaded || busy || !ready.length} onClick={() => S(1)}>
               Customize message
             </button>
           </>
@@ -245,12 +451,49 @@ function Composer({ students, p, api, email, close }) {
                 Back
               </button>
               {step === 2 && (
+                <>
+                  {repeats > 0 && (
+                    <label>
+                      <input type="checkbox" checked={confirmed} onChange={(e) => C(e.target.checked)} />{' '}
+                      Include {repeats} previously sent members again
+                    </label>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={busy || testing || !valid || !loaded || (repeats > 0 && !confirmed)}
+                    onClick={() => run()}
+                  >
+                    Send all {ready.length} emails
+                  </button>
+                </>
+              )}
+              {step === 1 && (
+                <button
+                  disabled={!valid || busy}
+                  onClick={() =>
+                    action(async () => {
+                      await call('save', { draft })
+                      N('Template saved.')
+                    })
+                  }
+                >
+                  Save template
+                </button>
+              )}
+              {step === 2 && (
                 <button disabled={testing || !valid} onClick={test}>
                   Send sample to myself
                 </button>
               )}
               {step === 1 && (
-                <button className="primary" disabled={!valid} onClick={() => S(2)}>
+                <button
+                  className="primary"
+                  disabled={!valid}
+                  onClick={() => {
+                    C(false)
+                    S(2)
+                  }}
+                >
                   Review emails
                 </button>
               )}
