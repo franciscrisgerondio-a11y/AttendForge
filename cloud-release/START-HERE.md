@@ -1,12 +1,12 @@
-# AttendForge 4.3.5 · Shared service
+# AttendForge 4.3.6 · Shared service
 
 Open Guide from the site or open site/guide.html offline. The 28 chapters cover setup, personal QR passes, check-in, reporting, customization, recovery and upgrades.
 
 One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Showing a pass requires no account. The QR portal requires Google sign-in. Keep the operator folder private.
 
-## What changed in 4.3.5
+## What changed in 4.3.6
 
-The browser tab shows AttendForge. Sign-in sits beside the overview on desktop and above it on phones. Explore AttendForge opens a scroll-controlled check-in demo. Select Pass, Scan, Check-in or Report to jump between steps. Short screens and reduced motion use the buttons without pinning.
+The browser tab shows AttendForge. Sign-in sits beside the overview on desktop and above it on phones. Explore AttendForge opens the automatic check-in demo. Pause the demo or switch between Summit, Cobalt and Plum. The new Entrance videos play in landscape and portrait.
 
 Design Studio styles the header, QR portal, personal pass and poster. A valid, enabled portal link shows the tracker title and design assets before sign-in. Use public-facing artwork. Passes still require a verified account.
 
@@ -16,12 +16,12 @@ On phones, use Back, Share, Sync and Sign out in the top bar. Share opens Share 
 
 The welcome video loops silently in view. Use the player controls for sound, pause, seeking and fullscreen. Reduced motion and data saver default to manual play. Keep both MP4 files in site. The app selects one format for the current layout. Only the poster images are included in the offline shell.
 
-## Update your live 1.0.0 through 4.3.4 site
+## Update your live 1.0.0 through 4.3.5 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.3.5 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.3.6 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
 ## Using the new shared tracker tools
@@ -85,7 +85,7 @@ Open the shared tracker while signed in on each trusted device. When the connect
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
 
-## Using 4.3.5
+## Using 4.3.6
 
 Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Members, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
 
