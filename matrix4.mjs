@@ -1,11 +1,9 @@
-import { mobile, access } from './tests/interaction.mjs'
 import { build } from 'esbuild'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
-import { chromium, firefox, webkit } from '@playwright/test'
-import { AxeBuilder } from '@axe-core/playwright'
-import { layouts, colors } from './src/model.js'
+import { chromium } from '@playwright/test'
+import { colors } from './src/model.js'
 import assert from 'node:assert/strict'
 import JSZip from 'jszip'
 const zip = await JSZip.loadAsync(readFileSync(process.env.AF_ZIP || 'smoke.zip'))
@@ -31,12 +29,14 @@ const lab = (
         "import {flushSync} from 'react-dom'",
         "import {createRoot} from 'react-dom/client'",
         "import {simulate} from './src/preview.js'",
+        "import {Welcome} from './src/welcome.jsx'",
         "import {Tracker} from './src/tracker.jsx'",
         "import {digest} from './src/model.js'",
         "const root=createRoot(document.getElementById('root'))",
         "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
         "const api=async b=>{const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
-        "window.layout=(layout,mode,changes={})=>flushSync(()=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>)); window.layout(p.layout,'Light')}",
+        'window.login=p=>flushSync(()=>root.render(<Welcome p={p}/>))',
+        "window.layout=(layout,mode,changes={})=>flushSync(()=>root.render(<Tracker preview p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>)); window.layout(p.layout,'Light')}",
         'start()',
       ].join('\n'),
       loader: 'jsx',
@@ -93,8 +93,65 @@ try {
   page.on('pageerror', (e) => issues.push(e.message))
   await page.goto(origin + '/lab')
   await page.getByText('Attendance trend').waitFor()
-  let n = 0
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
+  const visit = async (d, section) => {
+    const result = await page.evaluate(
+      async ({ d, section }) => {
+        if (d) window.layout(d.layout, d.mode, d)
+        if (section)
+          [...document.querySelectorAll('.track nav button')]
+            .find((e) => e.getAttribute('aria-label') === section || e.innerText.trim() === section)
+            ?.click()
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        const root = document.querySelector('.track')
+        const problems = []
+        if (!root || document.documentElement.scrollWidth > innerWidth + 1)
+          problems.push('page overflow')
+        if (
+          d &&
+          (!root.classList.contains(d.mode) ||
+            getComputedStyle(root).colorScheme !== d.mode.toLowerCase())
+        )
+          problems.push('wrong mode')
+        if (section && root.querySelector('.trackerHeading h1')?.textContent !== section)
+          problems.push('unexpected section: ' + root.querySelector('.trackerHeading h1')?.textContent)
+        if (!section && innerWidth === 390) {
+          const heights = [
+            ...root.querySelectorAll('.trackerTools > select,.trackerTools > button,.toolInbox summary'),
+          ].map((e) => e.offsetHeight)
+          if (new Set(heights).size > 1) problems.push(['toolbar heights', heights])
+        }
+        if (!section && !document.querySelector('.trendPlot')) problems.push('missing trend')
+        for (const el of root.querySelectorAll(
+          'button,select,h1,h2,h3,small,label,summary,.card,.row,.trendPlot,dialog[open]',
+        )) {
+          if (!el.clientWidth || (el.closest('nav') && el.tagName !== 'BUTTON')) continue
+          if (
+            (el.scrollWidth - el.clientWidth > 2 ||
+              (el.scrollHeight - el.clientHeight > 3 && getComputedStyle(el).overflowY !== 'visible')) &&
+            !['auto', 'scroll'].includes(getComputedStyle(el).overflowX)
+          )
+            problems.push([
+              el.tagName,
+              el.className,
+              el.textContent.slice(0, 25),
+              el.scrollWidth - el.clientWidth,
+              el.scrollHeight - el.clientHeight,
+            ])
+        }
+        return problems
+      },
+      { d, section },
+    )
+    return result
+  }
+  assert.equal(catalog.length, 120)
+  let n = 0,
+    failed = 0
+  const out = process.env.PROOF
+  const sections = process.env.SECTIONS
   for (const [i, t] of catalog.entries()) {
+    if (process.env.IDS && !process.env.IDS.split(',').includes(String(i))) continue
     const design = buildLook(
       {
         ...config,
@@ -107,32 +164,101 @@ try {
       },
       t,
     )
-    design.appearance = compile(design)
-    for (const width of [390, 768, 1440]) {
-      await page.setViewportSize({ width, height: 900 })
-      const problem = await page.evaluate(async (d) => {
-        window.layout(d.layout, d.mode, d)
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-        const main = document.querySelector('.track main')
-        return (
-          !main ||
-          document.documentElement.scrollWidth > innerWidth + 2 ||
-          !document.querySelector('.chart')
-        )
-      }, design)
-      if (problem) issues.push([t.name, width])
-      if (width === 1440)
-        await page.screenshot({ type: 'jpeg', quality: 78, path: '/tmp/atlas/' + t.id + '.jpg' })
-      n++
-      if (width === 390 && i % 6 === 0) {
-        const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
-        for (const v of axe.violations)
-          issues.push([t.name, v.id, v.nodes[0].target, v.nodes[0].failureSummary])
+    for (const mode of ['Dark', 'Light']) {
+      const d = { ...design, mode }
+      d.appearance = compile(d)
+      d.alternate = compile({ ...d, mode: mode === 'Dark' ? 'Light' : 'Dark' })
+      for (const width of sections ? [1280] : [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const section of sections
+          ? [
+              'Overview',
+              'Members',
+              'Sessions',
+              'Scanner',
+              'Reports',
+              'Team',
+              'Activity',
+              'Health',
+              'Settings',
+            ]
+          : ['']) {
+          const results = await visit(!section || section === 'Overview' ? d : null, section)
+          const key = [i, t.name, mode, width, section]
+          if (results.length) issues.push([...key, results])
+          if (out && [0, 7, 18, 35, 62, 91, 112].includes(i) && width !== 768)
+            await page.screenshot({ path: out + '/' + i + mode + width + section + '.png' })
+          if (sections || width === 390) {
+            const violations = await page.evaluate(
+              async (full) =>
+                (
+                  await axe.run(document, {
+                    runOnly: full
+                      ? { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }
+                      : ['color-contrast'],
+                  })
+                ).violations.flatMap((v) =>
+                  v.nodes.map((e) => [v.id, e.target, e.failureSummary?.slice(0, 175)]),
+                ),
+              !sections && i % 6 === 0,
+            )
+            if (violations.length) issues.push([...key, violations])
+          }
+          n++
+          if (!section && width === 390) {
+            const ok = await page.evaluate(async (d) => {
+              const root = document.querySelector('.track'),
+                btn = root.querySelector('.afMode')
+              const check = (theme) =>
+                theme.base.legacy ||
+                root.style.getPropertyValue('--paper') === theme.base.vars['--paper']
+              const initial = check(d.appearance)
+              btn.click()
+              await new Promise(requestAnimationFrame)
+              const changed = check(d.alternate) && !root.classList.contains(d.mode)
+              btn.click()
+              await new Promise(requestAnimationFrame)
+              return (
+                initial &&
+                changed &&
+                check(d.appearance) &&
+                root.classList.contains(d.mode) &&
+                !localStorage.getItem('af-color-' + (d.id || d.title))
+              )
+            }, d)
+            if (!ok) issues.push([...key, 'mode switch'])
+          }
+          if (issues.length) {
+            failed += issues.length
+            console.log(JSON.stringify(issues.splice(0)))
+          }
+        }
       }
     }
   }
-  console.log(n, JSON.stringify(issues))
-  assert.equal(issues.length, 0)
+  if (!sections) {
+    await page.setViewportSize({ width: 390, height: 860 })
+    for (const t of catalog)
+      for (const mode of ['Dark', 'Light']) {
+        const d = { ...buildLook({ ...config, studio: defaultStudio() }, t), mode }
+        d.appearance = compile(d)
+        const errors = await page.evaluate((d) => {
+          document.documentElement.style.colorScheme = d.mode === 'Light' ? 'dark' : 'light'
+          window.login(d)
+          const entry = document.querySelector('.entry')
+          return (
+            !entry ||
+            getComputedStyle(entry).colorScheme !== d.mode.toLowerCase() ||
+            document.documentElement.scrollWidth > innerWidth + 1
+          )
+        }, d)
+        if (errors) issues.push([t.name, mode, 'sign in'])
+      }
+    console.log('Checked 240 sign-in previews against the opposite parent scheme')
+  }
+  console.log('Checked', n, 'tracker views')
+  assert.equal(failed, 0)
+  assert.deepEqual(issues, [])
 } finally {
   await b.close()
   srv.close()
