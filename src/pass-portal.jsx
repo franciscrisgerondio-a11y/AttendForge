@@ -56,11 +56,25 @@ export function SharePass(props) {
   const [open, set] = useState(false)
   return (
     <>
-      <button onClick={() => set(true)}>
+      <button className="portalLaunch" onClick={() => set(true)}>
         <Share2 />
         Share QR portal
       </button>
-      {open && <Panel {...props} close={() => set(false)} />}
+      {open &&
+        (props.available ? (
+          <Panel {...props} close={() => set(false)} />
+        ) : (
+          <Modal title="Share QR portal" close={() => set(false)}>
+            <p>
+              {props.preview
+                ? 'This is a preview. Publish the tracker, then open Members as its owner to enable the portal.'
+                : !props.p.hosted
+                  ? 'The sign-in portal needs a hosted shared tracker. Open your published tracker as its owner.'
+                  : 'Ask the tracker owner to enable the portal and share the link.'}
+            </p>
+            <p>To share one pass, open the member’s QR and choose Share QR.</p>
+          </Modal>
+        ))}
     </>
   )
 }
@@ -125,6 +139,20 @@ function Panel({ students, p, api, close }) {
                       <input readOnly value={link} onFocus={(e) => e.target.select()} />
                     </label>
                     <div className="row wrap">
+                      {typeof navigator.share === 'function' && (
+                        <button
+                          onClick={async () => {
+                            try {
+                              await navigator.share({ title: p.title, url: link })
+                            } catch (e) {
+                              if (e.name !== 'AbortError') N('Choose Copy link to share manually.')
+                            }
+                          }}
+                        >
+                          <Share2 />
+                          Share link
+                        </button>
+                      )}
                       <button
                         className="primary"
                         onClick={() =>
