@@ -1,3 +1,4 @@
+import { appendMember } from './shared-offline.js'
 import { Ellipsis, Check, X } from 'lucide-react'
 import { ShareQR } from './ShareQR.jsx'
 import { ScanResult } from './scanner.jsx'
