@@ -1,3 +1,5 @@
+import { ShareQR } from './ShareQR.jsx'
+import { scanCue } from './scan-feedback.js'
 import { SharePass } from './pass-portal.jsx'
 import { validAddress } from './recipient.js'
 import { TrendChart } from './TrendChart.jsx'
@@ -416,6 +418,7 @@ export function Tracker({
     session: '',
     status: '',
   })
+  const [attempt, bump] = useState(0)
   const [result, resultType] = useState('')
   const [mode, toggleMode] = useMode(p, preview, colorMode)
   const originalProject = inMode(p, mode)
@@ -474,7 +477,7 @@ export function Tracker({
       D(kind)
       M('')
     }
-  async function task(fn) {
+  async function task(fn, scan = false) {
     if (lock.current) {
       M('Still saving. Please scan again when ready.')
       return
@@ -485,9 +488,11 @@ export function Tracker({
     try {
       await fn()
     } catch (e) {
+      if (scan) scanCue(p, true)
       resultType('error')
       M(e.message)
     } finally {
+      if (scan) bump((n) => n + 1)
       lock.current = false
       B(false)
     }
@@ -499,24 +504,11 @@ export function Tracker({
       D(null)
       resultType(r.warning ? 'error' : 'success')
       M(r.message || 'Saved')
-      if (['scan', 'manual'].includes(action) && p.feedback === 'Vibrate') navigator.vibrate?.(100)
-      if (['scan', 'manual'].includes(action) && p.feedback === 'Sound')
-        try {
-          const ctx = new AudioContext(),
-            o = ctx.createOscillator(),
-            g = ctx.createGain()
-          g.gain.value = 0.06
-          o.frequency.value = 850
-          o.connect(g)
-          g.connect(ctx.destination)
-          o.start()
-          o.stop(ctx.currentTime + 0.14)
-          o.onended = () => ctx.close()
-        } catch {}
+      if (['scan', 'manual'].includes(action)) scanCue(p, !!r.warning)
       if (after) await after(r)
       if (action === 'roles') dirty.current = false
       if (action !== 'scan') reload()
-    })
+    }, ['scan', 'manual'].includes(action))
   const loading = useRef(false)
   const dirty = useRef(false)
   const updated = useUpdates(
@@ -868,7 +860,7 @@ export function Tracker({
     ),
     Students: () => (
       <div className="card stack">
-        <div className="row wrap">
+        <div className="row wrap memberTools">
           {p.shared && !students.length && !sessions.length && owner && !preview && (
             <label className="btn">
               Import Quick backup
@@ -1091,12 +1083,21 @@ export function Tracker({
               </button>
             </>
           )}
+          {(owner || can('qr')) && (
+            <SharePass
+              students={students}
+              p={p}
+              api={api}
+              available={mailOwner}
+              owner={owner}
+              preview={preview}
+            />
+          )}
           {can('qr') && (
             <button onClick={() => printCards(filtered.filter((x) => x.active))}>
               <Printer /> {tr('Print cards')}
             </button>
           )}
-          {mailOwner && <SharePass students={students} p={p} api={api} />}
         </div>
         {!grouped && owner && (
           <small>
@@ -2235,9 +2236,17 @@ export function Tracker({
           </div>
         )}
         {preview && request?.sample}
-        {!modal && <Receipt p={p} msg={msg} error={result === 'error'} preview={preview} />}
+        {!modal && (
+          <Receipt
+            key={'receipt-' + attempt}
+            p={p}
+            msg={msg}
+            error={result === 'error'}
+            preview={preview}
+          />
+        )}
         {msg && !modal && (
-          <div className="note" role="status" data-result={result || undefined}>
+          <div key={attempt} className="note" role="status" data-result={result || undefined}>
             {msg}
           </div>
         )}
@@ -2372,6 +2381,7 @@ export function Tracker({
                       >
                         Save PNG
                       </button>
+                      <ShareQR url={cards[0].url} />
                       <button
                         className="replacePass"
                         onClick={async () =>
