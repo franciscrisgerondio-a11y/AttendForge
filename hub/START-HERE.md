@@ -1,15 +1,15 @@
-# AttendForge 4.2.0 · Shared service
+# AttendForge 4.2.1 · Shared service
 
-Share one private QR portal link or poster. Members use Google sign-in to retrieve their own pass. No Gmail authorization is needed for QR distribution.
+Share an individual attendance report from your device and review prefilled events in Google Calendar. Neither feature requests account permissions.
 
 Open site/guide.html for the 50-step illustrated guide. One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Participants need no account. Keep the operator folder private.
 
-## Update your live 1.0.0 through 4.1.0 site
+## Update your live 1.0.0 through 4.2.0 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.2.0 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 4.2.1 in My trackers. In two browsers open the same Members screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
 ## Using the new shared tracker tools
@@ -27,11 +27,11 @@ Open site/guide.html for the 50-step illustrated guide. One operator sets up thi
 
 ## Optional Google actions for the shared service
 
-The core tracker does not require these permissions. The project operator can enable Google Sheets API, Google Calendar API and Gmail API in the existing Google Cloud project, configure consent for the selected actions and complete any Google review required for external use. Use a test account and fictional data first. No additional server, paid connector or billing upgrade is configured by AttendForge.
+The core tracker uses Google sign-in. Only the optional Sheets integration requests additional Google account access. Enable Google Sheets API for that integration. Review Data Access in Google Auth Platform after upgrading all clients. Remove unused Gmail sending and Calendar event scopes if no other app in the project needs them. Check Branding and Verification Center separately.
 
 - In Reports, choose **Google Sheets** and authorize the same Google account. Sync is explicit and one-way. It creates a private report on first use and replaces the Attendance tab of that report on subsequent syncs from this browser. Unlink before using a new file. This uses the drive.file scope.
-- In Sessions, choose **Google Calendar** to add a selected session to the signed-in user's primary calendar. This requests calendar.events.owned. It does not keep later edits synchronized.
-- In Reports, the owner can select a linked recipient and send a filtered report with **Send report now**. This requests gmail.send. Confirm the address and current access first. No emails are sent automatically. The account popup is separate from routine attendance sign-in. OAuth access tokens are used for the requested action and are not written to the tracker database.
+- In Sessions, choose Google Calendar to open a prefilled event. Only the session title, date and applicable time and zone are included. Review it in Google Calendar before saving. Later changes do not sync.
+- In Reports, hosted owners can choose Share report and select one active member. Check the filtered preview before choosing an app and recipient. The operating system controls which apps are available. Download report saves a plain text file if sharing is unsupported. Protect downloaded attendance records.
 
 ### Changes in 2.3.0
 
@@ -73,7 +73,7 @@ Open the shared tracker while signed in on each trusted device. When the connect
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
 
-## Using 4.2.0
+## Using 4.2.1
 
 Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Students, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
 
@@ -85,7 +85,7 @@ Upgrade directly from 4.1.0 using **Update-Windows.cmd**. Sync pending attendanc
 
 1. As the hosted tracker owner, open **Members**. Verify each **QR email** under Edit or import new members with Member ID, Member Name, Group and QR email. Email, E-mail and Email Address are recognized too. Each member must have their own matching Google account. Check addresses carefully because a wrong address could give a pass to someone else. Existing custom fields do not grant access.
 2. Select **Share QR portal**, customize the greeting, then **Enable portal**. Use **Copy link** or **Download poster** and share it with your group. The poster opens the portal. It does not contain attendance credentials.
-3. Members open the link in their browser, sign in with Google and download their own PNG or print their card. Retrieval needs a connection. A saved pass works offline. Google sign-in remains required. The portal never requests Gmail access or sends email. The separate optional email report feature still uses Gmail.
+3. Members open the link in their browser, sign in with Google and download their own PNG or print their card. Retrieval needs a connection. A saved pass works offline. Google sign-in remains required. The portal never requests Gmail access or sends email.
 4. Reopen the panel or select **Refresh status** to see claims. A claim means the server released the current pass. It does not confirm printing or attendance. Missing, shared, archived, expired and blocked entries cannot retrieve passes. Fix addresses under Edit. A changed record may require another claim.
 5. **Block** stops one member from retrieving a pass. **Disable portal** retires the link for everyone. Re-enabling creates a different link and requires a new poster. These controls cannot erase copies already viewed or saved. Use **Replace QR** on an individual card to invalidate its old code. Refresh the pass page to get its replacement. Sync offline scanners after changing credentials.
 
