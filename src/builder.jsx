@@ -359,6 +359,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
         </button>
       ))}
       {window.afHosted && <Publish project={p} />}
+      {window.afHosted && <ExportReadiness />}
       <button disabled={!!error || busy} className="primary" onClick={exportZip}>
         <Download />
         {busy ? 'Packaging…' : 'Generate tracker ZIP'}
