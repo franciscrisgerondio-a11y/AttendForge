@@ -113,6 +113,19 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         mailbox(address),
       )
   }
+  function backupPage(cursor) {
+    const page = archivePage(q, config, cursor)
+    if (hosted && isOwner && page.table === 'students' && page.rows.length) {
+      const addresses = new Map(
+        q(
+          'SELECT student,email FROM qr_contacts WHERE student IN (SELECT value FROM json_each(?))',
+          JSON.stringify(page.rows.map((x) => x.id)),
+        ).map((x) => [x.student, x.email]),
+      )
+      for (const x of page.rows) if (addresses.has(x.id)) x.contactEmail = addresses.get(x.id)
+    }
+    return page
+  }
   const role = isOwner
     ? { name: config.ownerLabel, id: 'owner', perm: keys, scope: 'All', home: 'Overview' }
     : findRole(member?.role)
@@ -1277,7 +1290,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     case 'backupPage': {
       onlyOwner()
       check(!b.revision || get('revision') === b.revision, 'Tracker changed. Start a fresh backup.')
-      const page = archivePage(q, config, b)
+      const page = backupPage(b)
       if (!page.next) {
         log()
         set('lastBackup', now)
@@ -1330,7 +1343,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       }
       let next = {}
       do {
-        const page = archivePage(q, config, next)
+        const page = backupPage(next)
         ;(data[page.table] ??= []).push(...page.rows)
         next = page.next
       } while (next)
@@ -1346,6 +1359,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           )
         : b.data
       restore(q, config, d, uid)
+      if (hosted && d.version === 2) for (const x of d.students) contact(x.id, x.contactEmail)
       if (d.version === 2) {
         if (d.liveStatuses)
           run(q, config, user, { action: 'setStatuses', statuses: d.liveStatuses }, false, now, hosted)
