@@ -196,7 +196,7 @@ export function projectChange(s, p, b, at) {
       s.groups = s.groups.filter((x) => x !== b.previous)
       if (s.defaultGroup === b.previous) s.defaultGroup = name
       if (a === 'deleteGroup' && !s.groups.includes('Everyone')) s.groups.unshift('Everyone')
-      for (const x of members) if (x.g === b.previous) x.g = name
+      for (const x of students) if (x.g === b.previous) x.g = name
       for (const x of sessions)
         if (x.g === b.previous && !x.closed) {
           if (a === 'deleteGroup') x.closed = 1
