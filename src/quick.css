@@ -2638,3 +2638,21 @@ dialog.templateDialog .modalhead {
 .afSpace.Dark :focus-visible {outline-color:#8ce7d3}
 .afSpace .storyText article:focus-visible {outline-offset:-3px}
 .afSpace :is(.proofSheet,.filmReport,.passFace) {color-scheme:light}
+@media(max-width:600px){
+  .afSpace footer {grid-template-columns:auto 1fr;gap:8px 12px}
+  .afSpace footer > span {grid-row:2;grid-column:1/-1;font-size:12px}
+  .afSpace footer > button {padding-inline:0}
+  .afSpace .afShelf {padding-inline:14px}
+  .afSpace .afShelf:has(button:last-child) .afHelp span {display:none}
+  .afSpace .afShelf:has(button:last-child) .afHelp svg {display:block}
+  .afSpace .afShelf .afHelp {padding-inline:8px}
+  .afSpace .afShelf .afIdentity {gap:5px;font-size:17px}
+  .afSpace .afShelf .afIdentity svg {width:30px;height:30px}
+  .afSpace .afFilter button {min-height:44px}
+  .afSpace .afProjects .projectTile button:first-child {gap:12px}
+}
+@media(max-width:355px) {
+  .afSpace .afShelf {padding-inline:8px}
+  .afSpace .afShelf .afIdentity {font-size:15px}
+  .afSpace .afShelf .afIdentity svg {width:26px;height:26px}
+}
