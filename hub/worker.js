@@ -971,6 +971,18 @@ export class Hub extends DurableObject {
       this.q('DELETE FROM devices WHERE revoked=0 AND seen<?', at - 90 * 86400000)
       this.q('DELETE FROM usage WHERE day<?', new Date(at - 90 * 86400000).toISOString().slice(0, 10))
       if (!this.one('SELECT 1 FROM spaceSamples WHERE day=?', day())) {
+        // Discard obsolete contact stamps without touching active claims.
+        if (this.one('SELECT 1 FROM claim_pages LIMIT 1')) {
+          const active = new Set(this.q('SELECT stamp FROM qr_contacts').map((x) => x.stamp))
+          for (const row of this.q('SELECT seq,items FROM claim_pages')) {
+            const old = JSON.parse(row.items),
+              keep = old.filter(([stamp]) => active.has(stamp))
+            if (!keep.length) this.q('DELETE FROM claim_pages WHERE seq=?', row.seq)
+            else if (keep.length !== old.length)
+              this.q('UPDATE claim_pages SET items=? WHERE seq=?', JSON.stringify(keep), row.seq)
+          }
+          this.claimIndex = null
+        }
         this.q(
           'INSERT OR IGNORE INTO spaceSamples VALUES(?,?)',
           day(),
