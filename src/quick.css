@@ -2302,3 +2302,8 @@ body:has(.editor11) {
 .afSpace .passLooks { border-radius:32px; background:#062924; }
 .afSpace .passDemo .playPass { position:relative; background:#062924; color:white; border-color:#ffffff50; }
 .afSpace .passDemo .playPass:hover { background:#154d44;color:#fff }
+@media(max-width:880px){
+  .afSpace .afWelcome .passDemo { position:relative; isolation:isolate; padding:14px 0; }
+  .afSpace .passDemo .summitSky { width:calc(100% + 130px); left:-65px; height:calc(100% + 90px); top:-12px; mask-image:linear-gradient(transparent,#000 18%); }
+  .afWelcome .passDemo .passStage { padding-top:42px }
+}
