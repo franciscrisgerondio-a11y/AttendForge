@@ -205,6 +205,24 @@ try {
           window.layout('Academy', mode, { card: { ...window.card, landscape: mode === 'Light' } }),
         tone,
       )
+      for (const width of [390, 768, 1440]) {
+        await p.setViewportSize({ width, height: 900 })
+        const tools = p.locator('.memberTools')
+        await tools.waitFor()
+        const heights = await tools.evaluate((el) =>
+          Array.from(el.children)
+            .filter((x) => x.offsetHeight)
+            .map((x) => [x.innerText.trim(), x.offsetHeight]),
+        )
+        assert.ok(
+          heights.every((x) => x[1] === 48),
+          JSON.stringify(heights),
+        )
+        if (process.env.V)
+          await tools.screenshot({
+            path: '../Releases/QA/' + process.env.V + '/' + tone + 'Members' + width + '.png',
+          })
+      }
       await p.locator('tr').filter({ hasText: 'S-106' }).getByRole('button', { name: 'QR' }).click()
       await p.locator('.memberPass .pass').waitFor()
       for (const width of [390, 768, 1440]) {
@@ -237,8 +255,35 @@ try {
           )
       }
       const download = p.waitForEvent('download')
+      await p.evaluate(() => {
+        Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+        Object.defineProperty(navigator, 'share', {
+          configurable: true,
+          value: async (data) => {
+            if (data.files.length === 1)
+              window.sharedQR = await new Promise((resolve) => {
+                const reader = new FileReader()
+                reader.onload = () => resolve(reader.result)
+                reader.readAsDataURL(data.files[0])
+              })
+          },
+        })
+        window.sharedQR = null
+      })
+      await click('Share QR')
+      await p.waitForFunction(() => window.sharedQR)
+      assert.equal(
+        await p.evaluate(() => window.sharedQR),
+        await p.locator('.memberPass .idbody img').getAttribute('src'),
+      )
       await click('Save PNG')
       assert.equal((await download).suggestedFilename(), 'Member.png')
+      await p.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }))
+      const fallback = p.waitForEvent('download')
+      await click('Share QR')
+      const png = await fallback
+      assert.equal(png.suggestedFilename(), 'Member-QR.png')
+      assert.equal(readFileSync(await png.path()).toString('base64'), await p.evaluate(() => window.sharedQR.split(',')[1]))
       await click('Close')
       await click('Print cards')
       await p.locator('dialog.wide .pass').first().waitFor()
