@@ -24,7 +24,13 @@ const reader = new Reader(hints)
 const code39 = new Code39Reader()
 const fractions = [0.5, 0.52, 0.48, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.16, 0.84]
 export function readBadge(image) {
-  const lines = [false, true].map((vertical) => findStripes(image, vertical))
+  const lines = []
+  for (const vertical of [false, true]) {
+    const rows = findStripes(image, vertical)
+    const fast = edgePass(image, rows, vertical)
+    if (fast) return fast
+    lines.push(rows)
+  }
   // Try the strongest rows first, preserving the full search for difficult frames.
   const votes = Array.from({ length: 4 }, () => new Map())
   for (const early of [true, false]) {
@@ -76,8 +82,8 @@ function readRows({ data, width, height }, recovery, lines, early, tallies) {
     const votes = tallies[+vertical + 2 * recovery]
     const usual = fractions.map((f) => Math.floor(span * f))
     const extra = lines[+vertical]
-    const candidates = [...new Set([...usual.slice(0, 3), ...extra, ...usual.slice(3)])]
-    for (const cross of early ? candidates.slice(0, 9) : candidates.slice(9)) {
+    const candidates = [...new Set([...extra, ...usual])]
+    for (const cross of early ? candidates.slice(0, 4) : candidates.slice(4)) {
       if (cross >= span) continue
       let dark = 255,
         light = 0
@@ -365,4 +371,151 @@ function blurred(image, lines) {
     }
     for (const [value, n] of votes) if (n.rows >= 3 && n.strong >= 2) return value
   }
+}
+
+const patterns = [...Code39Reader.CHARACTER_ENCODINGS, Code39Reader.ASTERISK_ENCODING]
+// Measure transitions locally. A dark colored card border can merge with
+// the first bar in grayscale, even though one color channel separates them.
+function edgeRow(signal, includeMargin) {
+  const edges = [],
+    n = signal.length
+  let turn = 0,
+    direction = 0
+  for (let i = 1; i < n; i++) {
+    const delta = signal[i] - signal[turn]
+    if (!direction) {
+      if (Math.abs(delta) < 16) continue
+      if (includeMargin) edges.push(turn)
+      direction = Math.sign(delta)
+    }
+    if ((signal[i] - signal[turn]) * direction >= 0) {
+      turn = i
+      continue
+    }
+    if (Math.abs(signal[i] - signal[turn]) < 16) continue
+    edges.push(turn)
+    direction = -direction
+    turn = i
+  }
+  edges.push(turn)
+  if (edges.length < 51) return
+  const position = []
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const a = edges[i],
+      b = edges[i + 1],
+      lo = Math.max(0, i - 5),
+      hi = Math.min(edges.length - 1, lo + 11)
+    let mid = 0
+    for (let m = lo; m <= hi; m++) mid += signal[edges[m]]
+    mid = Math.max(
+      Math.min(signal[a], signal[b]) + 2,
+      Math.min(Math.max(signal[a], signal[b]) - 2, mid / (hi - lo + 1)),
+    )
+    const down = signal[a] > signal[b]
+    let j = a
+    while (j < b && (down ? signal[j] > mid : signal[j] < mid)) j++
+    position.push(j - 1 + (mid - signal[j - 1]) / (signal[j] - signal[j - 1]))
+  }
+  for (let start = 0; start + 49 < position.length; start++) {
+    if (signal[edges[start]] <= signal[edges[start + 1]]) continue
+    const pitch = (position[start + 9] - position[start]) / 12
+    if (pitch < 1.4 || position[start] - (position[start - 1] ?? 0) < 5 * pitch) continue
+    let text = '',
+      prev = 0
+    for (let k = start; k + 9 < position.length; k += 10) {
+      const width = position[k + 9] - position[k]
+      if (prev && (width < 0.82 * prev || width > 1.2 * prev)) break
+      prev = width
+      // Printed ink spread can narrow bars while widening spaces. Fit that
+      // opposite bias to the nine runs, separately for each legal pattern.
+      const module = width / 12
+      let mask = 0,
+        best = Infinity,
+        runner = Infinity
+      for (const pattern of patterns) {
+        let bias = 0,
+          sq = 0
+        for (let j = 0; j < 9; j++) {
+          const error = (position[k + j + 1] - position[k + j]) / module - 1 - ((pattern >> (8 - j)) & 1)
+          bias += j % 2 ? -error : error
+          sq += error * error
+        }
+        const cost = sq - (bias * bias) / 9
+        if (Math.abs(bias) > 5.4) continue
+        if (cost < best) {
+          runner = best
+          best = cost
+          mask = pattern
+        } else runner = Math.min(runner, cost)
+      }
+      if (best > 0.93 || runner - best < 0.42) break
+      const gap = (position[k + 10] ?? n) - position[k + 9]
+      if (k === start) {
+        if (mask !== Code39Reader.ASTERISK_ENCODING) break
+      } else if (mask === Code39Reader.ASTERISK_ENCODING) {
+        if (text.length >= 3 && text.length <= 80 && text === text.trim() && gap >= width * 0.42)
+          return text
+        break
+      } else {
+        const index = Code39Reader.CHARACTER_ENCODINGS.indexOf(mask)
+        if (index < 0) break
+        text += Code39Reader.ALPHABET_STRING[index]
+      }
+      if (gap < width / 36 || gap > width / 6) break
+    }
+  }
+}
+function edgePass({ width, height, data }, lines, vertical) {
+  if (!lines.length) return
+  const length = vertical ? height : width
+  const signal = new Float32Array(length)
+  const votes = new Map()
+  const sharpened = new Float32Array(length)
+  // Only use separated stripe rows, never three thresholds on one line.
+  for (let line = 0; line < lines.length; line += 3) {
+    const y = lines[line]
+    let color = 0
+    const step = vertical ? 4 * width : 4
+    const base = 4 * y * (vertical ? 1 : width)
+    for (let x = 0, j = base; x < length; x += 5, j += step * 5) {
+      if (Math.abs(data[j] - data[j + 1]) > 50 || Math.abs(data[j + 2] - data[j + 1]) > 50) {
+        color++
+        if (color >= 2) break
+      }
+    }
+    if (color < 2) continue
+    let v
+    // Try a stronger separation for highly saturated stock flush with the ink.
+    for (const flush of [false, true]) {
+      for (let x = 0, j = base; x < length; x++, j += step) {
+        const r = data[j],
+          g = data[j + 1],
+          b = data[j + 2]
+        const high = Math.max(r, g, b)
+        const saturation = high - Math.min(r, g, b)
+
+        signal[x] = flush ? Math.min(236, high + 0.54 * saturation) : high + 0.3 * saturation
+      }
+
+      v = edgeRow(signal, flush) ?? edgeRow(signal.reverse(), flush)
+      if (!v) {
+        for (const radius of [1, 2]) {
+          for (let i = 0; i < length; i++) {
+            const old = signal[i]
+            sharpened[i] =
+              old +
+              (radius === 1 ? 0.64 : 0.75) *
+                (2 * old - (signal[i - radius] ?? old) - (signal[i + radius] ?? old))
+          }
+          v = edgeRow(sharpened, flush) ?? edgeRow(sharpened.reverse(), flush)
+          if (v) break
+        }
+      }
+      if (v) break
+    }
+    if (!v) continue
+    votes.set(v, 1 + (votes.get(v) || 0))
+    if (votes.size > 1) return
+  }
+  for (const [v, n] of votes) if (n >= 3) return v
 }
