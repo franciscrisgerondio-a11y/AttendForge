@@ -124,8 +124,10 @@ export async function recover(api, data, { signal, progress = () => {}, revision
       committed = true
     } catch (error) {
       const info = await api({ action: 'recoveryInfo' }).catch(() => null)
-      if (!info) throw Error('Restore outcome unknown. Reconnect and check the destination before retrying.')
-      if (info.lastRestore !== batch) throw Error(error.message + ' Check the destination before retrying.')
+      if (!info)
+        throw Error('Restore outcome unknown. Reconnect and check the destination before retrying.')
+      if (info.lastRestore !== batch)
+        throw Error(error.message + ' Check the destination before retrying.')
       committed = true
     }
     const info = await api({ action: 'recoveryInfo' }).catch(() => null)
