@@ -53,8 +53,8 @@ try {
       await p.waitForTimeout(200)
       if (width < 761) {
         await p.getByRole('button', { name: 'Design menu' }).click()
-        await p.locator('.afDrawer').getByText('Library', { exact: true }).click()
-      } else await p.locator('.editGroups').getByText('Library', { exact: true }).click()
+        await p.locator('.afDrawer').getByText('Saved', { exact: true }).click()
+      } else await p.locator('.editGroups').getByText('Saved', { exact: true }).click()
       await p.getByLabel('Design name', { exact: true }).fill('North Ridge')
       await p.getByText('Save a copy', { exact: true }).click()
       await p.locator('.savedLook').first().getByText('Duplicate').click()
