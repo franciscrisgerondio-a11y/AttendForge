@@ -89,6 +89,6 @@ await build({
   platform: 'node',
   format: 'cjs',
 })
-fs.copyFileSync('AttendForge-2.6.0-Guide.html', dir + 'guide.html')
+fs.copyFileSync('AttendForge-2.6.1-Guide.html', dir + 'guide.html')
 process.chdir('operator')
 await (await import('../operator/kit.cjs')).default()
