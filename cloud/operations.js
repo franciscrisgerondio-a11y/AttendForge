@@ -237,34 +237,44 @@ export function archivePage(q, config, b) {
   // Keep the version-2 backup portable to readers that expect explicit visits.
   if (table === 'visits' && b.compactVisits) {
     const rows = q(
-      `SELECT m.rowid AS seq,m.sid,m.student,m.arrival AS arrived,m.departure AS leftAt
-      FROM marks m WHERE m.rowid>? AND m.arrival IS NOT NULL AND NOT EXISTS
+      `SELECT m.sid,m.student,m.arrival AS arrived,m.departure AS leftAt
+      FROM marks m WHERE m.arrival IS NOT NULL AND NOT EXISTS
       (SELECT 1 FROM visits v WHERE v.sid=m.sid AND v.student=m.student)
-      ORDER BY m.rowid LIMIT 251`,
+      ORDER BY m.sid,m.student LIMIT 251 OFFSET ?`,
       b.cursor || 0,
     )
     const more = rows.length > 250
     if (more) rows.pop()
-    const next = more ? { table: i, compactVisits: true, cursor: rows.at(-1).seq } : { table: i + 1 }
-    for (const row of rows) {
-      row.event = 'single-' + row.seq
+    const next = more
+      ? { table: i, compactVisits: true, cursor: (b.cursor || 0) + rows.length }
+      : { table: i + 1 }
+    for (const [j, row] of rows.entries()) {
+      row.event = 'single-' + ((b.cursor || 0) + j + 1)
       delete row.seq
     }
     return { table, rows, next }
   }
-  const rows = q(
-    'SELECT rowid AS seq,* FROM ' + table + ' WHERE rowid>? ORDER BY rowid LIMIT 251',
-    b.cursor || 0,
-  )
+  if (table === 'audit' && q.archiveLog && b.journal) return q.archiveLog(b, i)
+  const order = {
+    students: 'id',
+    enrollments: 'year,student',
+    profiles: 'student',
+    marks: 'sid,student',
+  }[table]
+  const rows = order
+    ? q('SELECT * FROM ' + table + ' ORDER BY ' + order + ' LIMIT 251 OFFSET ?', b.cursor || 0)
+    : q('SELECT rowid AS seq,* FROM ' + table + ' WHERE rowid>? ORDER BY rowid LIMIT 251', b.cursor || 0)
   const more = rows.length > 250
   if (more) rows.pop()
   const next = more
-    ? { table: i, cursor: rows.at(-1).seq }
-    : table === 'visits'
-      ? { table: i, compactVisits: true }
-      : i + 1 < tables.length
-        ? { table: i + 1 }
-        : null
+    ? { table: i, cursor: order ? (b.cursor || 0) + rows.length : rows.at(-1).seq }
+    : table === 'audit' && q.archiveLog
+      ? { table: i, journal: true }
+      : table === 'visits'
+        ? { table: i, compactVisits: true }
+        : i + 1 < tables.length
+          ? { table: i + 1 }
+          : null
   for (const row of rows) delete row.seq
   return { table, rows, next }
 }
