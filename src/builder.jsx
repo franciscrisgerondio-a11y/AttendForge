@@ -1536,7 +1536,12 @@ function SharedSetup({ doc, close, more }) {
         <div className="launchStep">3 · Review and share</div>
         <Checklist p={p} doc={doc} />
         <Publish project={{ ...p, owner: '' }} doc={doc} address={slug} setAddress={Slug} />
-        <details open={!window.afHosted}>
+        <details
+          open={!window.afHosted}
+          onToggle={(e) => {
+            if (window.afHosted && e.currentTarget.open) loadTemplate().catch(() => {})
+          }}
+        >
           <summary>Developer settings</summary>
           <div className="stack">
             <p>Deploy this tracker separately on your own account. These steps are optional.</p>
@@ -1578,7 +1583,7 @@ function SharedSetup({ doc, close, more }) {
                 }
               }}
             >
-              Download deployment ZIP
+              {busy ? 'Packaging…' : 'Download deployment ZIP'}
             </button>
             <button onClick={() => more(p)}>Customize roles and design</button>
           </div>
