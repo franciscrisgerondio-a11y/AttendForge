@@ -3,17 +3,15 @@ function ask(type, text) {
   return new Promise((resolve) => {
     const focus = document.activeElement
     const root =
-      focus?.closest('.track,.entry,.afSpace') ||
+      focus?.closest('.track,.entry,.afSpace,.quickHome,.editor11,.hubOffline') ||
+      document.querySelector('.hubBar') ||
       document.querySelector('.track:not(.demo),.entry') ||
       document.body
     const style = getComputedStyle(root)
     const box = document.createElement('dialog')
     box.className = 'afAsk'
     box.style.setProperty('--tone', style.getPropertyValue('--accent').trim() || '#2357ca')
-    box.classList.toggle(
-      'night',
-      root.classList.contains('Dark') || !!document.querySelector('.quickHome.Dark'),
-    )
+    box.classList.toggle('night', root.classList.contains('Dark') || root.dataset.tone === 'Dark')
     const add = (tag, label) => {
       const el = document.createElement(tag)
       el.textContent = label
