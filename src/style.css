@@ -3056,3 +3056,15 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
 .trendTick small { position: absolute; inset-inline-end: calc(100% + 8px); top: -8px }
 .trendNav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px }
 .track .trendNav button { min-height: 44px; width: 44px; padding: 8px }
+
+/* A preview can be inside an editor using the opposite color scheme. */
+@media screen {
+  :is(.track, .entry).Light {
+    color-scheme: light;
+    --ink: #18243c;
+    --muted: #59677c;
+    --line: #dce2ec;
+    --paper: #fff;
+    --page: #f5f7fb;
+  }
+}
