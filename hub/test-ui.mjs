@@ -105,7 +105,9 @@ export async function test(mf, origin, token, request) {
       viewport: { width: actor ? 360 : 1280, height: 850 },
       timezoneId: 'Asia/Manila',
     })
-    await ctx.addInitScript((i) => (localStorage.actor = i), actor)
+    await ctx.addInitScript((i) => {
+      if (window === window.top) localStorage.actor = i
+    }, actor)
     const p = await ctx.newPage()
     p.setDefaultTimeout(24000)
     p.on('pageerror', (e) => {
@@ -146,7 +148,7 @@ export async function test(mf, origin, token, request) {
   }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
-    if (process.env.MEMBERGROUPS || process.env.THEME_SWITCH) {
+    if (process.env.MAIL_TEST || process.env.MEMBERGROUPS || process.env.THEME_SWITCH) {
       const { data, error } = await request({
         action: 'publish',
         project: {
@@ -164,6 +166,53 @@ export async function test(mf, origin, token, request) {
       assert.equal((await state()).defaultGroup, 'Gold')
       await p.goto(url + '#t=' + tid)
       await see('My trackers')
+      if (process.env.MAIL_TEST) {
+        const messages = []
+        await p.route('https://gmail.googleapis.com/**', async (route) => {
+          messages.push(Buffer.from(route.request().postDataJSON().raw, 'base64url').toString())
+          await route.fulfill({ json: { id: 'fake' } })
+        })
+        await p.evaluate(() => (window.afHosted.grant = async () => 'mock'))
+        await click('Members')
+        await p
+          .locator('input[accept=".csv"]')
+          .first()
+          .setInputFiles({
+            name: 'mail.csv',
+            mimeType: 'text/csv',
+            buffer: Buffer.from(
+              'Member ID,Member Name,Email,Group\n001,Alex Li,alex@example.org,Gold\n002,Jo Lee,jo@example.org,Blue\n003,No Address,,Blue',
+            ),
+          })
+        await click('Save', p.locator('dialog[open]'))
+        await click('Email QR codes')
+        const dialog = p.locator('dialog.qrMail')
+        await click('Customize message', dialog)
+        await dialog.locator('textarea').fill('Hello {{Name}}')
+        await click('Save template', dialog)
+        await see('Template saved.')
+        for (const width of [390, 1440]) {
+          await p.setViewportSize({ width, height: 844 })
+          await p.frameLocator('iframe[title="Email preview"]').getByText('Hello Alex Li').waitFor()
+          assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+          if (process.env.PROOF)
+            await p.screenshot({ path: process.env.PROOF + '/QR-mail-' + width + '.png' })
+        }
+        await click('Review emails', dialog)
+        await click('Send sample to myself', dialog)
+        await see(/Sample sent to/)
+        await click('Send all 2 emails', dialog)
+        await see(/Sent 2 · Remaining 0/)
+        await click('Finish batch', dialog)
+        await see('Customize message')
+        assert.deepEqual(
+          messages.map((x) => x.split('\r')[0]),
+          ['To: owner@example.org', 'To: alex@example.org', 'To: jo@example.org'],
+        )
+        assert.deepEqual(errors, [])
+        console.log('Hosted CSV, desktop and mobile previews, test message, batch and history passed.')
+        return
+      }
       if (process.env.THEME_SWITCH) {
         await p.locator('.track .afMode').waitFor()
         for (const mode of ['Dark', 'Light']) {
