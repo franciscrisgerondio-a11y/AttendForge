@@ -864,14 +864,30 @@ export class Hub extends DurableObject {
       this.q('DELETE FROM invites WHERE expires<?', at)
       this.q('DELETE FROM devices WHERE revoked=0 AND seen<?', at - 90 * 86400000)
       this.q('DELETE FROM usage WHERE day<?', new Date(at - 90 * 86400000).toISOString().slice(0, 10))
+      if (!this.one('SELECT 1 FROM spaceSamples WHERE day=?', day())) {
+        this.q(
+          'INSERT OR IGNORE INTO spaceSamples VALUES(?,?)',
+          day(),
+          this.ctx.storage.sql.databaseSize,
+        )
+        this.q(
+          'DELETE FROM spaceSamples WHERE day<?',
+          new Date(at - 30 * dayMs).toISOString().slice(0, 10),
+        )
+      }
       this.set('heartbeat', { at, alerts })
-      this.q(
-        'INSERT INTO monitor VALUES(?,?,?)',
-        at,
-        'Scheduled maintenance',
-        alerts.length ? 'Check required' : 'OK',
+      const previous = this.one(
+        "SELECT status,t FROM monitor WHERE kind='Scheduled maintenance' ORDER BY rowid DESC LIMIT 1",
       )
-      this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
+      if (!previous || alerts.length || previous.status !== 'OK' || at - previous.t >= 3600000)
+        this.q(
+          'INSERT INTO monitor VALUES(?,?,?)',
+          at,
+          'Scheduled maintenance',
+          alerts.length ? 'Check required' : 'OK',
+        )
+      if (!previous || at - previous.t >= 3600000)
+        this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
       this.usage()
     })
     if (before !== this.get('revision')) this.notify()
