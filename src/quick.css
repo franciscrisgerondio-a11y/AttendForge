@@ -2090,12 +2090,6 @@ body:has(.editor11) {
   border-radius: 12px;
   padding: 8px 14px;
 }
-@media (prefers-color-scheme: dark) {
-  .afPending {
-    background: #392b12;
-    color: #ffe6ad;
-  }
-}
 @media print {
   .afPending {
     display: none;
@@ -2675,4 +2669,14 @@ dialog.templateDialog .modalhead {
 @media(min-width:761px){
   .afSpace .afTools > button {width:52px;height:52px}
   .afSpace .afTools label {height:52px}
+}
+
+/* Hosted controls are siblings of the tracker, outside its local palette. */
+@media screen {
+  .hubBar.Light {
+    color-scheme: light;
+    background: #edf4f1;
+    border-bottom: 1px solid var(--line);
+  }
+  .hubBar.Light button { color: #123d35; border-color: #b7cbc5 }
 }
