@@ -1,3 +1,4 @@
+import { Showcase, Highlights } from './Showcase.jsx'
 import { useLanguage } from './Language.jsx'
 import { Mode, useMode } from './controls.jsx'
 import { ConfirmRemoval } from './remove.jsx'
@@ -105,15 +106,16 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           </div>
         )}
         {!user ? (
+          <>
           <section className="afWelcome">
             <div>
               <span className="afKicker">
                 <ScanLine /> {tr('QR ATTENDANCE')}
               </span>
               <h1>
-                {tr('One tracker.')}
+                {tr('Attendance,')}
                 <br />
-                {tr('Your whole team.')}
+                <em>{tr('organized.')}</em>
               </h1>
               <p>
                 {tr(
@@ -131,29 +133,10 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 {tr('Sign in to create or join a shared tracker. No installation required.')}
               </small>
             </div>
-            <aside aria-label="Example check-ins">
-              <div className="afExample">
-                <div>
-                  <span>
-                    <ScanLine />
-                    Morning check-in
-                  </span>
-                  <small>Example</small>
-                </div>
-                {['Mia Santos', 'Alex Reyes', 'Kai Cruz'].map((who, i) => (
-                  <div key={who}>
-                    <span>
-                      <i>{who[0]}</i>
-                      {who}
-                    </span>
-                    <small>
-                      <Check /> 08:0{i + 1}
-                    </small>
-                  </div>
-                ))}
-              </div>
-            </aside>
+            <Showcase />
           </section>
+          <Highlights />
+          </>
         ) : (
           <>
             <section className="afHero">
@@ -294,7 +277,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         </section>
         <footer style={{ flexWrap: 'wrap' }}>
           {language}
-          <span>AttendForge · 2.3.7</span>
+          <span>AttendForge · 2.4.0</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -329,7 +312,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-2.3.7-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-2.4.0-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
