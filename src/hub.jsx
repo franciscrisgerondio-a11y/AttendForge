@@ -55,7 +55,10 @@ async function request(user, tid, body) {
   })
   if (result.error)
     throw Object.assign(Error(result.error), {
-      network: r.status >= 500,
+      network:
+        r.status >= 500 ||
+        (['scan', 'manual'].includes(body.action) &&
+          (r.status === 429 || /write budget|shared capacity/i.test(result.error))),
       rejected: r.ok && !/limit|sign in|interrupted/i.test(result.error),
     })
   check(r.ok && result.data, 'Unable to reach the service. Try again.')
