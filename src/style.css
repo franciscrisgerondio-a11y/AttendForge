@@ -3241,3 +3241,9 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
  .afExport .scroll table {min-width:0!important;width:100%;table-layout:fixed;font-size:9pt}
  .afExport tr {break-inside:avoid}
 }
+
+.track .afRecovery {border-top:1px solid var(--line);padding-top:var(--gap)}
+.track .afRecovery .btn {position:relative}
+.track .afRecovery .btn:focus-within {outline:2px solid var(--accent);outline-offset:3px}
+.track .recoveryPreview {border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:var(--curve);padding:16px}
+.track .afRecovery progress {max-width:100%;accent-color:var(--accent)}
