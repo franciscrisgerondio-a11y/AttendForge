@@ -1,6 +1,7 @@
 import { Ellipsis, Check, X } from 'lucide-react'
 import { ShareQR } from './ShareQR.jsx'
-import { scanCue } from './scan-feedback.js'
+import { ScanResult } from './scanner.jsx'
+import { scanCue, scanFailure, scanOutcome } from './scan-feedback.js'
 import { SharePass } from './pass-portal.jsx'
 import { validAddress } from './recipient.js'
 import { TrendChart } from './TrendChart.jsx'
