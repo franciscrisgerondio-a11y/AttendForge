@@ -91,7 +91,7 @@ test('finds a small blurred badge between fixed scan lines', () => {
 import { Code39Reader } from '@zxing/library'
 const chars = Code39Reader.ALPHABET_STRING + '*'
 const values = [...Code39Reader.CHARACTER_ENCODINGS, Code39Reader.ASTERISK_ENCODING]
-function stress(seed, valid, count) {
+function stress(seed, valid, count, colored = false) {
   function rnd() {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     return seed / 2 ** 32
@@ -127,6 +127,7 @@ function stress(seed, valid, count) {
       if ((damage === 1 && i < 17 + 12 * s) || (damage === 2 && i > x - 12 * s)) v = 225
       if (damage === 3) v = rnd() * 255
       data.fill(v, 4 * j, 4 * j + 3)
+      if (colored && (i < 17 || i > x)) data.set([151, 12, 35], 4 * j)
     }
     return { width, height, data }
   }
@@ -137,8 +138,8 @@ function stress(seed, valid, count) {
       () => chars[Math.floor(rnd() * (i % 2 ? 36 : 10))],
     ).join('')
     let d = i >= valid ? 1 + (i % 3) : 0,
-      r = 2 + rnd(),
-      s = 1 + rnd(),
+      r = 2 + rnd() * (colored ? 0.38 : 1),
+      s = colored ? 1.6 + rnd() * 1.4 : 1 + rnd(),
       blur = 0.85 + rnd() * 0.82
     let result = readBadge(badge(id, r, s, blur, d))
     let name = d ? (result ? 'false' : 'reject') : result === id ? 'correct' : result ? 'wrong' : 'skip'
@@ -157,4 +158,13 @@ test('varied blurred IDs, missing guards and noise never produce a different mem
     assert.ok(extended.correct >= 1280)
     console.log(stats, extended)
   }
+})
+
+test('Code 39 on colored card stock with narrow margins, crops and noise', () => {
+  const full = process.env.BARCODE_STRESS
+  const n = full ? 1600 : 36
+  const stats = stress(8532, n, full ? 2400 : 54, true)
+  assert.ok(stats.correct >= 0.6 * n, JSON.stringify(stats))
+  assert.equal(stats.reject, full ? 800 : 18)
+  if (full) console.log(stats)
 })
