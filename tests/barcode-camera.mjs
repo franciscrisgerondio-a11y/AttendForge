@@ -1,6 +1,10 @@
 import QRCode from 'qrcode'
 import { chromium, firefox, webkit } from '@playwright/test'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL as localURL } from 'node:url'
+const pathToFileURL = (path) =>
+  process.env.AF_FIXTURE
+    ? { href: 'http://localhost/' + (path.endsWith('site.html') ? 'site.html' : 'AttendForge.html') }
+    : localURL(path)
 import { readFileSync } from 'node:fs'
 import { examples } from './bar-patterns.js'
 import assert from 'node:assert/strict'
@@ -60,6 +64,10 @@ try {
   await p.addInitScript(() =>
     Object.defineProperty(window, 'BarcodeDetector', { value: undefined, configurable: true }),
   )
+  if (process.env.AF_FIXTURE)
+    await p.route('http://localhost/AttendForge.html', (r) =>
+      r.fulfill({ contentType: 'text/html', path: 'AttendForge.html' }),
+    )
   await p.goto(pathToFileURL('AttendForge.html').href)
   if (engine === 'chromium') {
     await draw(examples[0][2])
