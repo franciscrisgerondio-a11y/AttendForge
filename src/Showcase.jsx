@@ -80,8 +80,7 @@ function Panorama() {
     </svg>
   )
 }
-export function Showcase() {
-  const [look, setLook] = useState(0)
+export function Showcase({ look, setLook }) {
   const [phase, setPhase] = useState(0)
   const [still, setStill] = useState(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData,
@@ -304,7 +303,20 @@ function Proof({ index }) {
     </div>
   )
 }
-export function Highlights() {
+export function Highlights({ look }) {
+  const [, deep, mist, sun] = looks[look]
+  function jump(i) {
+    const el = root.current.querySelectorAll('article')[i]
+    const simple = matchMedia('(prefers-reduced-motion: reduce), (max-height:580px)').matches
+    const box = el.getBoundingClientRect()
+    el.focus({ preventScroll: true })
+    window.scrollBy({
+      top: simple
+        ? box.top - 18
+        : box.top + box.height / 2 - innerHeight * (innerWidth <= 760 ? 0.69 : 0.5),
+      behavior: simple ? 'instant' : 'smooth',
+    })
+  }
   const root = React.useRef(null)
   const [index, select] = useState(0)
   useEffect(() => {
@@ -352,18 +364,29 @@ export function Highlights() {
     }
   }, [])
   return (
-    <section className="sessionStory" aria-label="Features">
+    <section
+      className="sessionStory"
+      style={{ '--deep': deep, '--mist': mist, '--sun': sun }}
+      aria-label="Features"
+    >
       <div className="storyHeading">
         <small>HOW IT WORKS</small>
         <h2>One morning at Summit Club</h2>
+        <div className="storyLinks" role="group" aria-label="Jump to a sample step">
+          {['Roster', 'Offline scan', 'Report'].map((title, i) => (
+            <button key={title} onClick={() => jump(i)}>
+              <span>0{i + 1}</span> {title}
+            </button>
+          ))}
+        </div>
       </div>
       <div ref={root} className="storyTrack">
         <div className="storyStage" aria-hidden="true">
           <svg viewBox="0 0 480 480" preserveAspectRatio="xMidYMid slice">
-            <circle cx="366" cy="178" r="103" fill="#ffce73" className="journeySun" />
-            <path fill="#73b7a3" d="M0 240L125 109L353 337L480 205V480H0Z" />
-            <path fill="#287366" d="M0 335L270 245L480 116V480H0Z" />
-            <path fill="#0a4039" d="M0 223L342 395L480 322V480H0Z" />
+            <circle cx="366" cy="178" r="103" fill="var(--sun)" className="journeySun" />
+            <path fill="var(--deep)" opacity=".34" d="M0 240L125 109L353 337L480 205V480H0Z" />
+            <path fill="var(--deep)" opacity=".74" d="M0 335L270 245L480 116V480H0Z" />
+            <path fill="var(--deep)" d="M0 223L342 395L480 322V480H0Z" />
             <path
               stroke="white"
               opacity=".7"
@@ -380,7 +403,7 @@ export function Highlights() {
         </div>
         <div className="storyText">
           {chapters.map(([Icon, title, copy], i) => (
-            <article key={title} data-active={index === i}>
+            <article tabIndex={-1} key={title} data-active={index === i}>
               <div>
                 <div className="storyStep">
                   <Icon aria-hidden="true" />0{i + 1} / 03
@@ -394,6 +417,21 @@ export function Highlights() {
             </article>
           ))}
         </div>
+      </div>
+      <div className="storyEnd">
+        <h2>Ready for your first session?</h2>
+        <button
+          onClick={() => {
+            const first = document.querySelector('.afWelcome .afActions button:enabled')
+            first?.focus({ preventScroll: true })
+            first?.scrollIntoView({
+              block: 'center',
+              behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+            })
+          }}
+        >
+          Back to sign-in ↑
+        </button>
       </div>
     </section>
   )
