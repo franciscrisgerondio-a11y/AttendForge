@@ -184,6 +184,8 @@ export function bindMotion(root, active, view, quality, reduce, replayKind) {
       document.hidden ||
       !el ||
       el.closest('.printOnly,.pass,.motionArt') ||
+      el.matches('.personalPortal,dialog.passPanel,dialog.memberPass') ||
+      (k === 'Page' && el.querySelector('.pass,.passPanel')) ||
       !root.contains(el)
     )
       return
