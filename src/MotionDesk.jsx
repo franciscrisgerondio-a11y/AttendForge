@@ -63,7 +63,7 @@ export function MotionDesk({ p, patch }) {
   return (
     <section className="motionDesk">
       <h3>Motion profiles</h3>
-      <div className="profileGrid" role="region" aria-label="Motion presets" tabIndex={0}>
+      <div className="profileGrid" role="region" aria-label="Motion presets">
         {profiles.map(([preset, label, help, rate]) => (
           <button
             key={preset}
