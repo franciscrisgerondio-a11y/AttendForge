@@ -94,6 +94,7 @@ export function checkTheme(p) {
   if (s.easy !== undefined) {
     const e = s.easy
     const safe = {
+      cardCorner:[0,32],cardInset:[8,32],cardRule:[0,3],barWidth:[15,95],barGap:[0,8],buttonHeight:[44,60],buttonCorner:[0,30],navMarker:[0,3],frameShape:[0,3],frameWidth:[1,6],frameTone:[0,2],rowPadding:[5,20],inputCorner:[0,22],
       framed:'b',once:'b',fx:[0,3],focusX:[0,100],crop:[100,250],soften:[0,12],wash:[0,85],clipStart:[0,60],clipEnd:[0,60],playRate:[25,200],logoStyle:[0,3],logoSeconds:[1,10],
       header: 'b',
       wall: 'b',
