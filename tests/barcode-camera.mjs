@@ -86,6 +86,9 @@ try {
   for (const [i, [type, text, pattern]] of examples.entries()) {
     if (engine === 'chromium' && i === 1) continue
     const second = engine === 'chromium' && i === 0 ? await draw(examples[1][2]) : null
+    const bars = examples[1][2]
+    const invalidBarcode =
+      !i && engine === 'chromium' ? await draw(bars.slice(0, 16) + bars.slice(32)) : null
     const image = await draw(pattern)
     if (!i && engine === 'chromium') {
       await click('Start camera')
@@ -103,6 +106,25 @@ try {
         .getByText(/Unknown QR code/)
         .first()
         .waitFor()
+      const blank = await p.evaluate(() => document.createElement('canvas').toDataURL())
+      const show = (src) => p.evaluate((src) => window.replaceCard(src), src)
+      async function repeat(label, src) {
+        const notice = p.getByText(label).first()
+        await notice.waitFor()
+        const previous = await notice.elementHandle()
+        await p.waitForTimeout(500)
+        assert.ok(await previous.evaluate((e) => e.isConnected), 'held code emitted twice')
+        await show(blank)
+        await p.waitForTimeout(480)
+        await show(src)
+        await previous.waitForElementState('hidden')
+        await notice.waitFor()
+      }
+      await repeat(/Unknown QR code/, await QRCode.toDataURL('unrecognized', { width: 480 }))
+      const badge = 'data:image/png;base64,' + invalidBarcode
+      await show(badge)
+      await repeat(/Unknown ID barcode/, badge)
+      console.log('PASS repeated rejected QR and barcode without successful intervening scans')
       await p.evaluate((src) => window.replaceCard(src), 'data:image/png;base64,' + second)
       await p
         .getByText(/Ava 1 · Checked in/)
