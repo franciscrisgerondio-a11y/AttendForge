@@ -2278,3 +2278,8 @@ body:has(.editor11) {
 .profileGrid button {display:grid;justify-content:start;text-align:left;gap:4px;padding:12px}
 .profileGrid button[aria-pressed=true]{background:#dcf6ef;color:#004b40;border-color:#006856}
 .profileGrid small {font-size:12px;font-weight:450;color:#425567}
+.motionBench {display:grid;place-items:center;min-height:118px;background:#e8f0ed;border-radius:12px;overflow:hidden;isolation:isolate;position:relative;--af-link:#006856;--af-b:#ecac46;--accent:#006856}
+.motionBench > * {max-width:95%;position:relative}
+.motionBench .chart {width:90%;min-height:94px;height:100px}
+.benchActions {display:flex;align-items:center;gap:8px}
+.benchActions select {flex:1;min-width:0}
