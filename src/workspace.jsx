@@ -1,3 +1,5 @@
+import { version } from '../package.json'
+import { AttendForgeFilm } from './WatchFilm.jsx'
 import { Horizon, Crest } from './Horizon.jsx'
 import { Showcase, Highlights } from './Showcase.jsx'
 import { useLanguage } from './Language.jsx'
