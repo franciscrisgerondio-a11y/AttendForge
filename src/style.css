@@ -3146,4 +3146,8 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
   :is(.track,.entry) :is(button,.btn,input,textarea,select) {
     transition-property: transform, scale, box-shadow, border-color;
   }
+  .afAsk button:last-child:enabled:hover {
+    background: color-mix(in srgb, var(--tone), black 12%);
+    color: white;
+  }
 }
