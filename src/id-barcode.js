@@ -43,6 +43,10 @@ export function readBadge(image) {
         return symbol
     }
   }
+  for (const vertical of [false, true]) {
+    const value = darkStock(image, lines[+vertical], vertical)
+    if (value && votes.every((t) => [...t.keys()].every((x) => x === value))) return value
+  }
 }
 // Find narrow bands even when a small card falls between the usual scan lines.
 // Count alternating changes rather than brightness so blank margins do not matter.
@@ -551,18 +555,20 @@ function edgePass({ width, height, data }, lines, vertical) {
 }
 // Recover a neutral symbol printed against colored stock when blur merges
 // narrow runs. Chroma locates the paper boundaries, not any individual digit.
-function colorFit(signal, left, right) {
+function colorFit(signal, left, right, spaces = 0) {
   const width = right - left
   for (const dir of [1, -1]) {
-    const origin = dir === 1 ? left : right
+    const boundary = dir === 1 ? left : right
     for (
-      let count = Math.max(5, Math.ceil(width / 34));
-      count <= Math.min(32, width / 16 + 0.2);
+      let count = Math.max(5, Math.ceil(width / (spaces ? 120 : 34)));
+      count <= Math.min(32, width / 16 + (spaces ? 0.3 : 0.2));
       count++
     ) {
-      const pitch = width / (count + 1 / 13)
+      if (spaces && Math.abs(spaces - (5 * count - 1)) > 6) continue
+      const pitch = width / (count + (spaces ? 0 : 1) / 13)
+      const origin = boundary - (spaces ? (dir * pitch) / 13 : 0)
       const step = pitch * dir
-      const spread = pitch < 20 ? 0.081 : pitch < 24 ? 0.068 : 0.054
+      const spread = spaces ? 0.044 : pitch < 20 ? 0.081 : pitch < 24 ? 0.068 : 0.054
       const key = 'ink' + spread
       if (!models.has(key))
         models.set(
@@ -588,6 +594,7 @@ function colorFit(signal, left, right) {
           continue
         const avg = (x1 - x0) / (count - 1)
         curves: for (const bend of [slope, slope + 0.015, slope - 0.015]) {
+          let margin = 1
           let text = '',
             total = 0
           for (let i = 1; i < count - 1; i++) {
@@ -597,10 +604,12 @@ function colorFit(signal, left, right) {
             const [ch, score, d] = match(signal, x, dx, table, false, true)
             if (ch < 0 || ch === sentinel || score < 0.91 || d < 0.04) continue curves
 
+            margin = Math.min(margin, d)
             text += Code39Reader.ALPHABET_STRING[ch]
             total += score
           }
-          if (total / (count - 2) > 0.965 && text === text.trim()) return text
+          if (total / (count - 2) > (spaces && margin > 0.13 ? 0.942 : 0.965) && text === text.trim())
+            return text
         }
       }
     }
@@ -644,4 +653,110 @@ function readColorBand(image, lines, vertical) {
     }
   }
   for (const [v, n] of votes) if (n >= 3) return v
+}
+
+// On dark stock the outer bars can be indistinguishable from the card.
+// Locate runs of light spaces instead. Still require both Code 39 guards,
+// a decisive template match for every character and three distinct rows.
+function darkStock({ width, height, data }, rows, vertical) {
+  const length = vertical ? height : width,
+    stride = vertical ? 4 * width : 4
+  if (rows.length < 9) return
+  const offset = vertical ? 4 : 4 * width,
+    span = vertical ? width : height
+  // Estimate bar tilt from the common direction of strong local gradients.
+  // Only try a second pass when those gradients support a slanted barcode.
+  let xy = 0,
+    xx = 0,
+    yy = 0
+  for (let k = 0; k < rows.length; k += 3) {
+    if (rows[k] >= span - 1) continue
+    for (let i = 1, j = offset * rows[k] + stride + 1; i < length - 1; i++, j += stride) {
+      const dx = data[j + stride] - data[j - stride],
+        dy = data[j + offset] - data[j - offset]
+      xx += dx * dx
+      xy += dx * dy
+      yy += dy * dy
+    }
+  }
+  if (xx <= yy) return
+  const angle = 0.5 * Math.atan2(2 * xy, xx - yy)
+  const gray = new Float32Array(length)
+  let candidate
+  for (const tilt of Math.abs(angle) > 0.075 && Math.abs(angle) < 0.48 ? [0, Math.tan(angle)] : [0]) {
+    const votes = new Map()
+    const centers = rows.filter((_, i) => i % 3 === 0)
+    if (tilt) {
+      const center = centers.reduce((a, b) => a + b, 0) / centers.length
+      for (let i = -5; i <= 5; i++) {
+        const line = Math.round(center + i * Math.max(4, length / 45))
+        if (line > 0 && line < span - 1 && centers.every((c) => Math.abs(c - line) >= 3))
+          centers.push(line)
+      }
+    }
+    for (const line of centers) {
+      if (line >= span - 1) continue
+      let lo = 255,
+        hi = 0
+      for (let i = 0; i < length; i++) {
+        const y = line + Math.round((i - length / 2) * tilt)
+        if (y < 1 || y >= span - 1) {
+          gray[i] = NaN
+          continue
+        }
+        const j = y * offset + i * stride
+        const v =
+          (data[j] +
+            2 * data[j + 1] +
+            data[j + 2] +
+            data[j - offset] +
+            2 * data[j - offset + 1] +
+            data[j - offset + 2] +
+            data[j + offset] +
+            2 * data[j + offset + 1] +
+            data[j + offset + 2]) /
+          12
+        gray[i] = v
+        lo = Math.min(lo, v)
+        hi = Math.max(hi, v)
+      }
+      if (hi - lo < 42) continue
+      let value
+      for (const ratio of [0.48, 0.38, 0.59]) {
+        const threshold = lo + (hi - lo) * ratio
+        let left = -1,
+          right = -1,
+          spaces = 0
+        for (let i = 1; i < length; i++) {
+          if (gray[i] >= threshold && gray[i - 1] < threshold) {
+            if (left < 0) left = i - 0.5
+            spaces++
+          }
+          if (gray[i] < threshold && gray[i - 1] >= threshold) right = i - 0.5
+          if (
+            gray[i] < threshold &&
+            left >= 0 &&
+            right > left &&
+            i - right >= Math.max(12, ((right - left) / Math.max(1, spaces)) * 2.5)
+          ) {
+            if (spaces >= 22 && left >= 9 && right - left >= 80) {
+              value = colorFit(gray, left, right, spaces)
+              if (value) break
+            }
+            left = right = -1
+            spaces = 0
+          }
+        }
+        if (value) break
+      }
+      if (value) {
+        if (candidate && candidate !== value) return
+        candidate = value
+        votes.set(value, 1 + (votes.get(value) || 0))
+        if (votes.size > 1) return
+      }
+    }
+    for (const [value, n] of votes) if (n >= 3) return value
+    // A near miss must agree with the angled pass. Never pool votes across angles.
+  }
 }
