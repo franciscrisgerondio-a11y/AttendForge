@@ -1,4 +1,4 @@
-import { scanCue } from './scan-feedback.js'
+import { scanCue, scanFailure, scanTiming } from './scan-feedback.js'
 import { askUser } from './ask.js'
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
@@ -23,6 +23,29 @@ const movement = {
   up: ['↑', 'Move the card up'],
   down: ['↓', 'Move the card down'],
   back: ['↔', 'Move the card farther away'],
+}
+const outcomes = {
+  ready: ['◎', 'Ready to scan'],
+  saving: ['…', 'Saving… Hold the next pass'],
+  success: ['✓', 'Recorded'],
+  pending: ['↑', 'Pending confirmation'],
+  duplicate: ['↺', 'Already scanned'],
+  warning: ['!', 'Recorded with warning'],
+  error: ['×', 'Rejected'],
+  retry: ['!', 'Check the record before retrying'],
+}
+export function ScanResult({ status = 'ready', message, session, tr = (x) => x }) {
+  const [icon, label] = outcomes[status] || outcomes.ready
+  return (
+    <div role="status" aria-atomic="true" className="afScanResult" data-result={status}>
+      <b aria-hidden="true">{icon}</b>
+      <div>
+        <strong>{tr(label)}</strong>
+        {session && <small> · {session}</small>}
+        {message && <div>{message}</div>}
+      </div>
+    </div>
+  )
 }
 export function CameraBox({
   tr = (x) => x,
