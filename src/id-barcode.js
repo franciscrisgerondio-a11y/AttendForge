@@ -24,9 +24,36 @@ const reader = new Reader(hints)
 const code39 = new Code39Reader()
 const fractions = [0.5, 0.52, 0.48, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.16, 0.84]
 export function readBadge(image) {
-  return readRows(image, false) ?? readRows(image, true)
+  const lines = [false, true].map((vertical) => findStripes(image, vertical))
+  return readRows(image, false, lines) ?? readRows(image, true, lines)
 }
-function readRows({ data, width, height }, recovery) {
+// Find narrow bands even when a small card falls between the usual scan lines.
+// Count alternating changes rather than brightness so blank margins do not matter.
+function findStripes({ data, width, height }, vertical) {
+  const span = vertical ? width : height,
+    length = vertical ? height : width,
+    step = vertical ? 4 * width : 4
+  const scores = []
+  for (let y = 2; y < span; y += Math.max(4, Math.floor(span / 120))) {
+    let last = 0,
+      count = 0,
+      strength = 0
+    for (let x = 1, j = 4 * y * (vertical ? 1 : width) + step + 1; x < length; x++, j += step) {
+      const d = data[j] - data[j - step]
+      if (Math.abs(d) < 7) continue
+      if (last * d < 0) count++
+      strength += Math.abs(d)
+      last = d
+    }
+    if (count >= 24) scores.push({ y, score: Math.min(200, count) * strength })
+  }
+  const rows = []
+  for (const { y } of scores.sort((a, b) => b.score - a.score).slice(0, 8)) {
+    rows.push(y, y - 1, y + 1)
+  }
+  return rows
+}
+function readRows({ data, width, height }, recovery, lines) {
   // Two independent scan lines must agree. Sample both orientations for rotated IDs.
   for (const vertical of [false, true]) {
     const length = vertical ? height : width,
@@ -36,8 +63,10 @@ function readRows({ data, width, height }, recovery) {
     const bin = recovery ? null : new Binarizer(new Luminance(gray, length, 1))
     const bits = recovery ? new BitArray(length * 4) : null
     const votes = new Map()
-    for (const fraction of fractions) {
-      const cross = Math.floor(span * fraction)
+    const usual = fractions.map((f) => Math.floor(span * f))
+    const extra = lines[+vertical]
+    for (const cross of new Set([...usual.slice(0, 3), ...extra, ...usual.slice(3)])) {
+      if (cross >= span) continue
       let dark = 255,
         light = 0
       for (
@@ -117,7 +146,7 @@ function sharpened(gray, bits, threshold, radius) {
   for (let i = 0; i < gray.length; i++) {
     const v = gray[i]
     const next = v + (2 * v - (gray[i - radius] ?? v) - (gray[i + radius] ?? v)) * 0.72
-    if ((next < threshold) !== (prev < threshold)) edges++
+    if (next < threshold !== prev < threshold) edges++
     for (let k = 0; k < 4; k++) {
       if (prev + ((next - prev) * k) / 4 < threshold) bits.set(i * 4 + k)
     }
