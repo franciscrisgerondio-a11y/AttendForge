@@ -1,3 +1,13 @@
+AttendForge 2.3.4 • Live barcode positioning and speed
+Offline Chromium tests with simulated video and private local WebP fixtures. No physical phone, camera autofocus, network sync delay or production deployment included in the timing.
+tests/scan-speed.mjs takes the small and portrait WebP paths in that order. Same canvases and barcode decoder, comparing the previous QR-first path and new live path. Five warmups then 25 paired runs in alternating order. Median frame processing including canvas readback, excluding camera delivery, polling delay and attendance writes.
+Small card on 1280 by 720 frame    27.7 ms to 9.6 ms
+Portrait on 720 by 960 frame      39.1 ms to 7.0 ms
+tests/barcode-photo.mjs --live with --check-framing or --portrait kept 249/252 and 126/126 reads, zero wrong values. All three clipped inputs generated a down prompt and no value. Moving the same image down 64 pixels yielded the correct value at each blur level.
+tests/scan-guidance.mjs simulates a 320 CSS pixel mobile viewport with a live video stream, four edges, tilt, both ends clipped, text, regular stripes, noise, blank frames, recenter, held-card return, camera shutdown and one CSV entry.
+BARCODE_STRESS=1 node --test tests/barcodes.test.js passed. The unchanged barcode decoder read 3305/3650 synthetic positives, skipped 345 and rejected 1750 negatives without wrong matches.
+Guidance is heuristic. A very small fragment or severe blur may provide too few stripes. Present only one code at a time.
+
 AttendForge 2.3.3 • Blurred Code 39 and perspective correction
 Side-by-side Chromium comparison against 2.3.2 on the same generated frames. The first badge improved from 238 to 249 correct reads out of 252 (median 4.9 to 4.5 ms). The red badge improved from 106 to 126 out of 126 (median 1.4 ms in both runs, mean 6.9 to 3.0 ms). Neither produced a wrong ID. Timings cover the barcode decoder only and vary by computer and load.
 Eleven first-card misses involved merged narrow bars at 70% scale. Three rotated images clipped the start of the code. Re-centering those frames without changing scale or blur restored all three. Eighteen red-card misses involved blur at 20–30% scale and two were 20% views tilted 8 degrees. The optional --check-framing test keeps clipped images separate from the re-centered controls.
