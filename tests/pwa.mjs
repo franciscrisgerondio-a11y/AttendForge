@@ -1,3 +1,4 @@
+import QRCode from 'qrcode'
 import { mobile, access } from './interaction.mjs'
 import { build } from 'esbuild'
 import { createServer } from 'node:http'
@@ -35,7 +36,7 @@ const lab = (
         "import {digest} from './src/model.js'",
         "const root=createRoot(document.getElementById('root'))",
         "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
-        "const api=async b=>{const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
+        "const api=async b=>{if(b.action==='scan' && window.reads){window.reads.push(b.value);await new Promise(resolve=>setTimeout(resolve,550))}const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
         "window.layout=(layout,mode,changes={})=>flushSync(()=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>)); window.layout(p.layout,'Light')}",
         'start()',
       ].join('\n'),
@@ -174,13 +175,73 @@ try {
       for (const v of result.violations)
         errors.push(page + ' ' + v.id + ' ' + v.nodes[0].target + ' ' + v.nodes[0].failureSummary)
     }
+    for (const width of [390, 768, 1440]) {
+      await p.setViewportSize({ width, height: 900 })
+      const heights = await p
+        .locator(
+          '.trackerTools > :is(select,.toolTour,.toolSearch),.trackerTools > .toolInbox > summary',
+        )
+        .evaluateAll((items) => items.map((el) => el.getBoundingClientRect().height))
+      console.log(width, heights)
+      assert.equal(heights.length, 4)
+      assert.equal(new Set(heights).size, 1)
+      if (width === 1440 && process.env.HEADER_SHOT)
+        await p.locator('.trackerTools').screenshot({ path: process.env.HEADER_SHOT })
+    }
     await click('Members')
+    async function card(id) {
+      await p.locator('tr').filter({ hasText: id }).getByRole('button', { name: 'QR' }).click()
+      const url = await p.locator('.cards .idbody>img').getAttribute('src')
+      await click('Close')
+      return url
+    }
+    const first = await card('S-118'),
+      second = await card('S-119')
+    const invalid = await QRCode.toDataURL('not-a-member', { width: 480 })
     await p.locator('tr').filter({ hasText: 'S-120' }).getByRole('button', { name: 'QR' }).click()
     const png = await p.locator('.cards .idbody>img').getAttribute('src')
     await click('Close')
     await click('Scanner')
     const respond = (d) => d.accept(d.type() === 'prompt' ? pass : undefined)
 
+    await p.evaluate(() => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 480
+      const qr = new Image()
+      window.showCard = async (src) => {
+        qr.src = src
+        await qr.decode()
+      }
+      window.opens = 0
+      window.reads = []
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: async () => {
+          window.opens++
+          window.synthetic = c.captureStream(12)
+          window.pump = setInterval(() => c.getContext('2d').drawImage(qr, 0, 0, 480, 480), 75)
+          return window.synthetic
+        },
+      })
+    })
+    const showCard = (src) => p.evaluate((src) => window.showCard(src), src)
+    await showCard(first)
+    await click('Start camera')
+    await p.waitForFunction(() => window.reads.length === 1)
+    await showCard(invalid)
+    await p.waitForFunction(() => window.reads.length === 2)
+    await p.evaluate(() => document.querySelector('.captureDesk video').pause())
+    await showCard(second)
+    await p.waitForFunction(() => window.reads.length === 3)
+    await p.waitForTimeout(1100)
+    assert.equal(await p.evaluate(() => window.reads.length), 3)
+    assert.equal(await p.evaluate(() => window.opens), 1)
+    assert.equal(await p.evaluate(() => window.reads[1]), 'not-a-member')
+    assert.notEqual(await p.evaluate(() => window.reads[0]), await p.evaluate(() => window.reads[2]))
+    await click('Stop camera')
+    await p.evaluate(() => clearInterval(window.pump))
+    console.log(
+      'One live camera handled consecutive scans across delayed saves, a rejected QR and playback interruption.',
+    )
     await click('Prepare offline session')
     await p.locator('.afAsk input').fill(pass)
     await click('Continue')
@@ -190,22 +251,16 @@ try {
     await vault(p)
     await p.getByText(/0 pending/).waitFor()
     await ctx.setOffline(true)
-    await p.evaluate(async (src) => {
-      const qr = new Image()
-      qr.src = src
-      await qr.decode()
-      const c = document.createElement('canvas')
-      c.width = 480
-      c.height = 480
-      const draw = () => c.getContext('2d').drawImage(qr, 0, 0, 480, 480)
-      draw()
-      const track = c.captureStream(12)
-      window.synthetic = track
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => track })
-      window.pump = setInterval(draw, 100)
-    }, png)
+    await showCard(invalid)
     await click('Start camera')
+    await p.getByText('Unrecognized QR').waitFor()
+    await showCard(png)
     await p.getByText(/1 pending/).waitFor()
+    await showCard(invalid)
+    await p.getByText('Unrecognized QR').waitFor()
+    await showCard(png)
+    await p.getByText('Already queued.').waitFor()
+    assert.equal(await p.evaluate(() => window.opens), 2)
     await click('Stop camera')
     await p.waitForFunction(() => window.synthetic.getTracks().every((t) => t.readyState === 'ended'))
     await p.evaluate(() => clearInterval(window.pump))
