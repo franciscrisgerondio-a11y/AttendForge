@@ -270,6 +270,7 @@ export class Hub extends DurableObject {
     this.init()
     this.q('INSERT INTO monitor VALUES(?,?,?)', at, kind, status)
     this.q('DELETE FROM monitor WHERE t<?', at - 90 * 86400000)
+    this.usage()
   }
   latest(kind) {
     this.init()
