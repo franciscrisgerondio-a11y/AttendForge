@@ -2422,3 +2422,6 @@ body:has(.editor11) {
   .afSpace .storyLinks button { padding-inline:10px; font-size:13px; }
   .storyLinks span { display:none; }
 }
+@media(min-width:881px) and (max-width:1060px) {
+  .afWelcome > div:first-child { background:radial-gradient(closest-side,#072d29aa,transparent); }
+}
