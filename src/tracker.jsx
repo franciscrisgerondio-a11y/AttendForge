@@ -1,4 +1,4 @@
-import { QrMail } from './QrMail.jsx'
+import { SharePass } from './pass-portal.jsx'
 import { validAddress } from './recipient.js'
 import { TrendChart } from './TrendChart.jsx'
 import { Emblem, Reel } from './Reel.jsx'
@@ -1096,7 +1096,7 @@ export function Tracker({
               <Printer /> {tr('Print cards')}
             </button>
           )}
-          {mailOwner && <QrMail students={students} p={p} email={state.email} api={api} />}
+          {mailOwner && <SharePass students={students} p={p} api={api} />}
         </div>
         {!grouped && owner && (
           <small>
