@@ -377,13 +377,67 @@ export function Meter({ api, p, state, cache }) {
   const utc = () => new Date().toISOString().slice(0, 10)
   useEffect(() => {
     let done = false,
-      timer
-    function poll(force = false, details = false) {
+      timer,
+      channel
+    const scope = state.healthScope
+    // Only active signed-in peers with a matching tracker and role can reuse a summary.
+    if (scope && navigator.locks && window.BroadcastChannel) {
+      try {
+        channel = new BroadcastChannel('af-health-' + scope)
+      } catch {}
+    }
+    const fresh = () => cache.data && cache.day === utc() && !cache.error && Date.now() - cache.at < 60000
+    if (channel)
+      channel.onmessage = ({ data }) => {
+        if (data === 'ask' && fresh() && !cache.offline) {
+          const { current, caps, sharedHigh, maintenance, scanSample, admin } = cache.data
+          channel.postMessage({
+            at: cache.at,
+            value: { current, caps, sharedHigh, maintenance, scanSample, admin },
+          })
+        }
+      }
+    async function read(force, details, provider) {
+      const fetchSummary = async () => ({
+        value: await api({ action: 'usage', summary: !details, ...(provider ? { provider: true } : {}) }),
+        at: Date.now(),
+      })
+      if (force || !channel || cache.error) return fetchSummary()
+      return navigator.locks.request('af-health-' + scope, async () => {
+        if (done || document.hidden) return null
+        const peer = await new Promise((resolve) => {
+          const end = (result) => {
+            clearTimeout(timeout)
+            channel.removeEventListener('message', receive)
+            resolve(result)
+          }
+          const receive = ({ data }) => {
+            if (data?.value?.current?.day === utc() && Date.now() >= data.at && Date.now() - data.at < 60000)
+              end(data)
+          }
+          const timeout = setTimeout(() => end(null), 100)
+          channel.addEventListener('message', receive)
+          channel.postMessage('ask')
+        })
+        if (done) return null
+        return peer || fetchSummary()
+      })
+    }
+    function poll(force = false, details = false, provider = false) {
       if (done) return
       clearTimeout(timer)
       const day = utc()
       if (cache.day !== day)
-        Object.assign(cache, { day, data: null, at: 0, error: '', flight: null, next: 0 })
+        Object.assign(cache, {
+          day,
+          data: null,
+          at: 0,
+          error: '',
+          flight: null,
+          next: 0,
+          history: null,
+          provider: null,
+        })
       cache.offline = !navigator.onLine
       if (
         !document.hidden &&
@@ -393,23 +447,28 @@ export function Meter({ api, p, state, cache }) {
         (force || Date.now() - cache.at >= 60000)
       ) {
         cache.next = Date.now() + 4000
-        const full = details || !!cache.data?.usage
-        const task = Promise.resolve()
-          .then(() => api({ action: 'usage', summary: !full }))
-          .then((v) => {
-            if (day !== utc() || cache.flight !== task) return
-            if (!v.current || v.current.day !== day)
-              throw Error('Check the date on this device and refresh.')
+        const task = read(force, details, provider)
+          .then((result) => {
+            if (!result || day !== utc() || cache.flight !== task) return
+            const { value: v, at } = result
+            if (v.current?.day !== day) throw Error('Check the date on this device and refresh.')
+            if (details && v.usage) cache.history = { usage: v.usage, samples: v.samples }
+            if (!v.admin) cache.provider = null
+            else if (v.provider) cache.provider = v.provider
             cache.data = v
-            cache.at = Date.now()
+            cache.at = at
             cache.error = ''
           })
           .catch((e) => {
             if (cache.flight !== task) return
             cache.error = e.message || 'Refresh failed.'
             cache.next = Date.now() + 5000
-            if (/restricted|revoked|sign in|paused|resume publishing/i.test(cache.error))
-              cache.data = null
+            if (
+              /restricted|revoked|sign in|paused|resume publishing|no active assignment|unavailable|permission/i.test(
+                cache.error,
+              )
+            )
+              cache.data = cache.history = cache.provider = null
           })
           .finally(() => {
             if (cache.flight === task) cache.flight = null
@@ -419,13 +478,13 @@ export function Meter({ api, p, state, cache }) {
       redraw()
       if (cache.flight) cache.flight.then(() => poll())
       else if (!document.hidden) {
-        const now = Date.now()
-        const midnight = Date.parse(day) + 86400000
+        const now = Date.now(),
+          midnight = Date.parse(day) + 86400000
         const next = cache.offline ? midnight : cache.next > now ? cache.next : cache.at + 60000
         timer = setTimeout(() => poll(), Math.max(50, Math.min(next, midnight) - now))
       }
     }
-    refresh.current = (details = false) => poll(true, details)
+    refresh.current = (details = false, provider = false) => poll(true, details, provider)
     const resume = () => poll()
     const events = ['visibilitychange', 'online', 'offline']
     for (const event of events) window.addEventListener(event, resume)
@@ -433,109 +492,134 @@ export function Meter({ api, p, state, cache }) {
     return () => {
       done = true
       clearTimeout(timer)
+      channel?.close()
       for (const event of events) window.removeEventListener(event, resume)
     }
-  }, [api, cache])
+  }, [api, cache, state.healthScope])
   const snapshot = cache.day === utc() ? cache.data : null
   const stats = snapshot?.current,
-    samples = snapshot?.samples || []
-  const recent = (snapshot?.usage || []).filter((row) => row.day !== stats?.day)
+    caps = snapshot?.caps || state.caps || quota
+  const samples = cache.history?.samples || []
+  const recent = (cache.history?.usage || []).filter((row) => row.day !== stats?.day)
   const err = cache.offline ? 'Offline. Reconnect to refresh.' : cache.error
   const waiting = !!cache.flight || cache.offline || Date.now() < cache.next
+  const sample = snapshot?.scanSample
+  const remaining = stats ? Math.max(0, caps.writes - stats.writes) : 0
+  const peak = stats ? Math.max(...Object.keys(metricNames).map((k) => (100 * stats[k]) / caps[k])) : 0
+  const cost = sample?.count >= 10 && sample.writes ? sample.writes / sample.count : 0
   return (
     <>
-      <h3>Free tier usage · tracker only</h3>
-      <div className="row between">
-        <small role="status">
-          {stats ? 'Updated ' + new Date(cache.at).toLocaleTimeString() : 'Estimated tracker activity'}
-          {cache.flight
-            ? ' · Updating…'
-            : stats && Date.now() - cache.at >= 60000
-              ? ' · Out of date'
-              : ''}
-        </small>
-        <button disabled={waiting} onClick={() => refresh.current()}>
-          Refresh
-        </button>
-      </div>
-      {stats?.legacy && (
-        <small>
-          Includes unused allowances reserved before this upgrade. They expire at the daily reset.
-        </small>
-      )}
-      {stats?.resumed && (
-        <small>Restored from the last saved totals. Recent read-only activity may be missing.</small>
-      )}
-      {stats && state.caps?.writes && p.hosted && (
-        <div className="card stack" role="status">
-          <strong>
-            {stats.writes >= state.caps?.writes * 0.85
-              ? 'Prioritize pending attendance'
-              : 'Today’s attendance capacity'}
-          </strong>
-          <span>
-            About {Math.max(0, Math.floor((state.caps.writes - stats.writes) / 6)).toLocaleString()} more
-            standard scans by write budget alone. Imports, other trackers and account limits can reduce
-            this estimate.
-          </span>
-          <small>
-            Daily reset at{' '}
-            {new Date(Date.parse(stats.day + 'T00:00:00Z') + 86400000).toLocaleTimeString([], {
-              hour: 'numeric',
-              minute: '2-digit',
-            })}{' '}
-            local time. Storage carries over.
-          </small>
-        </div>
-      )}
-      {stats &&
-        (snapshot.usage ? (
-          <Forecast stats={stats} samples={samples} caps={state.caps || quota} recent={recent} />
-        ) : (
-          <button
-            disabled={!!cache.flight || cache.offline || (!!cache.error && waiting)}
-            onClick={() => refresh.current(true)}
-          >
-            Load history and forecast
+      <section className="afHealth">
+        <div className="row between">
+          <div>
+            <h3>Tracker usage</h3>
+            <small role="status">
+              {stats ? 'Updated ' + new Date(cache.at).toLocaleTimeString() : 'Estimated tracker activity'}
+              {cache.flight
+                ? ' · Updating…'
+                : stats && (err || Date.now() - cache.at >= 60000)
+                  ? ' · Cached'
+                  : ''}
+            </small>
+          </div>
+          <button disabled={waiting} onClick={() => refresh.current()}>
+            Refresh
           </button>
-        ))}
-      {stats ? (
-        Object.entries(state.caps || quota).map(([k, max]) => {
-          const n = stats[k],
-            pc = (n / max) * 100
-          return (
-            <div className={'meter ' + (pc >= p.warning ? 'high' : '')} key={k}>
-              <div className="row between">
-                <strong>
-                  {
-                    {
-                      requests: 'Tracker requests',
-                      reads: 'SQL rows read',
-                      writes: 'SQL rows written',
-                      bytes: 'Database bytes',
-                    }[k]
-                  }
-                </strong>
-                <span>{pc.toFixed(2)}%</span>
+        </div>
+        {stats ? (
+          <>
+            <div className={'afBalance ' + (peak >= 85 ? 'afLimit' : '')}>
+              <div className="afLine">
+                <strong>{err ? 'Cached estimate' : level(peak)}</strong>
+                <small>
+                  Daily reset ·{' '}
+                  {new Date(Date.parse(stats.day) + 86400000).toLocaleTimeString([], {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}{' '}
+                  local
+                </small>
               </div>
-              <progress value={n} max={max} aria-label={k} />
-              <small>
-                {n.toLocaleString()} of {max.toLocaleString()}
-                {pc >= p.warning ? ' · Warning threshold exceeded' : ''}
-              </small>
+              <Resource name="writes" amount={stats.writes} limit={caps.writes} warning={p.warning} />
+              {peak >= 85 && (
+                <strong>Prioritize pending attendance. Sync before starting large imports.</strong>
+              )}
+              {p.hosted && (
+                <small>
+                  {cost
+                    ? 'About ' +
+                      Math.floor(remaining / cost).toLocaleString() +
+                      ' more attendance entries at the average of the last ' +
+                      sample.count +
+                      ' successful entries.'
+                    : 'Planning estimate · ' +
+                      Math.floor(remaining / 6).toLocaleString() +
+                      ' standard scans at six writes each. Waiting for 10 measured entries.'}{' '}
+                  Based on writes alone. Other activity can reduce capacity.
+                </small>
+              )}
             </div>
-          )
-        })
-      ) : (
-        <small>{err || 'Loading usage…'}</small>
-      )}
-      <small>
-        Estimated activity across staff and maintenance, updated every minute while visible. Tracker
-        requests count operations, not individual SQL queries. Daily counters reset at 00:00 UTC (8 AM
-        Philippine time). Storage persists. Check the Cloudflare and Firebase consoles for shared limits,
-        retries, other requests, CPU and bandwidth.
-      </small>
-      {err && stats && <p role="alert">Usage may be out of date. {err}</p>}
+            {snapshot.sharedHigh && (
+              <p role="status">
+                Shared write reservations have reached 85% or more. These are allocations across trackers, not
+                actual usage.
+              </p>
+            )}
+            <div className="afResources">
+              {['reads', 'requests', 'bytes'].map((k) => (
+                <Resource key={k} name={k} amount={stats[k]} limit={caps[k]} warning={p.warning} />
+              ))}
+            </div>
+            {stats.legacy && (
+              <small>
+                Includes unused allowances reserved before this upgrade. They expire at the daily reset.
+              </small>
+            )}
+            {stats.resumed && (
+              <small>Restored from saved totals. Recent read-only activity may be missing.</small>
+            )}
+            {err && <p role="alert">Usage may be out of date. {err}</p>}
+            <details>
+              <summary>How usage is measured</summary>
+              <p>
+                These are tracker estimates, including staff and maintenance. SQL counts use database cursor
+                measurements. Requests count tracker operations. Cloudflare also measures directory activity,
+                retries and other services separately. Daily usage resets at 00:00 UTC (8 AM Philippine time).
+                Storage carries over.
+              </p>
+              {snapshot.maintenance && (
+                <p>
+                  Scheduled maintenance · {snapshot.maintenance.writes.toLocaleString()} writes observed today
+                  since this tracker last started. Included above.
+                </p>
+              )}
+              <p>
+                Summary refreshes every minute while visible. History loads on demand. Check the operator’s
+                Cloudflare account for provider totals.
+              </p>
+            </details>
+            {cache.history ? (
+              <Forecast stats={stats} samples={samples} caps={caps} recent={recent} />
+            ) : (
+              <button
+                disabled={!!cache.flight || cache.offline || (!!cache.error && waiting)}
+                onClick={() => refresh.current(true)}
+              >
+                Load history and forecast
+              </button>
+            )}
+            {snapshot.admin && (
+              <AccountMetrics
+                report={cache.provider}
+                load={() => refresh.current(false, true)}
+                waiting={waiting}
+              />
+            )}
+          </>
+        ) : (
+          <small>{err || 'Loading usage…'}</small>
+        )}
+      </section>
       {recent.length > 0 && (
         <details>
           <summary>Previous days of activity</summary>
@@ -574,8 +658,8 @@ export function Meter({ api, p, state, cache }) {
       </p>
       {state.recovery?.length > 0 && (
         <small>
-          Latest {new Date(state.recovery[0].t).toLocaleString()} · See the operator guide for
-          point-in-time recovery.
+          Latest {new Date(state.recovery[0].t).toLocaleString()} · See the operator guide for point-in-time
+          recovery.
         </small>
       )}
       {state.role.id === 'owner' && state.recovery?.length > 0 && (
@@ -583,9 +667,9 @@ export function Meter({ api, p, state, cache }) {
           <summary>Recover the cloud database</summary>
           <div className="stack">
             <div className="note warn">
-              Recovery replaces the database, including staff, sessions and audit history. Stop scanning,
-              sync all devices, close sessions and download a new encrypted backup. Keep everyone signed
-              out during recovery.
+              Recovery replaces the database, including staff, sessions and audit history. Stop scanning, sync
+              all devices, close sessions and download a new encrypted backup. Keep everyone signed out during
+              recovery.
             </div>
             <Field
               label="Recovery point"
@@ -602,9 +686,9 @@ export function Meter({ api, p, state, cache }) {
             {selected && (
               <>
                 <p>
-                  Ask the Cloudflare administrator to run <code>node setup.mjs --allow-recovery</code> in
-                  the deployed folder and authorize point <strong>{selected}</strong>. The permit expires
-                  after ten minutes. Sign in again if prompted.
+                  Ask the Cloudflare administrator to run <code>node setup.mjs --allow-recovery</code> in the
+                  deployed folder and authorize point <strong>{selected}</strong>. The permit expires after
+                  ten minutes. Sign in again if prompted.
                 </p>
                 <button
                   className="danger"
