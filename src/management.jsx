@@ -410,6 +410,28 @@ export function Meter({ api, p, state }) {
   return (
     <>
       <h3>Free tier usage · tracker only</h3>
+      {stats && state.caps?.writes && p.hosted && (
+        <div className="card stack" role="status">
+          <strong>
+            {stats.writes >= state.caps?.writes * 0.85
+              ? 'Prioritize pending attendance'
+              : 'Today’s attendance capacity'}
+          </strong>
+          <span>
+            About {Math.max(0, Math.floor((state.caps.writes - stats.writes) / 6)).toLocaleString()} more
+            standard scans by write budget alone. Imports, other trackers and account limits can reduce
+            this estimate.
+          </span>
+          <small>
+            Daily reset at{' '}
+            {new Date(Date.parse(stats.day + 'T00:00:00Z') + 86400000).toLocaleTimeString([], {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}{' '}
+            local time. Storage carries over.
+          </small>
+        </div>
+      )}
       <Forecast stats={stats} samples={samples} caps={state.caps || quota} recent={recent} />
       {stats ? (
         Object.entries(state.caps || quota).map(([k, max]) => {
