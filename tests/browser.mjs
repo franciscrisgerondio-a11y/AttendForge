@@ -3,7 +3,11 @@ import { chromium, firefox, webkit } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL as localURL } from 'node:url'
+const pathToFileURL = (path) =>
+  process.env.AF_FIXTURE
+    ? { href: 'http://localhost/' + (path.endsWith('site.html') ? 'site.html' : 'AttendForge.html') }
+    : localURL(path)
 import fs from 'node:fs'
 import JSZip from 'jszip'
 const b =
@@ -16,11 +20,15 @@ const ctx = await b.newContext({ viewport: { width: 1420, height: 920 }, offline
 const p = await ctx.newPage()
 const errors = []
 p.on('pageerror', (e) => errors.push(e))
-p.setDefaultTimeout(6000)
+p.setDefaultTimeout(process.env.AF_FIXTURE ? 24000 : 6000)
 const click = (s, root = p) => root.getByRole('button', { name: s, exact: true }).first().click()
 const field = (s, v) => p.getByLabel(s, { exact: true }).first().fill(v)
 const zipPath = process.env.AF_ZIP || 'smoke.zip'
 try {
+  if (process.env.AF_FIXTURE)
+    await p.route('http://localhost/AttendForge.html', (r) =>
+      r.fulfill({ contentType: 'text/html', path: 'AttendForge.html' }),
+    )
   await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
   await p.getByText('Attendance trend').waitFor()
   await field('Institution', 'Luna Academy')
