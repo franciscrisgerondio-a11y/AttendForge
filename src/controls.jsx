@@ -1,25 +1,45 @@
 import React, { useRef, useState, useEffect } from 'react'
 import { Sun, Moon, Menu, X } from 'lucide-react'
-export function useMode(p, preview) {
-  const key = 'af-color-' + (p.id || p.title)
-  const read = () => {
-    try {
-      return !preview && localStorage.getItem(key)
-    } catch {
-      return null
-    }
+// Keep mode-specific screen overrides and the shared image together.
+export function inMode(p, mode) {
+  if (mode === p.mode) return p
+  return {
+    ...p,
+    mode,
+    appearance: p.alternate ? { ...p.alternate, image: p.appearance?.image } : undefined,
+    alternate: p.appearance,
   }
-  const [override, set] = useState(read)
-  useEffect(() => set(read()), [key, preview])
-  const mode = ['Dark', 'Light'].includes(override) ? override : p.mode
+}
+
+function modeKey(p) {
+  return 'af-color-' + (p.id || p.title)
+}
+
+export function savedMode(p) {
+  try {
+    const value = localStorage.getItem(modeKey(p))
+    if (value === 'Light' || value === 'Dark') return value
+  } catch {}
+  return p.mode
+}
+
+export function useMode(p, preview, controlled) {
+  const key = modeKey(p)
+  const base = React.useMemo(
+    () => (preview || controlled ? p.mode : savedMode(p)),
+    [key, preview, p.mode, !!controlled],
+  )
+  const [choice, set] = useState(null)
+  const mode = choice?.key === key && choice.base === base ? choice.mode : base
+  useEffect(() => set(null), [key, preview, base])
   function toggle() {
     const next = mode === 'Dark' ? 'Light' : 'Dark'
-    set(next)
+    set({ key, base, mode: next })
     try {
       if (!preview) localStorage.setItem(key, next)
     } catch {}
   }
-  return [mode, toggle]
+  return controlled || [mode, toggle]
 }
 export function Mode({ mode, toggle }) {
   const night = mode === 'Dark'
