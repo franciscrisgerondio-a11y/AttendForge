@@ -1,5 +1,6 @@
 @font-face {
   font-family: Inter;
+  font-display: swap;
   font-style: normal;
   font-weight: 100 900;
   src: url(data:font/woff2;base64,FONT_DATA) format('woff2');
@@ -2763,4 +2764,34 @@ dialog:has(.searchPanel) {
 .groupTools[open] {
   flex-basis: 100%;
   width: 100%;
+}
+
+/* Shared UI metrics. Tracker palettes remain scoped to their theme. */
+:root {
+  --af-unit: 4px;
+  --af-control: 44px;
+  --af-surface: #f5f8f6;
+  --af-forest: #103d35;
+  --af-jade: #006856;
+  --af-gold: #ffcf6e;
+  --af-edge: #d6e2dd;
+  --af-elevation: 0 8px 24px #123c3010;
+}
+:where(button,a,input,select,summary,.btn) { touch-action: manipulation; }
+:where(button,a,input,select,textarea,summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+:where(h1,h2,h3) { text-wrap: balance; overflow-wrap: anywhere; }
+:where(.stats,.chart,td,.afMeter) { font-variant-numeric: tabular-nums; }
+:where(.builder,.editor11,.afSpace) :is(button.primary,button.afMain) {
+  min-height: var(--af-control);
+  font-weight: 680;
+}
+.builder { --accent: var(--af-jade); --line: var(--af-edge); }
+.builder .wizard h2 { letter-spacing: -.03em; }
+@media (max-width: 760px) {
+  :is(.afSpace,.builder,.editor11) input:not([type=checkbox],[type=radio],[type=range],[type=color]),
+  :is(.afSpace,.builder,.editor11) textarea { font-size: 16px; }
+  .afDrawer { overscroll-behavior: contain; }
 }
