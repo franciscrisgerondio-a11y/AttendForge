@@ -236,13 +236,13 @@ export function RecoveryPanel({ api, state, connection, reload, hosted, copies, 
       <h3>Backup and recovery</h3>
       <strong>Encrypted attendance backup</strong>
       <small>
-        Last request · {requested ? new Date(requested).toLocaleString() : 'None recorded'} · A request alone
-        does not verify a saved file.
+        Last request · {requested ? new Date(requested).toLocaleString() : 'None recorded'} · A request
+        alone does not verify a saved file.
       </small>
       <p>
-        Keep the .afbackup file and passphrase separately. It includes attendance, member credentials, staff
-        roles and history. Keep your design project and deployment settings separately. Local .afquick files
-        open in Local attendance.
+        Keep the .afbackup file and passphrase separately. It includes attendance, member credentials,
+        staff roles and history. Keep your design project and deployment settings separately. Local
+        .afquick files open in Local attendance.
       </p>
       {blocked && (
         <p role="status">
