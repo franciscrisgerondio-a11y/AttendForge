@@ -2414,3 +2414,7 @@ body:has(.editor11) {
 .sessionStory .storyRail i { background:var(--sun); }
 .afSpace .storyLinks button:hover { background:var(--deep); color:white; }
 .afSpace .storyEnd button:hover { background:white; }
+@media(prefers-reduced-motion:no-preference){
+  .afSpace :is(.storyEnd,.storyLinks) button { transition:transform .18s cubic-bezier(.22,.8,.34,1.4),background-color .18s; }
+  .afSpace :is(.storyEnd,.storyLinks) button:active { transform:scale(.96); }
+}
