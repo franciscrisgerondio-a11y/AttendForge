@@ -2535,3 +2535,18 @@ body:has(.editor11) {
 .catalogLaunch span { margin-left:auto; font-variant-numeric:tabular-nums; color:#c5f3df }
 .startDesign { display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)) }
 .startDesign button:first-child { grid-column:1/-1 }
+dialog.templateDialog { padding-top:0; scroll-padding-top:84px }
+dialog.templateDialog .modalhead {
+  margin: 0 0 16px;
+  top: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.templateDialog .catalogTools > * { min-width:0; width:100% }
+.templateDialog .catalogTile .row { flex-wrap:wrap }
+.templateDialog .catalogTile button { min-height:44px }
+.templateDialog .catalogTile .row:last-child button { padding-inline:7px }
+@media(max-width:520px) {
+  dialog.templateDialog { width:calc(100vw - 16px);padding-inline:14px }
+  .templateDialog .modalhead h2 {font-size:18px}
+}
