@@ -1612,17 +1612,37 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
                     const file = form.get('backup')
                     check(file?.size, 'Choose a backup first.')
                     const copy = await fromBackup(file, key)
-                    if (seed) {
-                      check(
-                        doc &&
-                          (await askUser.confirm(
-                            'Replace the current local records and settings with this backup?',
-                          )),
-                        'Open your tracker first.',
-                      )
-                      await change((d) => ({ ...copy, uid: d.uid, rev: d.rev }), pass || key)
-                      close()
-                    } else load(await write(copy, key), key)
+                    const notice = seed
+                      ? 'This will replace the open local tracker, including its settings and design.'
+                      : 'A separate copy will be created. Existing trackers stay unchanged.'
+                    if (
+                      !(await askUser.confirm(
+                        'Verified Quick backup · ' +
+                          copy.options.title +
+                          ' · ' +
+                          copy.people.length +
+                          ' members · ' +
+                          copy.records.length +
+                          ' records. ' +
+                          notice +
+                          ' Cancel to finish verification without restoring.',
+                      ))
+                    )
+                      return
+                    const password = seed ? pass || key : key
+                    if (seed) check(doc, 'Open your tracker first.')
+                    const restored = seed
+                      ? await change((d) => ({ ...copy, uid: d.uid, rev: d.rev }), password)
+                      : await write(copy, password)
+                    const stored = await unlock(await read(restored.uid), password)
+                    check(
+                      stored &&
+                        stored.rev === restored.rev &&
+                        JSON.stringify(stored.people) === JSON.stringify(copy.people) &&
+                        JSON.stringify(stored.records) === JSON.stringify(copy.records),
+                      'Could not verify the restored tracker. Reopen and check the records before trying again.',
+                    )
+                    load(stored, password)
                   },
                   (e) =>
                     E(e.name === 'OperationError' ? 'Incorrect password or damaged backup.' : e.message),
@@ -1674,7 +1694,7 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
                   ? 'Unlock'
                   : modal.type === 'Application lock'
                     ? 'Apply lock settings'
-                    : 'Restore'}
+                    : 'Preview restore'}
               </button>
             </form>
           )}
