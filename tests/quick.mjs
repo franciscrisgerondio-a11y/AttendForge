@@ -27,8 +27,7 @@ const click = async (name, root = p) => {
       'Settings',
       'Scan',
       'Records',
-      'People',
-      'Students',
+      'Members',
       'Overview',
       'Scanner',
       'Sessions',
@@ -120,6 +119,7 @@ try {
   await click('Iris')
   assert.equal(await p.getByLabel('QR pattern').inputValue(), 'Dots')
   await click('Apply design')
+  await p.locator('.quickBoard').waitFor()
   await click('Settings')
   await click('Set application lock')
   await fill('Password', 'this is a test pass')

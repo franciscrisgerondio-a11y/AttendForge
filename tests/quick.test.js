@@ -138,3 +138,37 @@ test('Owner-only import preserves local credentials and check-in timestamps', ()
   assert.throws(() => call('scan', { value: p.qr, event: id() }), /Already/)
   assert.throws(() => call('quickMigration', b))
 })
+test('member CSV defaults fill missing groups, keeping explicit and existing assignments', () => {
+  const previous = participant({ name: 'Alex', id: '001', group: 'Gold' })
+  const roster = parseRoster('Member ID,Member Name\n001,Alex\n002,Jo')
+  const { changes } = planImport(roster, [previous], 'Update', 'Blue')
+  assert.deepEqual(
+    changes.map((x) => x.group),
+    ['Gold', 'Blue'],
+  )
+  assert.equal(changes[0].qr, previous.qr)
+  assert.equal(planImport(roster, []).changes[0].group, '')
+  assert.equal(
+    planImport(parseRoster('Name,Group\nAlex,Gold'), [], 'Skip', 'Blue').changes[0].group,
+    'Gold',
+  )
+})
+test('self-hosted optional groups persist through edits without replacing member IDs or passes', () => {
+  const { call } = server()
+  call('import', { rows: [{ id: '001', name: 'Alex', g: 'Everyone' }] })
+  const old = call('state').students[0]
+  for (const name of ['Gold', 'Blue']) call('addGroup', { name })
+  call('setDefaultGroup', { g: 'Blue' })
+  assert.equal(call('state').defaultGroup, 'Blue')
+  assert.equal(call('state').students[0].g, 'Everyone')
+  const move = { kind: 'edit', group: 'Gold', items: [old] }
+  call('bulkRoster', move)
+  assert.throws(() => call('bulkRoster', move), /Roster changed/)
+  call('renameGroup', { previous: 'Blue', name: 'Green' })
+  assert.equal(call('state').defaultGroup, 'Green')
+  call('deleteGroup', { previous: 'Green' })
+  const state = call('state')
+  assert.equal(state.defaultGroup, 'Everyone')
+  assert.equal(state.students[0].g, 'Gold')
+  assert.equal(state.students[0].qr, old.qr)
+})
