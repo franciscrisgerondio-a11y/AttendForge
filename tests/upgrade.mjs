@@ -138,7 +138,8 @@ try {
     await call({ action: 'accept', tid, code }, 'staff@example.org')
     const session = (await call({ action: 'state', tid })).sessions[0]
     await call({ action: 'scan', value: 'original-card', sid: session.id, event: id(), tid })
-    const hasContacts = /4\.[123]\./.test(process.argv[2])
+    const capabilities = new Set((process.env.AF_CAPABILITIES || 'contacts,portal').split(','))
+    const hasContacts = capabilities.has('contacts')
     let priorKey
     if (hasContacts) {
       const oldRow = (await call({ action: 'state', tid })).students[0]
@@ -151,7 +152,7 @@ try {
         contactEmail: 'pass@example.org',
       })
     }
-    if (/4\.[23]\./.test(process.argv[2])) {
+    if (capabilities.has('portal')) {
       priorKey = (
         await call({
           action: 'managePass',
