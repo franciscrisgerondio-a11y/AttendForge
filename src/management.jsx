@@ -369,6 +369,132 @@ export function Year({ state, send }) {
     </details>
   )
 }
+const metricNames = {
+  writes: 'SQL rows written',
+  reads: 'SQL rows read',
+  requests: 'Tracker requests',
+  bytes: 'Database storage',
+}
+function level(pc) {
+  return pc >= 100
+    ? 'Limit reached'
+    : pc >= 95
+      ? 'Critical'
+      : pc >= 85
+        ? 'High usage'
+        : pc >= 70
+          ? 'Monitor'
+          : 'Within budget'
+}
+function Resource({ name, amount, limit, warning }) {
+  const pc = (amount * 100) / limit
+  const format = (n) =>
+    name === 'bytes'
+      ? (n / 1000000).toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' MB'
+      : n.toLocaleString()
+  return (
+    <div className={'afResource ' + (pc >= 85 || pc >= warning ? 'afLimit' : '')}>
+      <div>
+        <strong>{metricNames[name]}</strong>
+        <span>{pc.toFixed(2)}%</span>
+      </div>
+      <progress value={Math.min(amount, limit)} max={limit} aria-label={metricNames[name]} />
+      <div>
+        <small title={amount.toLocaleString() + ' of ' + limit.toLocaleString()}>
+          {format(amount)} of {format(limit)}
+        </small>
+        <small>
+          {format(Math.abs(limit - amount))} {amount > limit ? 'over' : 'left'}
+        </small>
+      </div>
+      {pc >= 70 && <small>{level(pc)}</small>}
+      {pc >= warning && <small>Warning threshold exceeded</small>}
+    </div>
+  )
+}
+function AccountMetrics({ report, load, waiting }) {
+  const [ref, set] = useState({})
+  return (
+    <details className="afAccount">
+      <summary>Cloudflare account · administrator</summary>
+      <p>
+        Compare account totals only with an independent record covering the same Durable Objects and UTC
+        period. Tracker totals cover a smaller scope.
+      </p>
+      <button onClick={load} disabled={waiting}>
+        Check account metrics
+      </button>
+      {report?.unavailable && (
+        <p role="status">
+          Provider unavailable. Check the analytics permissions and configuration. Any previous results below
+          are stale.
+        </p>
+      )}
+      {report?.directory && (
+        <p>
+          Directory activity since {new Date(report.directory.since).toLocaleString()} ·{' '}
+          {report.directory.reads.toLocaleString()} SQL reads and {report.directory.writes.toLocaleString()}{' '}
+          writes. About {(report.directory.admissions + report.directory.routes).toLocaleString()} admission
+          and routing calls. Other RPCs, alarms, retries and sockets are outside this estimate. These samples
+          reset on directory restart.
+        </p>
+      )}
+      {report?.metrics && (
+        <>
+          <p>
+            Sampled {new Date(report.at).toUTCString()}. Analytics can lag or use sampling. Account requests
+            are an estimate. Storage is the reported peak.
+          </p>
+          {['Partial day', 'Previous UTC day'].map((period, i) => (
+            <details key={period}>
+              <summary>
+                {period} · {new Date(report.at - i * 86400000).toISOString().slice(0, 10)}
+              </summary>
+              {Object.entries(report.metrics).map(([k, pair]) => {
+                const n = pair[i],
+                  key = report.at + '-' + i + k,
+                  label =
+                    k === 'requests'
+                      ? 'Durable Object requests'
+                      : k === 'bytes'
+                        ? 'Peak storage (bytes)'
+                        : metricNames[k]
+                const entered = ref[key] ?? ''
+                const compare = entered !== '' && Number.isSafeInteger(+entered) && +entered >= 0
+                return (
+                  <div className="stack afResource" key={key}>
+                    <strong>
+                      {label} · {n == null ? 'Unavailable' : n.toLocaleString()}
+                    </strong>
+                    {n != null && (
+                      <>
+                        <label>
+                          Matching account total
+                          <input
+                            type="number"
+                            min="0"
+                            value={entered}
+                            onChange={(e) => set({ ...ref, [key]: e.target.value })}
+                          />
+                        </label>
+                        {compare && (
+                          <small>
+                            Provider minus reference · {(n - entered).toLocaleString()}{' '}
+                            {+entered > 0 ? '(' + (((n - entered) * 100) / entered).toFixed(2) + '%)' : ''}
+                          </small>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )
+              })}
+            </details>
+          ))}
+        </>
+      )}
+    </details>
+  )
+}
 export function Meter({ api, p, state, cache }) {
   const [selected, choose] = useState(''),
     [message, show] = useState('')
