@@ -539,7 +539,8 @@ export function Meter({ api, p, state, cache }) {
         channel = new BroadcastChannel('af-health-' + scope)
       } catch {}
     }
-    const fresh = () => cache.data && cache.day === utc() && !cache.error && Date.now() - cache.at < 60000
+    const fresh = () =>
+      cache.data && cache.day === utc() && !cache.error && Date.now() - cache.at < 60000
     if (channel)
       channel.onmessage = ({ data }) => {
         if (data === 'ask' && fresh() && !cache.offline) {
@@ -552,7 +553,11 @@ export function Meter({ api, p, state, cache }) {
       }
     async function read(force, details, provider) {
       const fetchSummary = async () => ({
-        value: await api({ action: 'usage', summary: !details, ...(provider ? { provider: true } : {}) }),
+        value: await api({
+          action: 'usage',
+          summary: !details,
+          ...(provider ? { provider: true } : {}),
+        }),
         at: Date.now(),
       })
       if (force || !channel || cache.error) return fetchSummary()
@@ -565,7 +570,11 @@ export function Meter({ api, p, state, cache }) {
             resolve(result)
           }
           const receive = ({ data }) => {
-            if (data?.value?.current?.day === utc() && Date.now() >= data.at && Date.now() - data.at < 60000)
+            if (
+              data?.value?.current?.day === utc() &&
+              Date.now() >= data.at &&
+              Date.now() - data.at < 60000
+            )
               end(data)
           }
           const timeout = setTimeout(() => end(null), 100)
@@ -667,7 +676,9 @@ export function Meter({ api, p, state, cache }) {
           <div>
             <h3>Tracker usage</h3>
             <small role="status">
-              {stats ? 'Updated ' + new Date(cache.at).toLocaleTimeString() : 'Estimated tracker activity'}
+              {stats
+                ? 'Updated ' + new Date(cache.at).toLocaleTimeString()
+                : 'Estimated tracker activity'}
               {cache.flight
                 ? ' · Updating…'
                 : stats && (err || Date.now() - cache.at >= 60000)
@@ -714,8 +725,8 @@ export function Meter({ api, p, state, cache }) {
             </div>
             {snapshot.sharedHigh && (
               <p role="status">
-                Shared write reservations have reached 85% or more. These are allocations across trackers, not
-                actual usage.
+                Shared write reservations have reached 85% or more. These are allocations across
+                trackers, not actual usage.
               </p>
             )}
             <div className="afResources">
@@ -735,20 +746,20 @@ export function Meter({ api, p, state, cache }) {
             <details>
               <summary>How usage is measured</summary>
               <p>
-                These are tracker estimates, including staff and maintenance. SQL counts use database cursor
-                measurements. Requests count tracker operations. Cloudflare also measures directory activity,
-                retries and other services separately. Daily usage resets at 00:00 UTC (8 AM Philippine time).
-                Storage carries over.
+                These are tracker estimates, including staff and maintenance. SQL counts use database
+                cursor measurements. Requests count tracker operations. Cloudflare also measures
+                directory activity, retries and other services separately. Daily usage resets at 00:00
+                UTC (8 AM Philippine time). Storage carries over.
               </p>
               {snapshot.maintenance && (
                 <p>
-                  Scheduled maintenance · {snapshot.maintenance.writes.toLocaleString()} writes observed today
-                  since this tracker last started. Included above.
+                  Scheduled maintenance · {snapshot.maintenance.writes.toLocaleString()} writes observed
+                  today since this tracker last started. Included above.
                 </p>
               )}
               <p>
-                Summary refreshes every minute while visible. History loads on demand. Check the operator’s
-                Cloudflare account for provider totals.
+                Summary refreshes every minute while visible. History loads on demand. Check the
+                operator’s Cloudflare account for provider totals.
               </p>
             </details>
             {cache.history ? (
@@ -763,6 +774,7 @@ export function Meter({ api, p, state, cache }) {
             )}
             {snapshot.admin && (
               <AccountMetrics
+                history={cache.history?.usage}
                 report={cache.provider}
                 load={() => refresh.current(false, true)}
                 waiting={waiting}
@@ -811,8 +823,8 @@ export function Meter({ api, p, state, cache }) {
       </p>
       {state.recovery?.length > 0 && (
         <small>
-          Latest {new Date(state.recovery[0].t).toLocaleString()} · See the operator guide for point-in-time
-          recovery.
+          Latest {new Date(state.recovery[0].t).toLocaleString()} · See the operator guide for
+          point-in-time recovery.
         </small>
       )}
       {state.role.id === 'owner' && state.recovery?.length > 0 && (
@@ -820,9 +832,9 @@ export function Meter({ api, p, state, cache }) {
           <summary>Recover the cloud database</summary>
           <div className="stack">
             <div className="note warn">
-              Recovery replaces the database, including staff, sessions and audit history. Stop scanning, sync
-              all devices, close sessions and download a new encrypted backup. Keep everyone signed out during
-              recovery.
+              Recovery replaces the database, including staff, sessions and audit history. Stop scanning,
+              sync all devices, close sessions and download a new encrypted backup. Keep everyone signed
+              out during recovery.
             </div>
             <Field
               label="Recovery point"
@@ -839,9 +851,9 @@ export function Meter({ api, p, state, cache }) {
             {selected && (
               <>
                 <p>
-                  Ask the Cloudflare administrator to run <code>node setup.mjs --allow-recovery</code> in the
-                  deployed folder and authorize point <strong>{selected}</strong>. The permit expires after
-                  ten minutes. Sign in again if prompted.
+                  Ask the Cloudflare administrator to run <code>node setup.mjs --allow-recovery</code> in
+                  the deployed folder and authorize point <strong>{selected}</strong>. The permit expires
+                  after ten minutes. Sign in again if prompted.
                 </p>
                 <button
                   className="danger"
