@@ -62,7 +62,12 @@ export class Hub extends DurableObject {
       this.writes += cursor.rowsWritten
       return data
     }
-    this.get = (k) => getValue(this.q, k)
+    this.q.revision = () => this.revision()
+    this.q.recentLogs = () => this.recentLogs()
+    this.q.archiveLog = (b, i) => this.archiveLog(b, i)
+    this.q.redact = (student) => this.cleanLog(null, student)
+    this.q.expireLog = (before) => this.cleanLog(before)
+    this.get = (k) => (k === 'revision' ? this.revision() : getValue(this.q, k))
     this.set = (k, v) => putValue(this.q, k, v)
     this.one = (...args) => this.q(...args)[0]
   }
