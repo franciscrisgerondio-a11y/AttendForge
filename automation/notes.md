@@ -1,3 +1,5 @@
+In Reports, review the current dates, time zone, filters and sync status. Choose Export report to preview every page. Select individual records for CSV, Excel or Print / PDF, or select totals for grouped CSV. Share report remains separate. In local Records, select the row count to preview your export.
+
 Scanner feedback distinguishes saving, recorded, duplicate, rejected and pending scans. Hold a pass until you see a result. If interrupted, check pending changes and attendance before retrying. Pending scans need synchronization.
 
 My trackers prioritizes Create tracker or Resume. Open More for sorting and display options. Inside a tracker, More groups additional pages permitted by your role. Owners can dismiss the first check-in checklist on this device. Shared trackers skip the session step when daily check-in is ready.
