@@ -62,12 +62,13 @@ function inside(x, y) {
   )
 }
 const dayMs = 86400000
-export function run(q, config, user, b, authorized = false, now = Date.now(), hosted = false) {
+export function run(q, config, user, b, authorized = false, now = Date.now(), hosted = false, changes) {
   config = { ...defaults(), ...config }
   migrate(q, config, now)
   let one = (...args) => q(...args)[0],
     get = (k) => JSON.parse(one('SELECT v FROM system WHERE k=?', k)?.v || 'null'),
-    set = (k, v) => q('INSERT OR REPLACE INTO system VALUES(?,?)', k, JSON.stringify(v))
+    set = (k, v) =>
+      q('INSERT INTO system VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, JSON.stringify(v))
   if (!hosted) config = { ...config, ...(get('groupConfig') || {}) }
   const { uid } = user,
     addr = user.email.toLowerCase(),
@@ -238,7 +239,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     const exp = st && one('SELECT expires FROM profiles WHERE student=?', st.id)?.expires
     check(m && (!exp || exp > now), 'Check your credential and session.')
     const time = today.time + ':' + String(new Date(now).getUTCSeconds()).padStart(2, '0')
-    const r = recordVisit(q, s, st, m, getPolicy(q, config, s), time, { out: gate.out })
+    const r = recordVisit(q, s, st, m, getPolicy(q, config, s), time, { out: gate.out }, hosted)
     q(
       'UPDATE marks SET status=?,arrival=?,departure=?,received=?,device=NULL WHERE sid=? AND student=?',
       r.status,
@@ -283,7 +284,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       'usage',
     ].includes(act)
   )
-    if (act !== 'scan') stamp()
+    if (act !== 'scan' && act !== 'edit') stamp()
   if (
     [
       'roles',
@@ -454,6 +455,17 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         !b.revision || b.revision === get('revision'),
         'Attendance changed during export. Refresh and try again.',
       )
+      if (changes?.ids)
+        return {
+          ...rowsFor(
+            q,
+            '(' + where + ') AND marks.rowid IN (SELECT value FROM json_each(?))',
+            [...args, JSON.stringify(changes.ids)],
+            b,
+            config,
+          ),
+          revision: get('revision'),
+        }
       return { ...rowsFor(q, where, args, b, config), revision: get('revision') }
     }
     case 'usage':
@@ -852,12 +864,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         const code = str(s.id, 50)
         check(!one('SELECT id FROM students WHERE id=?', code), 'Duplicate ID ' + code)
         q('INSERT INTO students VALUES(?,?,?,?,1)', code, str(s.name), group(s.g), credential(s.issued))
-        q(
-          'INSERT INTO profiles VALUES(?,?,?)',
-          code,
-          JSON.stringify(details(config.fields, s.extra)),
-          expiry,
-        )
+        const extra = JSON.stringify(details(config.fields, s.extra))
+        if (!hosted || expiry || extra !== '{}')
+          q('INSERT INTO profiles VALUES(?,?,?)', code, extra, expiry)
         contact(code, s.contactEmail)
         q('INSERT INTO enrollments VALUES(?,?,?)', year, code, s.g)
         if (config.shared)
@@ -901,14 +910,36 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           )
       }
       if (act === 'edit') {
+        const name = str(b.name)
+        group(b.g)
+        if (
+          s.name === name &&
+          s.g === b.g &&
+          (b.contactEmail === undefined ||
+            (hosted &&
+              isOwner &&
+              typeof b.contactEmail === 'string' &&
+              b.contactEmail ===
+                (one('SELECT email FROM qr_contacts WHERE student=?', b.id)?.email || ''))) &&
+          (!has('attributes') ||
+            JSON.stringify(details(config.fields, b.extra)) ===
+              (one('SELECT extra FROM profiles WHERE student=?', b.id)?.extra || '{}'))
+        )
+          return { unchanged: true }
+        stamp()
         contact(b.id, b.contactEmail)
         if (has('attributes'))
           q(
-            'UPDATE profiles SET extra=? WHERE student=?',
+            'INSERT INTO profiles(extra,student,expires) VALUES(?,?,0) ON CONFLICT(student) DO UPDATE SET extra=excluded.extra WHERE extra<>excluded.extra',
             JSON.stringify(details(config.fields, b.extra)),
             b.id,
           )
-        q('INSERT OR REPLACE INTO enrollments VALUES(?,?,?)', year, b.id, group(b.g))
+        q(
+          'INSERT INTO enrollments VALUES(?,?,?) ON CONFLICT(year,student) DO UPDATE SET g=excluded.g WHERE g<>excluded.g',
+          year,
+          b.id,
+          group(b.g),
+        )
       } else
         q(
           'INSERT INTO profiles VALUES(?,?,?) ON CONFLICT(student) DO UPDATE SET expires=excluded.expires',
@@ -1222,7 +1253,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       )
       const exp = st && one('SELECT expires FROM profiles WHERE student=?', st.id)?.expires
       if (act === 'scan') check(!exp || exp > now, 'Expired QR. Request a replacement.')
-      const m = one('SELECT * FROM marks WHERE sid=? AND student=?', s.id, st.id)
+      const m = one('SELECT rowid AS seq,* FROM marks WHERE sid=? AND student=?', s.id, st.id)
+      if (changes && m && act === 'scan' && b.sid) changes.seq = m.seq
       check(m, 'Member outside the session roster.')
       let ts = now
       if (b.device !== undefined) {
@@ -1271,7 +1303,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         }
         warning = windowWarning(policy.window, time, b.out)
         if (config.shared) time += ':' + String(new Date(ts).getUTCSeconds()).padStart(2, '0')
-        ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b))
+        ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b, hosted))
         if (act === 'scan') stamp()
         if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
         log([s.id, st.id, status, b.device ? 'offline' : 'online', b.out ? 'out' : 'in'].join(' · '))
