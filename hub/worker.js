@@ -527,6 +527,8 @@ export class Hub extends DurableObject {
     }
     this.initialized = true
   }
+  // Only completed SQL work enters the meter. Daily directory grants stay
+  // independent. The newest of the three durable snapshots wins after eviction.
   current() {
     const date = day()
     if (this.totals?.day !== date) {
@@ -556,6 +558,39 @@ export class Hub extends DurableObject {
     }
     return { ...this.totals, bytes: this.ctx.storage.sql.databaseSize }
   }
+  writeMeter(t) {
+    this.q(
+      'INSERT INTO usage VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=excluded.requests,reads=excluded.reads,writes=excluded.writes',
+      t.day,
+      t.requests,
+      t.reads,
+      t.writes,
+    )
+  }
+  // Roll history forward only with a mutation. A Health read must never
+  // create a daily record, renew a reservation or touch the device.
+  rollover() {
+    if (this.previous) this.writeMeter(this.previous)
+  }
+  snapshot(requests = 1, extra = 0) {
+    this.current()
+    const t = this.totals
+    return {
+      day: t.day,
+      requests: t.requests + requests,
+      reads: t.reads + this.reads,
+      writes: t.writes + this.writes + extra,
+    }
+  }
+  // The unindexed page being saved costs one row. Include that write in
+  // the same transaction as its replay receipt, without an extra upsert.
+  pageMeter(requests = 1) {
+    this.current()
+    this.rollover()
+    const t = this.snapshot(requests, 1)
+    this.pageWrites = t.writes
+    return JSON.stringify(t)
+  }
   usage(requests = 1, readOnly = false) {
     let t = this.snapshot(requests)
     if (this.writes && !readOnly) {
@@ -571,6 +606,37 @@ export class Hub extends DurableObject {
     this.totals = t
     this.reads = this.writes = 0
     return { ...t, bytes: this.ctx.storage.sql.databaseSize }
+  }
+  display(t) {
+    return { ...t, legacy: t.day <= this.legacyThrough, resumed: this.resumed }
+  }
+  health(u, b, owner, p) {
+    check(!this.get('paused'), 'Resume publishing to use this tracker.')
+    if (!owner) {
+      const role = this.one('SELECT role FROM staff WHERE uid=?', u.uid)?.role
+      check(
+        (this.get('roles') || p.roles).some(
+          (r) => r.enabled && r.id === role && r.perm.includes('health'),
+        ),
+        'This action is restricted.',
+      )
+    }
+    const current = this.display(this.current())
+    const data = { current, samples: [{ day: current.day, bytes: current.bytes }] }
+    if (!b.summary) {
+      const history = this.q('SELECT * FROM usage ORDER BY day DESC LIMIT 7')
+      const byDay = new Map(history.map((row) => [row.day, row]))
+      if (this.previous) byDay.set(this.previous.day, this.previous)
+      byDay.set(current.day, this.totals)
+      data.usage = [...byDay.values()]
+        .sort((a, b) => b.day.localeCompare(a.day))
+        .slice(0, 7)
+        .map((x) => ({ ...x, legacy: x.day <= this.legacyThrough }))
+      data.samples.unshift(
+        ...this.q('SELECT * FROM spaceSamples WHERE day<>? ORDER BY day', current.day),
+      )
+    }
+    return { data }
   }
   saveDesign(project) {
     const easy = project.studio?.easy
