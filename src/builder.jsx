@@ -346,10 +346,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           p.roles.length + ' staff roles',
           p.roles.filter((r) => r.enabled).length + ' enabled · 1 protected owner',
         ],
-        [
-          p.layout + ' · ' + p.mode,
-          p.buttons + ' buttons · ' + p.nav + ' navigation',
-        ],
+        [p.layout + ' · ' + p.mode, p.buttons + ' buttons · ' + p.nav + ' navigation'],
         ['Maintenance', p.maintenance ? 'Consent required at setup' : 'Off'],
       ].map(([k, v], i) => (
         <button className="review" key={i} onClick={() => set({ step: i })}>
@@ -374,6 +371,14 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
   )
 }
 function Sample({ p, device, rid, exit, large, d, fixed }) {
+  const previewProject = useMemo(
+    () => ({
+      ...p,
+      appearance: compile(p),
+      alternate: compile({ ...p, mode: p.mode === 'Dark' ? 'Light' : 'Dark' }),
+    }),
+    [p],
+  )
   const [api, A] = useState(null),
     [err, E] = useState(''),
     box = useRef(null),
@@ -471,7 +476,7 @@ function Sample({ p, device, rid, exit, large, d, fixed }) {
         }}
       >
         {api ? (
-          <PreviewScene p={{ ...p, appearance: compile(p) }} d={d} api={api} exit={exit} />
+          <PreviewScene p={previewProject} d={d} api={api} exit={exit} />
         ) : (
           <p>{err || 'Preparing sample data…'}</p>
         )}
@@ -908,7 +913,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 4.0.3</summary>
+              <summary>Updates & recovery · 4.0.4</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
