@@ -4,7 +4,8 @@ import { Badge } from './design.jsx'
 import { Modal, save } from './ui.jsx'
 import { issueCode, renderCode } from './qr-render.js'
 import { classify } from './recipient.js'
-import { useAppearance } from './appearance.js'
+import { PortalFrame, usePortalVisual } from './portal-visual.jsx'
+import { brandStyle, screenProject } from './tracker.jsx'
 import { fields, sample } from './qr-letter.js'
 
 const expand = (text, p, m) => {
