@@ -2,8 +2,8 @@
 const targets = {
   Page: 'main,.gate',
   Buttons: 'button:not(.google),.btn',
-  Cards: '.card',
-  Navigation: 'nav .current',
+  Cards: '.card,.afClaim,.personalPortal .portalStack>h1,.portalColumns>.portalStack:nth-child(2)',
+  Navigation: 'nav .current,.hubBar .afShare',
   Dialogs: 'dialog,.sampleDialog',
   Forms: 'input:not([type=file]),select,textarea',
   Tables: 'tbody tr',
