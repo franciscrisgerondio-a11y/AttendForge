@@ -2889,3 +2889,11 @@ dialog:has(.searchPanel) {
   content:""; position:absolute; inset-inline:0; bottom:calc(24px + var(--goal));
   border-top:2px dashed currentColor; opacity:.8; pointer-events:none;
 }
+@media (max-width: 600px) {
+  .track .attendanceSummary .metric { width:26px; height:26px; }
+  .track .attendanceSummary .metric svg { width:16px; }
+  .track .attendanceSummary > .row { gap:4px 10px; }
+  .track .sessionBar { gap:8px; }
+  .track .sessionBar button { padding-inline:12px; }
+  .track .sessionBar strong { font-size:1rem; }
+}
