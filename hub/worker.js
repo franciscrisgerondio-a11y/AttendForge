@@ -1,4 +1,5 @@
-import { mailSchema, qrMail, removeMailIdentity } from '../cloud/qr-mail.js'
+import { passSchema, passPortal } from '../cloud/pass-portal.js'
+import { mailSchema, removeMailIdentity } from '../cloud/qr-mail.js'
 import { maintenance } from '../cloud/maintenance.js'
 import { DurableObject } from 'cloudflare:workers'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
@@ -199,7 +200,7 @@ export class Hub extends DurableObject {
   }
   init() {
     if (this.initialized) return
-    for (const s of [...schema, ...mailSchema]) this.q(s)
+    for (const s of [...schema, ...mailSchema, ...passSchema]) this.q(s)
     this.q(
       'CREATE TABLE IF NOT EXISTS devices (device TEXT PRIMARY KEY, ref TEXT UNIQUE, uid TEXT, label TEXT, seen INTEGER, revoked INTEGER)',
     )
@@ -418,7 +419,7 @@ export class Hub extends DurableObject {
           check(!this.get('paused'), 'Tracker unpublished.')
           run(q, p, u, b)
         }
-        const owner = a === 'participant' ? false : this.authorize(u)
+        const owner = ['participant', 'claimPass'].includes(a) ? false : this.authorize(u)
         // The mutation and its acknowledgement commit together, even if the response is lost.
         const op = b.change
         if (op) {
@@ -620,7 +621,8 @@ export class Hub extends DurableObject {
               one('SELECT count(*) n FROM invites WHERE expires>?', Date.now()).n < 40,
               'Too many active invitations. Cancel an invitation first.',
             )
-          if (a === 'qrMail') return { data: qrMail(q, owner, b) }
+          if (a === 'claimPass' || a === 'managePass') return { data: passPortal(q, p, u, owner, b) }
+          check(a !== 'qrMail', 'QR email batches have retired. Refresh to share the QR portal.')
           const data = run(q, p, u, b, false, Date.now(), true)
           if (a === 'anonymize') removeMailIdentity(q, b.id)
           if (a === 'usage') {
