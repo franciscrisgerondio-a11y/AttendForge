@@ -2,9 +2,16 @@
 import { chromium } from '@playwright/test'
 import { build } from 'esbuild'
 import { readFileSync } from 'node:fs'
+// Set PREVIOUS_SCAN to an extracted release's src/scan-frame.js for paired release tests.
+const previous = process.env.PREVIOUS_SCAN
 const bundle = await build({
+  nodePaths: [process.cwd() + '/node_modules'],
   stdin: {
-    contents: `import jsQR from 'jsqr'
+    contents: previous
+      ? `import {scanFramePixels as old} from ${JSON.stringify(previous)}
+export {scanFramePixels,stripeHint} from './src/scan-frame.js'
+export function baseline(image,full){return old(image,full,true,true)}`
+      : `import jsQR from 'jsqr'
 import {readBadge} from './src/id-barcode.js'
 export {scanFramePixels,stripeHint} from './src/scan-frame.js'
 export function baseline(image,full){
@@ -56,7 +63,7 @@ try {
           const answer = bench.baseline(frame(small), full)
           if (!answer.value || !answer.barcode) throw Error('Unrecognized baseline')
           const times = [[], []]
-          for (let n = 0; n < 30; n++)
+          for (let n = 0; n < 60; n++)
             for (const k of n % 2 ? [1, 0] : [0, 1]) {
               const decode = k ? bench.scanFramePixels : bench.baseline
               const t = performance.now()
@@ -69,7 +76,7 @@ try {
             w,
             h,
             hint: bench.stripeHint(frame(small)),
-            medianMs: times.map((a) => a.sort((a, b) => a - b)[12]),
+            medianMs: times.map((a) => a.sort((a, b) => a - b)[27]),
           }
         },
         { src: 'data:image/webp;base64,' + readFileSync(path).toString('base64'), i },
