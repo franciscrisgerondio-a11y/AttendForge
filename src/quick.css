@@ -2136,3 +2136,16 @@ body:has(.editor11) {
 .afSpace .afMain:hover:not(:disabled) { background: #ffdf9c; }
 .afSpace .afTools label:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 .afSpace .afFilter button:focus-visible { outline-offset: -3px; }
+
+/* Hosted introduction. All artwork and type are local. */
+.afSpace .afWelcome {
+  position:relative;
+  background:radial-gradient(ellipse at 78% 37%,#206859 0,transparent 43%),#0e382f;
+  isolation:isolate;
+  grid-template-columns:minmax(0,1.15fr) minmax(275px,1fr);
+  overflow:hidden;
+}
+.afSpace.Light .afWelcome {background:radial-gradient(ellipse at 78% 37%,#206859 0,transparent 43%),#0e382f}
+.afSpace .afWelcome h1 {font-size:clamp(40px,5.6vw,74px);letter-spacing:-.04em;line-height:1.03}
+.afWelcome h1 em {font-family:AFEditorial,Georgia,serif;color:#ffdb90;font-weight:490}
+.afSpace .afWelcome .passDemo {display:grid;justify-items:center;gap:10px;min-width:0}
