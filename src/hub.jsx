@@ -555,7 +555,21 @@ export function HubPortal({ hash, create, Editor }) {
     )
     if (!service.auth.currentUser || service.auth.currentUser.uid !== user.uid) return
     history.replaceState(null, '', route(data.slug || data.id))
-    if (data.slug) localStorage.setItem('af-route/' + data.slug, data.id)
+    // Also remember direct, newly published and accepted invitation links.
+    try {
+      if (data.slug) localStorage.setItem('af-route/' + data.slug, data.id)
+      const key = 'af-library/' + (user.uid || user.email)
+      const prefs = JSON.parse(localStorage.getItem(key) || '{}')
+      const recent = Array.isArray(prefs.recent) ? prefs.recent : []
+      if (!data.paused && data.id && recent[0] !== data.id)
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            ...prefs,
+            recent: [data.id, ...recent.filter((id) => id !== data.id)].slice(0, 50),
+          }),
+        )
+    } catch {}
     const x = { ...initial(), ...data }
     P({
       ...x,
