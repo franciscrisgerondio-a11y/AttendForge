@@ -1,3 +1,4 @@
+import { validAddress } from './recipient.js'
 import { gmail, prepareMail } from './gmail.js'
 
 // A confirmed result travels with the next claim, keeping a batch within tracker request limits.
@@ -23,7 +24,7 @@ export async function deliver({
       if (target.status !== (retry ? 'Failed' : 'Pending')) continue
       const student = target.student,
         x = members.get(student)
-      const match = x && x.mailStamp === target.stamp && x.active && x.contactEmail && x.qr
+      const match = x && x.mailStamp === target.stamp && x.active && validAddress(x.contactEmail) && x.qr
       const raw = match ? await prepare(brand, x, batch.draft) : null
       if (stop.current) break
       const { ticket } = await call('claim', {
@@ -39,6 +40,7 @@ export async function deliver({
       previous = undefined
       if (!ticket) {
         update(student, 'Skipped')
+        await wait()
         continue
       }
       const result = stop.current || !raw ? { status: 'Failed', stop: true } : await send(token, raw)
