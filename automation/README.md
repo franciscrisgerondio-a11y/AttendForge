@@ -7,3 +7,9 @@ Edit notes.md for the next release. Keep the last verified Cloud version, fixtur
 The release directory holds isolated work, logs, candidate and verified outputs. Use the verified source ZIP as the updated source tree. Keep previous archives. The command never changes the working checkout, commits or deploys. For Git publication explicitly include the exact verified Cloud ZIP despite the repository ZIP ignore rule. Verify the release checksums and the staged file list. For the next release advance previous and add the new reference hash and capability list. Authorize any new media hash or inventory change only after review.
 
 The verifier checks the distribution ZIP and a clean source rebuild. It starts local Miniflare and Chromium fixtures, including a second client with pending operations. It requires completion markers and exact visual parity. Inspect logs on failure. The comparisons are Linux Chromium measurements. Windows launch and real hardware checks remain separate. Keep the signed-off archive and the matching report together.
+
+## Hosted startup
+
+Run the normal release command on an idle machine. The paired benchmark serves the two extracted sites over loopback with gzip and revalidation, uses local identity fixtures and throttles each browser through Chromium. The two route groups run independently. Load times in the report measure enabled controls. LCP samples are early observations. The browser tests exercise the real service worker separately. Supply the previously approved ZIP and older fixture listed in policy.json.
+
+Deployment templates are public build inputs only. The hosted builder validates their SHA-256 before use. Changes to the kit require reviewing its ordered allowlist and pinning the generated kit hash in the release policy. Never add per-install configuration, secrets or participant records. Keep both hosted export and standalone export tests enabled.
