@@ -2172,3 +2172,7 @@ body:has(.editor11) {
   .afBenefits {gap:24px}
 }
 @media(max-width:370px){.afSpace .afWelcome h1{font-size:35px}.afSpace .passLooks button{padding-inline:6px}}
+@media(prefers-reduced-motion:no-preference){.passFace{transition:transform 220ms ease-out}}
+@media(prefers-reduced-motion:reduce){.afSpace .passFace{transform:none}}
+.passFace > svg:first-child {width:230px;height:107px}
+.passFace > svg:last-of-type {width:98px;height:98px}
