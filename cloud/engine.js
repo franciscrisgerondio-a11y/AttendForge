@@ -382,7 +382,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           'SELECT id,name,g,active' +
             (has('qr') ? ',qr' : '') +
             (isOwner && hosted
-              ? ",coalesce((select email from qr_contacts where student=students.id),'') as contactEmail"
+              ? ",coalesce((select email from qr_contacts where student=students.id),'') as contactEmail,(select stamp from qr_contacts where student=students.id) as mailStamp"
               : '') +
             ',profiles.expires' +
             (has('attributes') ? ',profiles.extra' : '') +
