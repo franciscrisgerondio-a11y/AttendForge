@@ -1,5 +1,5 @@
 @echo off
-title AttendForge 4.3.9
+title AttendForge 4.4.0
 cd /d "%~dp0"
 node setup.mjs
 pause
