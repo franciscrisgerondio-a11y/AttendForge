@@ -2251,3 +2251,15 @@ body:has(.editor11) {
   .editor11 .editTop strong {font-size:21px}
   .canvasStatus {margin-top:8px}
 }
+@media(max-width:830px) and (min-height:511px) {
+  .editor11.qDesign:not(.zoom11) {grid-template-rows:auto minmax(0,min(var(--canvas-size),calc(100dvh - 220px))) minmax(0,1fr)}
+  .splitTools {display:flex;align-items:center;justify-content:center;gap:8px;border-bottom:1px solid var(--line)}
+  .splitTools input {width:120px;min-height:32px;cursor:ew-resize;accent-color:#096753;padding:0}
+  .splitTools button {min-width:40px;min-height:36px;padding:3px;background:transparent;border:none;font-size:20px}
+}
+@media(max-width:830px){
+  .editor11 .studioLogo {display:none}
+  .editor11 .previewTools button {min-height:40px}
+  .editor11 .previewTools select {font-size:16px;min-width:0}
+  .editor11 .editSide .controls {padding:8px 14px 32px}
+}
