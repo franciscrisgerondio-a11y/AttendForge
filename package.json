@@ -1,6 +1,6 @@
 {
   "name": "attendforge",
-  "version": "4.3.8",
+  "version": "4.3.9",
   "description": "Offline attendance tracker generator and cloud service",
   "scripts": {
     "test": "node --test tests/*.test.js",
@@ -27,7 +27,11 @@
     "test:motion": "node tests/motion.mjs",
     "test:pages": "node tests/pages.mjs",
     "test:skins": "node tests/pwa.mjs --skins",
-    "test:ui": "node tests/pwa.mjs --responsive"
+    "test:ui": "node tests/pwa.mjs --responsive",
+    "release:plan": "python3 -B automation/release.py plan",
+    "release:prepare": "python3 -B automation/release.py prepare",
+    "release:verify": "python3 -B automation/release.py verify",
+    "release": "python3 -B automation/release.py release"
   },
   "keywords": [],
   "author": "",
