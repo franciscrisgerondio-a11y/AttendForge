@@ -3225,3 +3225,19 @@ dialog.finderDialog[open], .finderDialog .searchPanel {
 .afScanResult:is([data-result=error],[data-result=retry]),.quickBoard .note.warn[data-result=error]{--signal:#991b1b;--wash:#ffe2df;background:var(--wash);color:var(--signal)}
 .afScanResult[data-result=pending]{--signal:#1545a0;--wash:#e0edff}
 .afScanResult[data-result=saving]{--signal:#4d3987;--wash:#eee9ff}
+
+.track .afScope {display:grid;gap:14px;overflow-wrap:anywhere}
+.track .afScope>.row:first-child {color:var(--muted);font-size:13px;gap:6px 14px}
+.track .afScope>.row:nth-child(3) {border-block:1px solid var(--line);padding:12px 0;gap:8px 20px;font-variant-numeric:tabular-nums}
+.track .afScope>.row b {margin-inline-start:4px}
+.track .afExport {min-width:0}
+.track .afExport .scroll {max-width:100%;max-height:50vh;overflow:auto}
+.track .afExport table {font-size:13px}
+.track .afExport td {white-space:pre-wrap;overflow-wrap:anywhere}
+@media screen {.afExport .printOnlyRow {display:none}}
+@media print {
+ body:has(.quickBoard dialog .afExport) .quickBoard > :not(dialog) {display:none!important}
+ body:has(.quickBoard dialog .afExport) .quickBoard dialog:has(.afExport),.afExport .scroll {position:static!important;display:block!important;max-height:none!important;overflow:visible!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important}
+ .afExport .scroll table {min-width:0!important;width:100%;table-layout:fixed;font-size:9pt}
+ .afExport tr {break-inside:avoid}
+}
