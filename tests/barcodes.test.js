@@ -127,7 +127,8 @@ function stress(seed, valid, count, colored = false) {
       if ((damage === 1 && i < 17 + 12 * s) || (damage === 2 && i > x - 12 * s)) v = 225
       if (damage === 3) v = rnd() * 255
       data.fill(v, 4 * j, 4 * j + 3)
-      if (colored && (i < 17 || i > x)) data.set([151, 12, 35], 4 * j)
+      if (colored && (i < 17 || i > x))
+        data.set(colored === 'dark' ? [50, 50, 50] : [151, 12, 35], 4 * j)
     }
     return { width, height, data }
   }
@@ -138,9 +139,9 @@ function stress(seed, valid, count, colored = false) {
       () => chars[Math.floor(rnd() * (i % 2 ? 36 : 10))],
     ).join('')
     let d = i >= valid ? 1 + (i % 3) : 0,
-      r = 2 + rnd() * (colored ? 0.38 : 1),
+      r = 2 + rnd() * (colored === 'dark' ? 0.04 : colored ? 0.38 : 1),
       s = colored ? 1.6 + rnd() * 1.4 : 1 + rnd(),
-      blur = 0.85 + rnd() * 0.82
+      blur = colored === 'dark' ? s * (0.39 + rnd() * 0.2) : 0.85 + rnd() * 0.82
     let result = readBadge(badge(id, r, s, blur, d))
     let name = d ? (result ? 'false' : 'reject') : result === id ? 'correct' : result ? 'wrong' : 'skip'
     counts[name] = (counts[name] || 0) + 1
@@ -166,5 +167,14 @@ test('Code 39 on colored card stock with narrow margins, crops and noise', () =>
   const stats = stress(8532, n, full ? 2400 : 54, true)
   assert.ok(stats.correct >= 0.6 * n, JSON.stringify(stats))
   assert.equal(stats.reject, full ? 800 : 18)
+  if (full) console.log(stats)
+})
+
+test('neutral dark backing, missing ends and noise fail closed', () => {
+  const full = process.env.BARCODE_STRESS
+  const n = full ? 400 : 32
+  const stats = stress(48291, n, n * 2, 'dark')
+  assert.equal(stats.reject, n)
+  assert.ok(stats.correct > n * 0.25, JSON.stringify(stats))
   if (full) console.log(stats)
 })
