@@ -2,23 +2,10 @@ import React, { useState, useEffect, useRef } from 'react'
 import { effects, channels, timeline } from './motion-presets.js'
 import { MotionSample, samplePlay } from './motion-sample.jsx'
 import { emptyDesign, slots } from './palette-engine.js'
-import { applyPreset, readable } from './theme-engine.js'
-import { byId } from './themes.js'
+import { readable } from './theme-engine.js'
 import { id } from './model.js'
 import { BrandImport } from './brand-import.jsx'
 import { Receipt } from './visuals.jsx'
-const templates = [
-  ['Classroom', 'clay'],
-  ['University', 'swiss'],
-  ['Office', 'material'],
-  ['Event', 'aurora'],
-  ['Community', 'paper'],
-  ['Club', 'bento'],
-  ['Sports', 'neo'],
-  ['Creative', 'pop'],
-  ['Gaming', 'cyber'],
-  ['Simple', 'minimal'],
-]
 export function Artwork({ p, patch, choices, image, director }) {
   const e = p.studio.easy || {},
     set = (v) => patch({ easy: { ...e, ...v } }, { screen: director.view })
@@ -73,7 +60,7 @@ export function Artwork({ p, patch, choices, image, director }) {
         </>
       )}
       <strong>Whole tracker background</strong>
-      {image('image', 'Choose background photo')}
+      {image('image', 'Choose background photo', true)}
       {p.studio.image && (
         <>
           {toggle('wall', 'Cover the whole tracker')}
@@ -113,22 +100,11 @@ const links = {
   Error: 'Absent',
   Background: 'Page',
 }
-export function Easy({
-  p,
-  patch,
-  record,
-  director,
-  choices,
-  selectTab,
-  Mini,
-  browse,
-  selected,
-  onSelect,
-}) {
+export function Easy({ p, patch, record, director, choices, selectTab, selected, onSelect }) {
   const [scope, S] = useState(false),
     [test, T] = useState(''),
     [cycle, C] = useState(false)
-  const [mode, M] = useState(selected ? 'Decorate' : 'Templates')
+  const [mode, M] = useState(selected ? 'Decorate' : 'Customize')
   const kind = selected || 'Buttons',
     view = choices.includes(director.view) ? director.view : choices[0]
   const a = p.studio.advanced || emptyDesign(),
@@ -180,7 +156,7 @@ export function Easy({
   return (
     <div className="ease2">
       <div className="steps2">
-        {['Templates', 'Decorate', 'Tour'].map((label) => (
+        {['Customize', 'Decorate', 'Tour'].map((label) => (
           <button
             key={label}
             aria-pressed={mode === label}
@@ -194,33 +170,13 @@ export function Easy({
           </button>
         ))}
       </div>
-      {mode === 'Templates' ? (
+      {mode === 'Customize' ? (
         <>
-          <div className="hero2">
-            <b>Pick a look</b>
-            <small>Try a design, add your colors, then tap Apply design. You can undo every step.</small>
+          <div className="startDesign">
+            <button onClick={() => selectTab('Brand')}>Colors &amp; branding</button>
+            <button onClick={() => selectTab('Layout')}>Layout</button>
+            <button onClick={() => selectTab('Motion')}>Motion</button>
           </div>
-          <div className="templates2">
-            {templates.map(([name, key]) => (
-              <button
-                key={key}
-                aria-pressed={p.studio.id === key}
-                onClick={() => {
-                  record(applyPreset(p, key))
-                  director.show(view)
-                }}
-              >
-                <span>
-                  <Mini p={applyPreset(p, key)} />
-                </span>
-                <b>{name}</b>
-                <small>{byId(key).name}</small>
-              </button>
-            ))}
-          </div>
-          <button className="primary" onClick={() => browse('all')}>
-            Explore all 34 designs
-          </button>
           <BrandImport p={p} patch={patch} />
           <button onClick={() => selectTab('Brand')}>Edit logo, banner & background</button>
         </>
