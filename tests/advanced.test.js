@@ -413,3 +413,43 @@ test('hosted owner backups carry addresses without reusing delivery stamps and r
   assert.equal(contacts(dest)[0].email, 'member@example.org')
   assert.notEqual(contacts(dest)[0].stamp, contacts(source)[0].stamp)
 })
+
+test('recovery is read-only before commit and refuses stale authorization, gaps and target changes', () => {
+  const src = fixture()
+  src.add()
+  const session = src.session()
+  src.call('manual', { ...session, value: '1' })
+  const data = src.call('backup'),
+    dst = fixture({ id: src.p.id })
+  const info = dst.call('recoveryInfo')
+  assert.deepEqual(info.counts, { students: 0, sessions: 0, marks: 0 })
+  assert.equal(info.revision, dst.call('revision').revision)
+  assert.throws(() => dst.call('recoveryInfo', {}, now, { ...owner, fresh: false }), /sign in again/i)
+  const batch = id(),
+    payload = JSON.stringify(data)
+  dst.call('restorePart', { batch, part: 1, chunk: payload })
+  assert.throws(
+    () => dst.call('restore', { batch, parts: 2, targetRevision: info.revision }),
+    /Incomplete/,
+  )
+  dst.call('restoreCancel', { batch })
+  assert.equal(dst.q('SELECT * FROM stage').length, 0)
+  dst.call('restorePart', { batch, part: 0, chunk: payload })
+  assert.throws(
+    () => dst.call('restore', { batch, parts: 1, targetRevision: 'changed' }),
+    /Target changed/,
+  )
+  assert.throws(
+    () => dst.call('restore', { batch, parts: 1 }, now, { ...owner, fresh: false }),
+    /sign in again/i,
+  )
+  assert.deepEqual(dst.call('recoveryInfo').counts, info.counts)
+  dst.call('restore', { batch, parts: 1, targetRevision: info.revision })
+  const after = dst.call('recoveryInfo')
+  assert.equal(after.lastRestore, batch)
+  assert.deepEqual(after.counts, { students: 1, sessions: 1, marks: 1 })
+  assert.equal(dst.call('state').students[0].qr, data.students[0].qr)
+  assert.equal(dst.get()[0].status, data.marks[0].status)
+  assert.throws(() => dst.call('restore', { batch, parts: 1 }), /Incomplete/)
+  assert.equal(dst.get().length, 1)
+})
