@@ -438,3 +438,145 @@
     }
   }
 }
+@media (max-width: 990px) {
+  .afSpace .afHorizon:not(.condensed) {
+    min-height: 335px;
+    padding-inline: 3%;
+  }
+  .afHorizon .afScenery {
+    object-position: right;
+  }
+  .afDeck {
+    width: 34%;
+    left: 51%;
+  }
+  .afDate {
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .afSpace .afHorizon:not(.condensed),
+  .afSpace .afHorizon.condensed {
+    display: block;
+    min-height: 0;
+    padding: 18px;
+  }
+  .afSpace .afHorizon .afGreeting {
+    width: 100%;
+  }
+  .afSpace .afHorizon .afPersonal {
+    position: relative;
+    inset: auto;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+    gap: 5px;
+  }
+  .afSpace .afHorizon .afPersonal .afProfile {
+    margin-right: auto;
+  }
+  .afSpace .afHorizon .afPersonal {
+    flex-direction: row;
+  }
+  .afSpace .afHorizon:not(.condensed) {
+    padding-bottom: 145px;
+  }
+  .afSpace .afHorizon:not(.condensed).hasPins {
+    padding-bottom: 265px;
+  }
+  .afSpace .afHorizon .afScenery {
+    top: auto;
+    right: -76px;
+    width: calc(100% + 76px);
+    height: 260px;
+  }
+  .afHorizon:before {
+    background: linear-gradient(180deg, var(--veil) calc(100% - 235px), transparent calc(100% - 135px));
+  }
+  .afSpace .afGreeting h1 {
+    font-size: clamp(31px, 8vw, 41px);
+    margin: 9px 0 16px;
+  }
+  .afSpace .condensed .afGreeting h1 {
+    font-size: 23px;
+  }
+  .afSpace .condensed .afPersonal {
+    float: right;
+    margin: 0;
+  }
+  .afSpace .condensed .afDate {
+    display: none;
+  }
+  .afDeck {
+    width: min(64%, 242px);
+    top: auto;
+    bottom: 68px;
+    left: 44%;
+    transform: translateX(-50%);
+  }
+  .afFlip {
+    top: calc(100% + 8px);
+    left: 10%;
+  }
+  .afSpace .afLibraryHead {
+    margin: 23px 0 14px;
+    gap: 8px;
+  }
+  .afSpace .afLibraryHead h2 {
+    font-size: 23px;
+  }
+  .afSpace .afLibraryHead .afMain {
+    font-size: 13px;
+    padding: 0 12px;
+    min-height: 44px;
+    gap: 5px;
+    flex: none;
+  }
+  .afSpace .afLibraryHead .libraryCounts {
+    font-size: 12px;
+    gap: 3px 8px;
+  }
+  .afSpace .afResume {
+    font-size: 14px;
+    padding: 0 13px;
+  }
+}
+@media (max-width: 380px) {
+  .afSpace .afLibraryHead .afMain {
+    max-width: 46%;
+    padding: 0 8px;
+  }
+  .afSpace .afLibraryHead h2 {
+    font-size: 21px;
+  }
+}
+.afSpace .afProjects .projectTile .pinTracker[aria-pressed='true'] svg {
+  color: #09473b;
+  fill: currentColor;
+}
+.afSpace .afProjects .projectTile .pinTracker:not([aria-pressed='true']) svg {
+  color: var(--muted);
+}
+.afSpace .afProjects .projectTile .crest.afIcon {
+  display: inline-flex;
+}
+.afSpace .afPersonal button:focus-visible,
+.afSpace .afFlip button:focus-visible,
+.afSpace .afTicket:focus-visible,
+.afSpace .afResume:focus-visible {
+  outline: 3px solid #fff;
+  box-shadow: 0 0 0 6px #0a4038;
+}
+@media (prefers-reduced-motion: reduce) {
+  .afSpace .afPersonal .afMotion {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .afSpace .afHorizon.condensed .afPersonal {
+    float: none;
+    margin-bottom: 10px;
+  }
+  .afSpace .afPref input[type='file'] {
+    width: 100%;
+  }
+}
