@@ -1,6 +1,6 @@
-import { validAddress } from './recipient.js'
-import { letter } from './qr-letter.js'
-import { issueCode, renderCode } from './qr-render.js'
+import { validAddress } from '../src/recipient.js'
+import { letter } from '../src/qr-letter.js'
+import { issueCode, renderCode } from '../src/qr-render.js'
 import jsQR from 'jsqr'
 
 function base64(text) {
@@ -78,35 +78,4 @@ export async function prepareMail(p, x, draft) {
     if ((await decoded(png)) !== x.qr) throw Error('Unable to verify QR. No message sent.')
   }
   return encodeMail(x.contactEmail, letter(p, x, draft, png))
-}
-export async function gmail(token, raw) {
-  try {
-    const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ raw }),
-      signal: AbortSignal.timeout(45000),
-      redirect: 'error',
-    })
-    if (res.ok && (await res.json()).id) return { status: 'Sent' }
-    if ([401, 403, 429].includes(res.status))
-      return {
-        status: 'Failed',
-        stop: true,
-        reason:
-          res.status === 401
-            ? 'Google authorization expired. Reconnect to retry.'
-            : 'Gmail permission or sending limit reached. Check access or retry later.',
-      }
-    if ([400, 404, 413, 422].includes(res.status))
-      return {
-        status: 'Failed',
-        reason: 'Gmail rejected the message. Check the address and message size.',
-      }
-  } catch {}
-  return {
-    status: 'Uncertain',
-    stop: true,
-    reason: 'Delivery unconfirmed. Check Gmail Sent before taking further action.',
-  }
 }

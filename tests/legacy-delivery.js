@@ -1,5 +1,5 @@
-import { validAddress } from './recipient.js'
-import { gmail, prepareMail } from './gmail.js'
+import { validAddress } from '../src/recipient.js'
+import { prepareMail } from './legacy-message.js'
 
 // A confirmed result travels with the next claim, keeping a batch within tracker request limits.
 export async function deliver({
@@ -13,7 +13,7 @@ export async function deliver({
   update,
   wait = () => new Promise((done) => setTimeout(done, 900)),
   prepare = prepareMail,
-  send = gmail,
+  send,
 }) {
   const members = new Map(students.map((x) => [x.id, x]))
   let previous, reason

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { encodeMail, gmail } from '../src/gmail.js'
+import { encodeMail } from './legacy-message.js'
 import { letter, sample, draftDefault } from '../src/qr-letter.js'
 import { classify } from '../src/recipient.js'
 test('one recipient, no injected headers, safe text and identical attachment', () => {
@@ -38,27 +38,9 @@ test('shared addresses, expired credentials and archives excluded', () => {
     ['Shared', 'Shared', 'Archived', 'Expired', 'Invalid', 'Missing'],
   )
 })
-test('Gmail responses distinguish rejection from ambiguous acceptance', async (t) => {
-  for (const [status, expected] of [
-    [200, 'Sent'],
-    [401, 'Failed'],
-    [403, 'Failed'],
-    [429, 'Failed'],
-    [503, 'Uncertain'],
-    [0, 'Uncertain'],
-  ]) {
-    const mock = t.mock.method(
-      globalThis,
-      'fetch',
-      async () => new Response('{"id":"mock"}', { status }),
-    )
-    assert.equal((await gmail('fake', 'mock')).status, expected)
-    mock.mock.restore()
-  }
-})
 import { fixture } from './mail-fixture.js'
 import { qrMail } from '../cloud/qr-mail.js'
-import { deliver } from '../src/deliver.js'
+import { deliver } from './legacy-delivery.js'
 test('claims reject unauthorized, stale and duplicate sends and recover safely', async () => {
   const f = fixture(),
     out = []

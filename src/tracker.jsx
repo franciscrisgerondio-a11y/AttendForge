@@ -6,7 +6,7 @@ import { GroupAssignment } from './GroupAssignment.jsx'
 import { Inbox } from './Inbox.jsx'
 import { useLanguage } from './Language.jsx'
 import { Ordered } from './Layers.jsx'
-import { EmailReport } from './EmailReport.jsx'
+import { ShareReport } from './ShareReport.jsx'
 import { Agenda } from './Agenda.jsx'
 import { Sheets } from './Sheets.jsx'
 import { Digest } from './Digest.jsx'
@@ -1415,6 +1415,26 @@ export function Tracker({
         </section>
         <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
         <div className="row wrap reportActions">
+          {owner && can('csv') && p.hosted && !preview && (
+            <ShareReport
+              key={JSON.stringify([p.id, state.uid, from, to, filter, q, op, state.revision])}
+              title={p.title}
+              from={from}
+              to={to}
+              members={students.filter((x) => x.active && (!filter || x.g === filter))}
+              load={async (student) => {
+                const current = await api({ action: 'state' })
+                check(
+                  current.role?.id === 'owner' &&
+                    current.students?.some((x) => x.id === student && x.active),
+                  'Access changed. Refresh the tracker.',
+                )
+                return narrow(await allRows(api, { action: 'report', from, to, export: true })).filter(
+                  (x) => x.student === student,
+                )
+              }}
+            />
+          )}
           {can('csv') && (
             <>
               <button
@@ -1580,21 +1600,6 @@ export function Tracker({
                     visibleCols.map((k) => columns[k]),
                     ...data.map((x) => visibleCols.map((k) => x[k])),
                   ]
-                }}
-              />
-            )}
-            {owner && p.hosted && !preview && (
-              <EmailReport
-                members={state.family}
-                load={async (student, account) => {
-                  const current = await api({ action: 'state' })
-                  check(
-                    current.family?.some((x) => x.student === student && x.account === account),
-                    'Access changed',
-                  )
-                  return narrow(await allRows(api, { action: 'report', from, to, export: true })).filter(
-                    (x) => x.student === student,
-                  )
                 }}
               />
             )}
