@@ -13,6 +13,7 @@ const expand = (text, p, m) => {
 }
 
 async function png(p, code, member) {
+  const colors = (p.appearance?.screens?.Students || p.appearance?.base)?.vars || {}
   const canvas = document.createElement('canvas')
   canvas.width = 1200
   canvas.height = 1560
@@ -24,18 +25,24 @@ async function png(p, code, member) {
     ctx.drawImage(img, (1200 - w) / 2, y, w, w)
   }
   function label(text, y, size, bold = false) {
-    ctx.fillStyle = '#14243b'
-    ctx.font = (bold ? 'bold ' : '') + size + 'px Arial'
+    ctx.fillStyle = colors['--ink'] || '#14243b'
+    ctx.font =
+      (bold ? 'bold ' : '') +
+      size +
+      'px ' +
+      (colors[bold ? '--af-font' : '--af-body'] || brandStyle(p).fontFamily)
     ctx.textAlign = 'center'
     ctx.fillText(text, 600, y, 1080)
   }
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = colors['--paper'] || '#fff'
   ctx.fillRect(0, 0, 1200, 1560)
-  ctx.fillStyle = p.brand
+  ctx.fillStyle = colors['--af-alt'] || p.brand
   ctx.fillRect(0, 0, 1200, 30)
   if (p.logo) await picture(p.logo, 75, 120).catch(() => {})
   label(p.school || p.title, 270, 56, true)
   label(member ? p.title : 'Scan to get your personal QR', 360, 48)
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(148, 390, 904, 904)
   await picture(code, 402, 880)
   label(member ? member.name : 'Sign in with Google', 1360, 64, true)
   label(
