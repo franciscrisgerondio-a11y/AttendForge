@@ -2300,8 +2300,9 @@ export function Tracker({
       </main>
       {modal && (
         <Modal
-          wide={modal === 'QR cards'}
-          title={modal}
+          wide={modal === 'QR cards' && cards.length > 1}
+          variant={modal === 'QR cards' && cards.length === 1 ? 'memberPass' : ''}
+          title={modal === 'QR cards' && cards.length === 1 ? 'Member QR' : modal}
           close={() => {
             D(null)
             C([])
@@ -2315,7 +2316,12 @@ export function Tracker({
             )}
             {modal === 'QR cards' ? (
               <>
-                <div className="row wrap noprint">
+                {cards.length === 1 && (
+                  <div className="cards">
+                    <Badge p={p} record={cards[0]} />
+                  </div>
+                )}
+                <div className="row wrap noprint passActions">
                   <button
                     onClick={() =>
                       window.AttendForgeFiles ? window.AttendForgeFiles.print() : window.print()
@@ -2350,6 +2356,7 @@ export function Tracker({
                   {cards.length === 1 && (
                     <>
                       <button
+                        className="primary"
                         onClick={() =>
                           task(async () => {
                             await save(
@@ -2363,6 +2370,7 @@ export function Tracker({
                         Save PNG
                       </button>
                       <button
+                        className="replacePass"
                         onClick={async () =>
                           (await askUser.confirm('Invalidate this card and issue a new one?')) &&
                           send('rotate', { id: cards[0].id })
@@ -2376,11 +2384,13 @@ export function Tracker({
                 <style>
                   {'@page { size: ' + (p.card.paper === 'Letter' ? 'Letter' : 'A4') + ';margin:10mm; }'}
                 </style>
-                <div className="cards">
-                  {cards.map((x) => (
-                    <Badge p={p} record={x} key={x.id} />
-                  ))}
-                </div>
+                {cards.length > 1 && (
+                  <div className="cards">
+                    {cards.map((x) => (
+                      <Badge p={p} record={x} key={x.id} />
+                    ))}
+                  </div>
+                )}
               </>
             ) : modal === 'Invitation link' ? (
               <>
