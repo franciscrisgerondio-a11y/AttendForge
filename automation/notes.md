@@ -1,3 +1,5 @@
+Shared trackers now save each scan together with its retry record and audit history. Concurrent first pass claims can share a write. Repeat views still check permission. Sign out from the tracker header and look for “You’re signed out” before leaving a shared device. Sync pending scans before changing accounts or updating. Old records stay in place. Keep a verified backup before upgrading and use the updated Worker to read new activity.
+
 Team attendance uses smaller updates and shared daily write reservations. Invite each officer as a Scanner for their assigned groups. Check Usage before a large import or second session. Keep blue pending scans on the original device until synchronized. Usage estimates include occasional accounting writes. The daily reset does not clear storage.
 
 In Settings, use Backup and recovery to download, reopen and check a saved file. Review the target and counts before restoring. Sync every device first. Cancel during upload or wait for verification once the commit starts. A backup request alone does not prove that you have a usable file.
