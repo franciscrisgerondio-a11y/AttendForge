@@ -2118,3 +2118,16 @@ body:has(.editor11) {
     display: none;
   }
 }
+
+.afSpace.Light {
+  background: var(--af-surface);
+  --accent: var(--af-jade);
+  --line: var(--af-edge);
+  color: #142e28;
+}
+.afSpace.Light header { border-color: var(--af-edge); }
+.afSpace.Light :is(.projectTile,.afEmpty,.afExtras button) {
+  border-color: var(--af-edge);
+  box-shadow: var(--af-elevation);
+}
+.afSpace.Light .afWelcome { background: var(--af-forest); }
