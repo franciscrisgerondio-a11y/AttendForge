@@ -11,6 +11,7 @@ export async function drainQueue(box, send, persist, connected = () => true) {
     if (blocked.has(item.value)) pending.push({ ...item, error: 'Resolve the earlier scan first.' })
     else {
       try {
+        const sent = performance.now()
         await send({
           action: 'scan',
           sid: box.s.id,
@@ -19,6 +20,7 @@ export async function drainQueue(box, send, persist, connected = () => true) {
           device: item.device,
           event: item.event,
         })
+        scanTiming('replayAck', sent)
       } catch (e) {
         if (!e.rejected) {
           pending.push(
