@@ -1,5 +1,6 @@
 """Build in isolation. Verification always consumes the archived bytes."""
 
+import gzip
 import sys, os, json, re, hashlib, shutil, subprocess, tempfile, zipfile, stat
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -228,9 +229,13 @@ def validate(data, ref):
     require(set(data) == set(policy["paths"]), "Unexpected inventory")
     for f, b in data.items():
         require(len(b) <= 25 * 1024**2, "Oversize " + f)
-        if f not in [
+        if f in policy.get("reviewed", {}).get(version, {}):
+            require(
+                digest(b) == policy["reviewed"][version][f], "Unreviewed change " + f
+            )
+        elif f not in [
             "site/builder.js",
-            "worker.mjs",
+            "site/export-template.json",
             "START-HERE.md",
             "site/guide.html",
             "update.mjs",
@@ -246,6 +251,34 @@ def validate(data, ref):
                 ),
                 "Credential pattern " + f,
             )
+    template = data["site/export-template.json"]
+    require(
+        digest(template).encode() in data["site/builder.js"],
+        "Export template integrity",
+    )
+    content = json.loads(template)
+    require(
+        all(
+            k in content
+            for k in [
+                "dist/app.js",
+                "dist/app.css",
+                "worker.mjs",
+                "source/package.json",
+                "setup.mjs",
+            ]
+        ),
+        "Incomplete export",
+    )
+    require(
+        json.loads(content["source/package.json"])["version"] == version,
+        "Stale export template",
+    )
+    require(
+        not any(k.startswith("private/") or k.endswith("/config.js") for k in content),
+        "Private template data",
+    )
+    require(b"export-template.json" not in data["sw-template.js"], "Eager export cache")
     for f, h in policy["media"].items():
         require(digest(data["site/" + f]) == h, "Video hash " + f)
     require(data["site/guide.html"].count(version.encode()) >= 4, "Guide version slots")
@@ -295,10 +328,17 @@ def validate(data, ref):
     )
 
 
-def readzip(path):
+def readzip(path, reference=False):
     with zipfile.ZipFile(path) as z:
         require(
-            sorted(z.namelist()) == sorted(policy["paths"]),
+            sorted(z.namelist())
+            == sorted(
+                n
+                for n in policy["paths"]
+                if not (
+                    reference and prev == "4.3.9" and n == "site/export-template.json"
+                )
+            ),
             "Unsafe, duplicate or missing ZIP entry",
         )
         for i in z.infolist():
@@ -316,6 +356,8 @@ def faults(data, ref):
             "site/builder.js",
             data["site/builder.js"] + b' "AKIA' + b"0" * 16 + b'"',
         ),
+        ("missing template", "site/export-template.json", None),
+        ("wrong template", "site/export-template.json", b"{}"),
         ("guide", "site/guide.html", ref["site/guide.html"]),
         ("range", "update.mjs", data["update.mjs"].replace(prev.encode(), b"0.0.0")),
         ("video", "site/web-cinema.mp4", None),
@@ -365,6 +407,11 @@ def suite(src, old, dry, shots):
     def job(label, cmd, marker, extra=None, cwd=src):
         jobs[label] = (cmd, cwd, extra, marker)
 
+    job(
+        "hosted-export",
+        [sys.executable, "-B", "automation/export_check.py", str(dry / "site")],
+        "Hosted export recovery and offline reload passed",
+    )
     job("unit", ["npm", "test"], "fail 0")
     job("worker", hub, "Local Worker passed")
     job("public", hub, "queued, auto-synced and revoked access", ui)
@@ -437,6 +484,7 @@ def suite(src, old, dry, shots):
     job("offline", browser("offline", dry, shots), "offline passed")
     # Include completed preflight checks as well as the scheduled browser and backend jobs.
     required_jobs = {
+        "hosted-export",
         "unit",
         "worker",
         "public",
@@ -575,16 +623,31 @@ def verify():
     shots = tmp / "shots"
     shutil.copytree(stage, out)
     data = readzip(out / archive)
-    ref = readzip(fixtures[prev])
+    ref = readzip(fixtures[prev], reference=True)
     report.update(
         cloudSHA256=sha(out / archive),
         sourceSHA256=sha(out / source),
         bytes=(out / archive).stat().st_size,
-        identicalFiles=sum(data[k] == ref[k] for k in data),
+        identicalFiles=sum(data[k] == ref.get(k) for k in data),
     )
     validate(data, ref)
+
+    def size(blobs):
+        return sum(
+            len(gzip.compress(blobs["site/" + n], 6))
+            for n in ["builder.js", "auth.js", "install.js"]
+        )
+
+    report["startup"] = {
+        "previousBytes": size(ref),
+        "candidateBytes": size(data),
+        "reduction": round(100 * (1 - size(data) / size(ref)), 2),
+        "deferredTemplate": len(gzip.compress(data["site/export-template.json"], 6)),
+    }
+    if version == "4.4.0":
+        require(size(data) <= size(ref) * 0.5, "Startup JavaScript budget exceeded")
     faults(data, ref)
-    report["tests"]["inventory, versions, nine negative controls"] = "PASS"
+    report["tests"]["inventory, versions, eleven negative controls"] = "PASS"
 
     def snapshot(folder):
         return {
@@ -647,6 +710,30 @@ def verify():
     identical((out / archive).read_bytes(), (stage / archive).read_bytes())
     identical((out / source).read_bytes(), (stage / source).read_bytes())
     compare(shots, out / (name + "Comparison.html"))
+    perf = out / (name + "Performance.json")
+    run(
+        "mobile-performance",
+        [
+            sys.executable,
+            "-B",
+            "automation/performance.py",
+            str(old / "site"),
+            str(src / "operator/site"),
+            str(perf),
+        ],
+        src,
+        marker="Mobile measurements complete",
+    )
+    measured = json.loads(perf.read_text())
+    require(len(measured["samples"]) == 200, "Incomplete performance sample")
+    report["routes"] = measured["summary"]
+    report["tests"]["mobile timing measurements"] = "PASS"
+    if version == "4.4.0":
+        require(report["routes"][0]["improvement"] >= 25, "Cold startup target missed")
+        require(
+            all(r["improvement"] >= -5 for r in report["routes"]),
+            "Route timing regression needs review",
+        )
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=config["CHROME"], args=["--no-sandbox"])
         page = b.new_page(offline=True)
@@ -663,9 +750,15 @@ def verify():
         )
         for n in data:
             writer.writerow(
-                [n, len(data[n]), digest(ref[n]), digest(data[n]), ref[n] == data[n]]
+                [
+                    n,
+                    len(data[n]),
+                    digest(ref[n]) if n in ref else "new",
+                    digest(data[n]),
+                    ref.get(n) == data[n],
+                ]
             )
-    report["changedFiles"] = [f for f in data if data[f] != ref[f]]
+    report["changedFiles"] = [f for f in data if data[f] != ref.get(f)]
     report["status"] = "PASS for automated Linux checks"
     write_report(out)
     sums = lambda entries: "".join(
@@ -695,7 +788,7 @@ def write_report(folder):
         "Reference package " + prev + " · " + policy["fixtures"][prev]["sha256"],
         "Cloud ZIP SHA-256  " + report.get("cloudSHA256", "unavailable"),
         "Source SHA-256  " + report.get("sourceSHA256", "unavailable"),
-        f"{report.get('bytes',0):,} bytes · {report.get('identicalFiles',0)} of {len(policy['paths'])} reference files byte-identical",
+        f"{report.get('bytes',0):,} bytes · {report.get('identicalFiles',0)} of {len(policy['paths'])} package files byte-identical",
         f"{report.get('unitTests',0)} unit tests passed · {report.get('matchingScreenshots',0)} matching screenshot pairs",
         " · ".join(
             [
@@ -705,6 +798,19 @@ def write_report(folder):
                 report["timestamp"],
             ]
         ),
+        "## Startup and offline exports",
+        (
+            f"Startup JavaScript fell from {report['startup']['previousBytes']:,} to {report['startup']['candidateBytes']:,} bytes ({report['startup']['reduction']}% less, gzip level 6). The optional deployment template is {report['startup']['deferredTemplate']:,} bytes compressed. The calculation covers builder, auth and install scripts. Deployment-specific configuration and service-worker traffic are separate."
+            if "startup" in report
+            else "Measurements pending"
+        ),
+        "Chromium at 390 × 844, 12 Mbps download and 65 ms simulated latency. Ten cold and ten repeat visits per route and build, alternating order. Times are medians to enabled controls with local provider fixtures, desktop CPU and service workers blocked for timing isolation. Direct tracker and invitation results measure the signed-out gate. Offline installation and exports were tested separately. Blocking time in the raw data sums the portion of each observed long task above 50 ms in that navigation. Live service timing may differ.",
+        "| Route | Visit | Previous ms | Candidate ms | Improvement |\n|---|---|---:|---:|---:|\n"
+        + "\n".join(
+            f"| {r['route']} | {r['mode']} | {r['previous']['ms']} | {r['candidate']['ms']} | {r['improvement']}% |"
+            for r in report.get("routes", [])
+        ),
+        "Before generating deployment ZIPs offline, open Advanced builder while online and wait for the readiness confirmation in Review & export. Browser storage must remain available. The standalone editor remains self-contained.",
         "## Changed Cloud files",
         ", ".join(report.get("changedFiles", [])) or "Comparison incomplete",
         "## Automated checks",
@@ -712,7 +818,7 @@ def write_report(folder):
         + "\n".join(f"| {k} | {r} |" for k, r in report["tests"].items()),
         "## Coverage",
         "The comparison covers 26 landing views and eight tracker header and QR sign-in views. Motion and on-demand video playback run separately. The public workflow checks 50 Design Studio layouts. The switch test changes the Worker and site while a client has a pending member, session and scan, then checks for one matching report row after reload.",
-        "Negative controls cover a synthetic credential, stale guide, previous version range, missing movie, private file, stylesheet drift, broken portal request, missing test and mismatched rebuild.",
+        "Negative controls cover missing and mismatched templates, a synthetic credential, stale guide, previous version range, missing movie, private file, stylesheet drift, broken portal request, missing test and mismatched rebuild.",
         "## Incomplete platform coverage",
         report["limits"],
         "## Operator precautions",
