@@ -55,7 +55,7 @@ try {
   for (const width of [390, 768, 1440]) {
     await p.setViewportSize({ width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 })
     await p.emulateMedia({ reducedMotion: 'no-preference' })
-    for (const i of [0, 1, 2, 1, 0]) {
+    for (const i of [0, 1, 2, 3, 2, 1, 0]) {
       await p
         .locator('.storyText article')
         .nth(i)
@@ -66,13 +66,13 @@ try {
       await p.waitForTimeout(650)
       assert.equal(
         await p.innerText('.storyStage strong'),
-        ['50 members', '1 pending', '48 of 50'][i],
+        ['50 members', '1 pending', '48 of 50', 'Design Studio'][i],
         width + ' step ' + i,
       )
       await p.screenshot({ path: '../Releases/QA/' + v + '/Stage' + i + '-' + width + '.png' })
     }
     await p.emulateMedia({ reducedMotion: 'reduce' })
-    assert.equal(await p.locator('.inlineProof:visible').count(), 3)
+    assert.equal(await p.locator('.inlineProof:visible').count(), 4)
     await p.evaluate(() => window.scrollTo(0, 0))
   }
   assert.deepEqual(errors, [])
