@@ -31,12 +31,12 @@ export function Atelier({p,record,Mini,Sample,prefs,change}) {
  <p role="status">{designs.length} templates · Preview with your branding</p>
  <div className="catalogGrid">{designs.slice(0,limit).map(t=>{
  const liked=favorites.includes(t.id),design=buildLook(p,t)
- return <div className="catalogTile" key={t.id} data-moving={design.motion&&t.moving}>
+ return <div className="catalogTile" key={t.id} data-nav={design.nav} data-chart={t.chart} data-moving={design.motion&&t.moving}>
  <button className="catalogPreview" onClick={()=>show([t])} aria-label={'Preview '+t.name}>
  {p.banner&&<img alt="" src={p.banner} loading="lazy"/>}
  <Mini p={design}/></button>
  <div className="row between"><b>{t.name}</b><button aria-label={'Favorite '+t.name} aria-pressed={liked} onClick={()=>change({stars:liked?favorites.filter(x=>x!==t.id):[t.id,...favorites]})}><Heart fill={liked?'currentColor':'none'}/></button></div>
- <small>{t.group} · {t.layout} {t.moving?'· Motion':''}</small>
+ <small>{t.group} · {t.layout} · {t.profile} {t.moving?'· Motion':''}</small>
  <div className="row"><button onClick={()=>show([t])}><Play/> Preview</button><button onClick={()=>apply(t)}>Use</button></div>
  </div>})}</div>
  {limit<designs.length&&<button onClick={()=>more(limit+12)}>Load more</button>}
