@@ -233,6 +233,24 @@ export function archivePage(q, config, b) {
   const i = b.table || 0,
     table = tables[i]
   check(Number.isInteger(i) && table && Number.isInteger(b.cursor || 0), 'Invalid backup page')
+  // Keep the version-2 backup portable to readers that expect explicit visits.
+  if (table === 'visits' && b.compactVisits) {
+    const rows = q(
+      `SELECT m.rowid AS seq,m.sid,m.student,m.arrival AS arrived,m.departure AS leftAt
+      FROM marks m WHERE m.rowid>? AND m.arrival IS NOT NULL AND NOT EXISTS
+      (SELECT 1 FROM visits v WHERE v.sid=m.sid AND v.student=m.student)
+      ORDER BY m.rowid LIMIT 251`,
+      b.cursor || 0,
+    )
+    const more = rows.length > 250
+    if (more) rows.pop()
+    const next = more ? { table: i, compactVisits: true, cursor: rows.at(-1).seq } : { table: i + 1 }
+    for (const row of rows) {
+      row.event = 'single-' + row.seq
+      delete row.seq
+    }
+    return { table, rows, next }
+  }
   const rows = q(
     'SELECT rowid AS seq,* FROM ' + table + ' WHERE rowid>? ORDER BY rowid LIMIT 251',
     b.cursor || 0,
@@ -241,9 +259,11 @@ export function archivePage(q, config, b) {
   if (more) rows.pop()
   const next = more
     ? { table: i, cursor: rows.at(-1).seq }
-    : i + 1 < tables.length
-      ? { table: i + 1 }
-      : null
+    : table === 'visits'
+      ? { table: i, compactVisits: true }
+      : i + 1 < tables.length
+        ? { table: i + 1 }
+        : null
   for (const row of rows) delete row.seq
   return { table, rows, next }
 }
