@@ -1,8 +1,8 @@
-# AttendForge 4.4.5
+# AttendForge 4.4.6
 
 Create a branded attendance tracker, scan QR passes or ID barcodes, and review attendance by session. Use Quick Attendance on one device or publish a shared tracker for a team.
 
-[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.4.5 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.4.5-Cloud.zip) · [Update instructions](INSTALL-4.4.5.md)
+[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.4.6 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.4.6-Cloud.zip) · [Update instructions](INSTALL-4.4.6.md)
 
 ## Get started
 
@@ -13,7 +13,9 @@ Create a branded attendance tracker, scan QR passes or ID barcodes, and review a
 | Update an existing Cloud service | Extract the Cloud ZIP into a fresh folder and follow [Updating an existing service](#updating-an-existing-service). |
 | Host a new Cloud service | Follow the [operator guide](cloud-release/START-HERE.md). Use `Setup-Windows.cmd` on Windows or `node setup.mjs` on macOS or Linux. |
 
-## What's new in 4.4.5
+## What's new in 4.4.6
+
+Shared trackers now save each scan together with its retry record and audit history. Concurrent first pass claims can share a write. Repeat views still check permission. Sign out from the tracker header and look for “You’re signed out” before leaving a shared device. Sync pending scans before changing accounts or updating. Old records stay in place. Keep a verified backup before upgrading and use the updated Worker to read new activity.
 
 Team attendance uses smaller updates and shared daily write reservations. Invite each officer as a Scanner for their assigned groups. Check Usage before a large import or second session. Keep blue pending scans on the original device until synchronized. Usage estimates include occasional accounting writes. The daily reset does not clear storage.
 
@@ -31,7 +33,7 @@ Cloud loads the tracking workspace without downloading deployment templates. Ope
 
 Try the interactive QR pass on the welcome screen. Select **Watch AttendForge in action** to load the one-minute video in portrait or landscape. The video requires an internet connection.
 
-The [Cloud release](cloud-release/) contains the exact files in the current ZIP. The standalone editor and Cloud package now build from the same 4.4.5 source. Run `npm ci` and `npm run build:hub` to generate `operator/site/self-host.zip` using the bundled guide and the two original videos in `media/`. Use the versioned Cloud ZIP for hosted updates.
+The [Cloud release](cloud-release/) contains the exact files in the current ZIP. The standalone editor and Cloud package now build from the same 4.4.6 source. Run `npm ci` and `npm run build:hub` to generate `operator/site/self-host.zip` using the bundled guide and the two original videos in `media/`. Use the versioned Cloud ZIP for hosted updates.
 
 ## Changes in 4.3.0
 
@@ -130,20 +132,20 @@ Shared tracker owners can add groups from Members. Open Morning and Afternoon se
 
 ## Updating an existing service
 
-For shared services running 1.0.0 through 4.4.4, use the [4.4.5 Cloud ZIP](AttendForge-4.4.5-Cloud.zip) or copy the clean [Cloud package](cloud-release/) to a fresh folder.
+For shared services running 1.0.0 through 4.4.5, use the [4.4.6 Cloud ZIP](AttendForge-4.4.6-Cloud.zip) or copy the clean [Cloud package](cloud-release/) to a fresh folder.
 
 1. Sync pending scans on every device, verify attendance online and export a backup.
 2. Keep your configured operator folder private and intact. Extract the ZIP into a **new folder**.
 3. From the new folder, run **`Update-Windows.cmd`** on Windows or `node update.mjs` on macOS or Linux. Select the original folder containing `wrangler.json` and `site/config.js`. Verify the Worker and Firebase project before confirming.
-4. Reopen your existing URL and check for **4.4.5** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
+4. Reopen your existing URL and check for **4.4.6** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
 
-See the [offline sync test](INSTALL-4.4.5.md) and [operator instructions](cloud-release/START-HERE.md) for verification and rollback.
+See the [offline sync test](INSTALL-4.4.6.md) and [operator instructions](cloud-release/START-HERE.md) for verification and rollback.
 
 Live notifications update shared rosters across accounts. Owners can use Share & manage → Brand & layout → QR cards to style existing codes and My trackers → Delete to remove their tracker. Confirm the name only after all devices have synchronized and you have saved a backup.
 
 ## Browser-first attendance
 
-Download the [illustrated guide](AttendForge-4.4.5-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
+Download the [illustrated guide](AttendForge-4.4.6-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
 
 The shared service uses Firebase Authentication on Spark and Cloudflare Workers Free with SQLite-backed Durable Objects. Every tracker has an isolated database. Use Share & manage for usage, maintenance, devices, pause and deletion. Changes between users are retrieved online. The signed-in shared app automatically retries pending work when reconnected. Test the site and its sign-in with two accounts before production. Public service capacity is limited. No automatic billing upgrade is configured.
 
