@@ -31,7 +31,7 @@ const val = (label, root = p) =>
     )
     .first()
 const expand = (x) => p.locator('.controls summary').filter({ hasText: x }).first().click()
-const browse = () => click('Browse 34 designs')
+const browse = () => click('Template library 120 templates')
 const download = async (name) => {
   const result = p.waitForEvent('download')
   await click(name)
