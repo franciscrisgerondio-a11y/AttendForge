@@ -323,14 +323,10 @@ function Analytics({ rows, p, role, tr }) {
         <div className="card stack">
           <div className="row between wrap">
             <h2 className="trendTitle">{tr('Attendance trend')}</h2>
-            <small className="targetKey">
-              {tr('Target')} {p.threshold}%
-            </small>
           </div>
           {sorted.length ? (
             <div
               className="chart"
-              style={{ '--goal': p.threshold + 'px' }}
               data-week={sorted.length <= 7 || undefined}
               role="region"
               aria-label="Attendance trend by date"
