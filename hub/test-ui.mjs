@@ -243,6 +243,47 @@ export async function test(mf, origin, token, request) {
         await click('Enable portal', dialog)
         assert.notEqual(await dialog.getByLabel('Portal link').inputValue(), link)
         assert.ok((await claim()).error)
+        await click('Close', dialog)
+        const today = (await state()).sessions.find((s) => s.g === 'Gold' && !s.closed)
+        assert.ok(today)
+        const scan = await request({
+          tid,
+          action: 'scan',
+          sid: today.id,
+          value: replaced,
+          event: crypto.randomUUID(),
+        })
+        assert.ok(scan.data, scan.error)
+        await p.reload()
+        await see('My trackers')
+        await click('Reports')
+        await p.evaluate(() => {
+          Object.defineProperty(navigator, 'share', {
+            configurable: true,
+            value: async (data) => {
+              window.sharedReport = data
+            },
+          })
+        })
+        await click('Share report')
+        const share = p.locator('dialog[open]')
+        await share.getByLabel('Member', { exact: true }).selectOption('001')
+        await share.getByRole('region', { name: 'Report preview' }).waitFor()
+        await p.setViewportSize({ width: 390, height: 844 })
+        assert.ok(await share.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+        if (process.env.PROOF) await p.screenshot({ path: process.env.PROOF + '/Share-report-421.png' })
+        await click('Choose app', share)
+        const content = await p.evaluate(() => window.sharedReport.text)
+        assert.match(content, /Alex Li/)
+        assert.ok(
+          !content.includes('Jo Lee') &&
+            !content.includes(replaced) &&
+            !content.includes('@example.org'),
+        )
+        const downloadEvent = p.waitForEvent('download')
+        await click('Download report', share)
+        assert.equal(readFileSync(await (await downloadEvent).path(), 'utf8'), content)
+        console.log('Owner share menu payload, one-member isolation and text download passed.')
         assert.deepEqual(errors, [])
         console.log(
           'Hosted CSV, verified member isolation, poster and card decoding, print, claim status, revocation and rotation passed.',
