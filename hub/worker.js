@@ -768,10 +768,12 @@ export class Hub extends DurableObject {
       }
     }
     const caps = { ...budgets, bytes }
-    this.init()
-    const before = this.get('revision')
+    this.init(b.action === 'usage')
+    const before = b.action === 'usage' ? null : this.get('revision')
     const q = this.q,
       one = this.one
+    let accounted = false
+    const beforeWrites = this.writes
     const result = protect(() =>
       this.ctx.storage.transactionSync(() => {
         const p = this.get('configuration')
@@ -790,7 +792,8 @@ export class Hub extends DurableObject {
           check(!this.get('paused'), 'Tracker unpublished.')
           run(q, p, u, b)
         }
-        const owner = ['participant', 'claimPass'].includes(a) ? false : this.authorize(u)
+        const owner = ['participant', 'claimPass'].includes(a) ? false : this.authorize(u, a === 'usage')
+        if (a === 'usage') return this.health(u, b, owner, p)
         // The mutation and its acknowledgement commit together, even if the response is lost.
         const op = b.change
         if (op) {
@@ -1002,7 +1005,7 @@ export class Hub extends DurableObject {
               return {
                 data: {
                   devices,
-                  usage: { ...total },
+                  usage: this.display(total),
                   caps,
                   identityCheck: !!this.env.MAINT_REFRESH,
                   paused: !!this.get('paused'),
@@ -1065,11 +1068,6 @@ export class Hub extends DurableObject {
           }
           const data = run(q, p, u, b, false, Date.now(), true, changes)
           if (a === 'anonymize') removeMailIdentity(q, b.id)
-          if (a === 'usage') {
-            data.samples = q('SELECT * FROM spaceSamples WHERE day<>? ORDER BY day', day())
-            data.samples.push({ day: day(), bytes: total.bytes })
-          }
-          if (a === 'usage') data.current = { day: day(), reads: 0, writes: 0, requests: 0, ...total }
           if (a === 'state') {
             data.caps = caps
             data.monitoring = !!this.env.MAINT_REFRESH
@@ -1129,7 +1127,13 @@ export class Hub extends DurableObject {
             'report',
           ].includes(a)
         ) {
-          requireWrites(this.current().writes + this.writes + 1 + (changes.protect || 0))
+          requireWrites(
+            this.current().writes +
+              this.writes +
+              (this.hasRow ? 1 : 2) +
+              (this.previous && !this.pageWrites ? 2 : 0) +
+              (changes.protect || 0),
+          )
         }
         // Return a single owner-only roster delta after the replay receipt
         // has been written. Never cache credentials inside that receipt.
@@ -1150,18 +1154,25 @@ export class Hub extends DurableObject {
             log: changes.log || one('SELECT * FROM audit ORDER BY rowid DESC LIMIT 1'),
           }
         }
+        if (this.writes && !result.data?.deleted) {
+          this.usage()
+          accounted = true
+        }
         return result
       }),
     )
+    if (!result.data) {
+      this.pageWrites = 0
+      this.writes = beforeWrites
+    }
     if (requested) {
-      this.writes = 0
       return { requested, date: day() }
     }
     if (result.data && changes.receipt) {
       const r = changes.receipt
       this.receiptMap?.set((r.action ? 'op' : 'scan') + r.key, r)
     }
-    if (result.data && !result.data.deleted && before !== this.get('revision')) {
+    if (b.action !== 'usage' && result.data && !result.data.deleted && before !== this.get('revision')) {
       if (changes.seq && !result.data.review) {
         const history = (this.changedRows ??= [])
         if (history.at(-1)?.after !== before) history.length = 0
@@ -1169,7 +1180,7 @@ export class Hub extends DurableObject {
         if (history.length > 400) history.shift()
       } else this.changedRows = []
     }
-    if (result.data && (result.data.deleted || before !== this.get('revision')))
+    if (b.action !== 'usage' && result.data && (result.data.deleted || before !== this.get('revision')))
       this.notify(
         ['deleteTracker', 'pause', 'remove', 'revoke', 'roles', 'assign', 'takeOwnership'].includes(
           b.action,
@@ -1177,8 +1188,8 @@ export class Hub extends DurableObject {
         b.action === 'scan',
       )
     if (!result.data?.deleted) {
-      const usage = this.usage()
-      if (usage.bytes >= bytes - 5000000) result.near = usage.bytes
+      const usage = accounted ? this.current() : this.usage(1, b.action === 'usage')
+      if (b.action !== 'usage' && usage.bytes >= bytes - 5000000) result.near = usage.bytes
     }
     return result
   }
