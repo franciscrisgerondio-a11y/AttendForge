@@ -1,3 +1,4 @@
+import {MediaDesk} from './MediaDesk.jsx'
 import { Atelier } from './Atelier.jsx'
 import { MotionDesk } from './MotionDesk.jsx'
 import { Collections } from './Collections.jsx'
@@ -603,6 +604,7 @@ export function Studio({
                 if (next.data.length >= 1500000)
                   throw Error('The processed image is too large. Use a smaller photo.')
                 const diff = { [k]: next.data }
+                if(k!=='image') diff.easy={...s.easy,...(k==='logo'?{gif:'',strip:''}:{film:''})}
                 if (k === 'logo') {
                   if (!locks('brand') && next.brand) diff.brand = next.brand
                   if (!locks('secondary') && next.secondary) diff.secondary = next.secondary
@@ -621,7 +623,7 @@ export function Studio({
         {src && (
           <button
             onClick={() => {
-              if (k !== 'image') return patch({ [k]: '' })
+              if (k !== 'image') return patch({ [k]: '',easy:{...s.easy,...(k==='logo'?{gif:'',strip:''}:{film:''})} })
               const a = s.advanced
               const pages =
                 a &&
@@ -747,6 +749,7 @@ export function Studio({
             </button>
           </div>
         </section>
+        {(!tab||tab==='Media')&&<MediaDesk {...{p,record,choices,director}}/>}
         <section {...group('Brand')}>
           <h3>Your brand</h3>
           <BrandImport p={p} patch={patch} />
