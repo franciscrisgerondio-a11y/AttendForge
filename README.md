@@ -1,10 +1,32 @@
-# AttendForge 2.3.5
+# AttendForge 4.0.3
+
+Create a branded attendance tracker, scan QR passes or ID barcodes, and review attendance by session. Use Quick Attendance on one device or publish a shared tracker for a team.
+
+[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.0.3 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.0.3-Cloud.zip) · [Update instructions](INSTALL-4.0.3.md)
+
+## Get started
+
+| What you want to do | Where to start |
+| --- | --- |
+| Run a shared tracker | Open the hosted app, sign in with Google, create a tracker and invite staff. |
+| Record scans on one device | Download [AttendForge.html](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge.html), open it in a desktop browser and choose **Create tracker**. [Quick Attendance](#quick-attendance) works without an account. |
+| Update an existing Cloud service | Extract the Cloud ZIP into a fresh folder and follow [Updating an existing service](#updating-an-existing-service). |
+| Host a new Cloud service | Follow the [operator guide](hub/START-HERE.md). Use `Setup-Windows.cmd` on Windows or `node setup.mjs` on macOS or Linux. |
+
+## What's new in 4.0.3
+
+- **Attendance trends** show exact values on a 0–100% scale. Quick Attendance uses scan counts. On narrow screens, use the arrows to browse dates without scrolling inside the chart.
+- **Search everything** keeps the heading and search field visible as you move through results. Press Ctrl+K or Cmd+K to open it, then use the arrow keys and Enter.
+
+Recent 4.x updates also introduced one [Template library](#design-studio) with 120 templates, a centered view for a single QR card and a print grid for multiple cards.
 
 ## Scanning ID barcodes
 
 Use **Auto** for a mix of QR passes and ID cards. Choose **Barcode** when scanning printed IDs, especially if another QR code is nearby. Choose **QR** to ignore linear barcodes. The same choice applies to live video and photo uploads wherever barcode scanning is allowed. Use **Test camera** on the home screen to check decoding without recording attendance.
 
-Show one code at a time. If the barcode runs off an edge, follow the arrow to move the card inside the preview. If both ends are cut off, move the card farther away. Keep both ends visible with a little space. The guide needs enough visible stripes to detect a pattern. If there is no arrow, center the card and hold it steady in even light.
+Show one code at a time. After a successful, duplicate or unrecognized scan, move the code out of view and present the next one. The camera stays active.
+
+If the barcode runs off an edge, follow the arrow to move the card inside the preview. If both ends are cut off, move the card farther away. Keep both ends visible with a little space. The guide needs enough visible stripes to detect a pattern. If there is no arrow, center the card and hold it steady in even light.
 
 Live scanning tries a barcode first when it sees a strong stripe pattern. If that fails, it still checks for QR. Uploaded images keep QR priority. The guide runs locally and cannot supply missing digits.
 
@@ -16,7 +38,7 @@ Choose **Default group** or leave **No group** selected. This applies to new ent
 
 Import the exact printed barcode value into the ID field, keeping leading zeros. Show the entire barcode with a little clear space at both ends. If the camera supports zoom, try **Zoom for small codes**. Move closer if narrow bars merge.
 
-## Using the new shared tracker tools
+## Using the shared tracker tools
 
 1. Try **Tour** or **Search everything** (Ctrl+K or Cmd+K). Search for a person, session, registration, backups or retention. Available actions follow your role. The language selector covers core workspace, tracker navigation, attendance labels and camera controls in English and Filipino. Other screens and error messages still use English.
 2. Use **Members → Bulk actions** for up to 100 people at once. Check suggested duplicates manually. Archiving and restoring changes QR credentials. In **Settings → Recycle Bin**, restore archived people, finalized sessions or individual records. A hidden session must be restored before its records appear. Retention also applies to recycled history.
@@ -47,19 +69,28 @@ The shared update uses the existing Worker and Durable Object storage. No additi
 
 ## Design Studio
 
-Open Brand & layout and start in Easy. Try Templates, tap Pick in the preview and choose Decorate for one page or all pages. Tour previews pages and all 78 motion choices. Import brand assets locally under Templates or Brand, review suggested colors and artwork, then select Apply design. QR cards can adopt brand colors and a centered logo. See the illustrated guide for details.
+Open **Brand & layout → Template library**. Search 120 templates across 15 collections, save favorites and choose **Preview** to see your branding. Use **Compare current** to view the draft alongside a template. Switching the preview between light and dark leaves the template’s default appearance intact.
+
+Choose **Use template**, then adjust colors, typography, layout and animations in the live preview. Try an animated logo or a video banner. Check the phone and desktop layouts before applying the design. See [Branding and preview settings](#branding-and-preview-settings) for per-screen controls and backups.
 
 Shared tracker owners can add groups from Members. Open Morning and Afternoon separately under Sessions. Each can have optional sign-in and sign-out hours. Keep local Quick Attendance for simple timestamp collection.
 
 ## Updating an existing service
 
-Use operator/site/self-host.zip after building or the prebuilt AttendForge-2.3.5-Cloud.zip. Extract into a new folder. Follow hub/START-HERE.md for the update and verification steps. Keep the configured 1.0.0 through 2.2.1 folder private. Never use a configured deployment directory for a source build.
+For shared services running 1.0.0 through 4.0.2, use the [4.0.3 Cloud ZIP](AttendForge-4.0.3-Cloud.zip) or build `operator/site/self-host.zip` from source.
+
+1. Sync pending scans on every device, verify attendance online and export a backup.
+2. Keep your configured operator folder private and intact. Extract the ZIP into a **new folder**.
+3. From the new folder, run **`Update-Windows.cmd`** on Windows or `node update.mjs` on macOS or Linux. Select the original folder containing `wrangler.json` and `site/config.js`. Verify the Worker and Firebase project before confirming.
+4. Reopen your existing URL and check for **4.0.3** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
+
+See the [offline sync test](INSTALL-4.0.3.md) and [operator instructions](hub/START-HERE.md) for verification and rollback.
 
 Live notifications update shared rosters across accounts. Owners can use Share & manage → Brand & layout → QR cards to style existing codes and My trackers → Delete to remove their tracker. Confirm the name only after all devices have synchronized and you have saved a backup.
 
 ## Browser-first attendance
 
-Open AttendForge-2.3.5-Guide.html for 50 illustrated steps. Operator setup is described in hub/START-HERE.md. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
+Download the [illustrated guide](AttendForge-4.0.3-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
 
 The shared service uses Firebase Authentication on Spark and Cloudflare Workers Free with SQLite-backed Durable Objects. Every tracker has an isolated database. Use Share & manage for usage, maintenance, devices, pause and deletion. Changes between users are retrieved online. The signed-in shared app automatically retries pending work when reconnected. Test the site and its sign-in with two accounts before production. Public service capacity is limited. No automatic billing upgrade is configured.
 
@@ -67,13 +98,13 @@ The offline browser file, optional Windows installer and preview APK work indepe
 
 ### Build from source
 
-Install Node 24 and run npm ci. Run npm run build:hub for both the standalone builder and the prebuilt operator folder. See hub/START-HERE.md for deployment. Run npm test and npm run test:hub. After building, set UI9=1 and ENGINE=chromium, firefox or webkit and run node hub/test.mjs with the matching Playwright browser installed. Tests substitute local provider fixtures. Set CHROME to override the Chromium executable. Set PUBLIC10=1 to test public registration and UI9=1 to run the two-browser simulation. Set AF_GUIDE to an empty directory during the public Chromium UI run to capture guide screenshots. The supplied guide is prebuilt. Run node tests/shared-setup.mjs for simulated account setup with a loopback callback. The output operator/site/self-host.zip is the same clean public kit offered via Developer settings. Use node web-release.mjs to build the optional offline HTML and PWA.
+Install Node 24 and run npm ci. Run npm run build:hub for both the standalone builder and the prebuilt operator folder. See hub/START-HERE.md for deployment. Run npm test and npm run test:hub. After building, set UI9=1 and ENGINE=chromium, firefox or webkit and run node hub/test.mjs with the matching Playwright browser installed. Tests substitute local provider fixtures. Set CHROME to override the Chromium executable. Set PUBLIC10=1 to test public registration and UI9=1 to run the two-browser simulation. Set AF_GUIDE to an empty directory during the public Chromium UI run to capture guide screenshots. The supplied guide is prebuilt. Run node tests/shared-setup.mjs for simulated account setup with a loopback callback. The output operator/site/self-host.zip is the same clean public kit offered via Developer settings. Run `node web-release.mjs` to generate the optional Quick HTML and web app. This script still names its outputs `Attendance-Quick-2.3.5.html` and `AttendForge-2.3.5-Web.zip`. These are separate from the Cloud service update.
  
 On Linux install a JDK, Android SDK platform 35, build-tools 35.0.0, zip and unzip. Set ANDROID_HOME. Run sh android/build.sh --preview for an ephemeral test signature. For updates use your own private keystore and set AF_KEYSTORE, AF_KEY_ALIAS and AF_PASSWORD securely. Run sh android/build.sh without --preview. Keep the keystore outside the source tree. The supplied preview uses a temporary test signer. It cannot be updated in place by a differently signed release.
 
 ## Quick Attendance
 
-1. Open AttendForge.html. Choose **Create tracker** to go straight to Scan, or **Import participants** to begin with a CSV. No sign-in, organization, schedule or roster is required. The separate Attendance-Quick-2.3.5.html opens a single tracker directly.
+1. Open AttendForge.html. Choose **Create tracker** to go straight to Scan, or **Import participants** to begin with a CSV. No sign-in, organization, schedule or roster is required. The optional Quick HTML export opens a single tracker directly.
 2. If you have a list, start with docs/participants.csv. A header called Name and one name per row are enough. Map an existing QR column explicitly to reuse printed codes. Use a stable ID column when updating a roster. Reimporting names alone creates new people. Review skipped rows before confirming. **People → All QR cards** prints or saves the codes. Keep them private.
 3. Open **Scan → Start camera**. For an unfamiliar code, register a person or record anonymously. Anonymous entries retain a code for future matching. Avoid scanning codes containing confidential information. You can also load a QR image or type the code. Confirm the recorded time on screen. Dates and times use the device clock and selected time zone. The default rule prevents a second check-in on the same day.
 4. **Export CSV** saves today's entries. **Records** exports the filtered history with seconds. **Settings** controls duplicates, events, paired entry and exit, late arrivals, extra columns, sounds and the design. Enable Action and Duration columns for paired visits. Give each event a distinct name when using Once per event.
@@ -81,7 +112,7 @@ On Linux install a JDK, Android SDK platform 35, build-tools 35.0.0, zip and unz
 
 ### Phone cameras and installation
 
-Android file viewers may open HTML under content:// and block camera access or storage. Use a browser tab at an HTTPS address. On Cloudflare Pages Free, choose Direct Upload, upload only AttendForge-2.3.5-Web.zip, then open the new pages.dev address. Choose Test camera and grant camera access to both the browser and site. No scan is stored during this test. Use Install app or Add to Home Screen if available. After initial loading, test reopening offline. Keep a stable production address. Use a separate site for each exported web app.
+Android file viewers may open HTML under content:// and block camera access or storage. Use a browser tab at an HTTPS address. On Cloudflare Pages Free, choose Direct Upload, upload only the web ZIP generated by `node web-release.mjs`, then open the new pages.dev address. Choose Test camera and grant camera access to both the browser and site. No scan is stored during this test. Use Install app or Add to Home Screen if available. After initial loading, test reopening offline. Keep a stable production address. Use a separate site for each exported web app.
 
 The web ZIP publishes the blank builder. For a branded single tracker, select Settings → Download installable web app and upload its ZIP instead. Anyone with the URL can see the branding and settings. Each device keeps independent data. Never upload a backup, roster, private deployment bundle or the full source archive to static hosting.
 
@@ -96,13 +127,13 @@ Design your attendance tracker offline, try it with a sample roster and export a
 
 **Updating an earlier tracker?** The local Cloudflare runtime rejected the redirect setting used in scheduled checks in 0.2. This could prevent hosting and Google checks. Version 0.3 uses a supported setting and still rejects redirects. Back up the tracker, import your saved project, regenerate the package and follow **Updates and rollback** in the new START-HERE.html. Replacing only the builder leaves the old Worker running.
 
-## What changed in 0.7.1
+## Previewing motion effects
 
 Each of the 78 effects has a separate animation sequence. In **Animations & motion**, choose a category and an effect. Use **Replay animation** to try that effect in isolation on the corresponding sample and live tracker screen. The sample demonstrates the full effect. Your live preview follows device preferences, performance settings and camera limits. **Test all interactions** cycles through enabled categories, including configured delays and repetitions. To try all 78 choices individually, open the offline gallery.
 
 Screen copies now report the screens that actually changed. Entry screens use the preview frame for their spacing. The offline scanner, dialog sample and component preview use the tracker styling. Moving gradients use a clipped layer, and count-up, countdown, glow and scanning feedback have separate targets. A live camera keeps its view clear.
 
-## Design Studio in 0.7.1
+## Palette and motion settings
 
 Open **Brand & layout** and try these changes using fictional records.
 
@@ -116,9 +147,9 @@ Open **Brand & layout** and try these changes using fictional records.
 Older theme and project files can be opened directly. Save the updated file under a new name. An older builder may reject the new settings. Updating a live tracker requires a new deployment package. See **Updates and rollback** in START-HERE.html. No new cloud provider or plan is required.
 
 
-This update gives each design its own artwork and palette across the staff pages, sign-in and recovery screens. The comparison and live sign-in screens use the same controls. Scanner screens keep their identifying artwork with heavy effects turned off. The session selector shows the name, group and date together, even on a narrow phone. File buttons support both a tap and keyboard activation.
+## Branding and preview settings
 
-Open **Brand & layout → Browse 34 designs**. The gallery can search, filter, favorite, compare and preview styles using sample records. **Preset** shows each style's preferred appearance. Choose Light or Dark to compare at the same brightness. In the comparison view, **Current design** keeps the project's current appearance as a reference. Use the screen icons to try three widths, or **Show sign-in** to check the welcome screen. **Apply** updates the current draft. No account or external design service is involved.
+Use sample records to check your tracker across screen sizes. Review the sign-in page and scanner separately, since the scanner reduces visual effects to keep the camera view clear.
 
 1. Upload a logo to extract two colors when the image contains distinguishable hues. The primary color is adjusted for white text. Add a login banner and, optionally, a background. Use school-approved public artwork. Branding is visible to visitors, including before they sign in. Use a PNG, JPEG or WebP under 5 MB. Each processed image must be under 1.5 million characters.
 2. Choose an institution preset or a style. Keep the layout and navigation independent or choose the suggested template for your institution. The recommendations use local color distance, institution and light or dark preferences.
@@ -189,7 +220,7 @@ For mobile, keyboard and theme checks set EXTENDED_UI=1. Also set PDF_CHECKS=1 w
 
 After the ordinary QA run, use **npm run test:ui -- chromium**, **npm run test:ui -- firefox** and **npm run test:ui -- webkit** to repeat the screen checks. They use the most recent sample ZIP, with the same AF_ZIP value if overridden. The tests inspect text and controls within each layout and exercise keyboard and paging behavior. The physical device and assistive technology checklist remains in docs/VERIFICATION.md.
 
-The QA command also runs the gallery and design tests. Run **npm run test:designs** with ENGINE set to chromium, firefox or webkit to repeat the design workflow, including a tracker on localhost. Run **npm run test:skins -- chromium**, then repeat with firefox and webkit, for the combinations of 34 styles, ten layouts and two modes. These tests use the same sample ZIP. Navigation modes and viewport widths rotate across cases. Chromium adds an accessibility sample per preset.
+The QA command also runs the gallery and design tests. Run **npm run test:designs** with ENGINE set to chromium, firefox or webkit to repeat the design workflow, including a tracker on localhost. Run **npm run test:skins -- chromium**, then repeat with firefox and webkit, for the combinations of 34 underlying design styles, ten layouts and two modes. These tests use the same sample ZIP. Navigation modes and viewport widths rotate across cases. Chromium adds an accessibility sample per preset.
 
 The full release includes Windows launcher sources. From a Linux cross-build environment with MinGW-w64, windres and NSIS 3.11 installed, run `sh windows/build.sh` after the web build. The optional Tauri wrapper and its separate manual workflow are source-only alternatives. The included setup uses the native Windows launcher. Windows tooling is in the full release ZIP.
 
