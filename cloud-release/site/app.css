@@ -3624,6 +3624,24 @@ dialog.afSetup[open] {
  .afSetup .afPermissions[open]{border-top:1px solid var(--line);padding:8px 0}
 }
 @media(max-height:480px){.afSetup>.modalhead{padding-block:3px}.afSteps{padding-bottom:6px}.afSetupActions{padding-block:5px}.afPane{padding-block:10px}}
+
+.afHealth{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;container-type:inline-size}
+.afHealth h3{margin:0 0 4px}
+.afHealth small{line-height:1.5}
+.afHealth .afBalance{padding:18px;border-radius:var(--radius,16px);background:color-mix(in srgb,var(--brand,#287e88) 9%,transparent);display:grid;gap:12px}
+.afHealth .afLine,.afResource>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.afHealth .afLine strong:before{content:'';background:currentColor;display:inline-block;width:.52em;height:.52em;border-radius:50%;margin-right:.5em;vertical-align:.1em}
+.afHealth .afResources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.afHealth .afResource{display:grid;gap:6px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
+.afHealth .afResource progress{width:100%;appearance:none;height:8px;background:color-mix(in srgb,currentColor 13%,transparent);border:none;border-radius:8px;overflow:hidden;accent-color:var(--brand,#287e88)}
+.afHealth progress::-webkit-progress-bar{background:transparent}
+.afHealth progress::-webkit-progress-value{background:var(--brand,#287e88);border-radius:8px}
+.afHealth .afLimit progress::-webkit-progress-value{background:#cf721f}
+.afHealth .afBalance progress{height:12px}
+.afHealth .afBalance .afResource strong{font-size:1.2em}
+.afHealth .afAccount input{display:block;max-width:100%}
+.afHealth .afAccount .afResource{padding:10px 0}
+@container (max-width:780px){.afHealth .afResources{grid-template-columns:minmax(0,1fr);gap:16px}.afHealth .afBalance{padding:12px}}
 .afDash {
   display: contents;
 }
