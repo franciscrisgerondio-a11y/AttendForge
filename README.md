@@ -1,8 +1,8 @@
-# AttendForge 4.0.4
+# AttendForge 4.1.0
 
 Create a branded attendance tracker, scan QR passes or ID barcodes, and review attendance by session. Use Quick Attendance on one device or publish a shared tracker for a team.
 
-[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.0.4 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.0.4-Cloud.zip) · [Update instructions](INSTALL-4.0.4.md)
+[Open AttendForge](https://attendforge.attendforge-app.workers.dev/) · [Download the 4.1.0 Cloud ZIP](https://github.com/franciscrisgerondio-a11y/AttendForge/raw/main/AttendForge-4.1.0-Cloud.zip) · [Update instructions](INSTALL-4.1.0.md)
 
 ## Get started
 
@@ -13,7 +13,23 @@ Create a branded attendance tracker, scan QR passes or ID barcodes, and review a
 | Update an existing Cloud service | Extract the Cloud ZIP into a fresh folder and follow [Updating an existing service](#updating-an-existing-service). |
 | Host a new Cloud service | Follow the [operator guide](hub/START-HERE.md). Use `Setup-Windows.cmd` on Windows or `node setup.mjs` on macOS or Linux. |
 
-## What's new in 4.0.4
+## What's new in 4.1.0
+
+This release completes personalized QR distribution for hosted shared trackers. Feature development is frozen for maintenance and fixes.
+
+### Email personal QR codes
+
+On a hosted shared tracker, sign in as the **owner**. Enable Gmail API in the same Google Cloud project as Firebase and configure Google consent for `gmail.send` if needed. External use may require Google verification. Use a fictional member and send a sample first.
+
+1. In **Members**, add a **QR email** or import a CSV with **Member ID**, **Member Name**, **Group** and **QR email**. The importer also recognizes Email, Email Address and E-mail. Prefer QR email to keep addresses separate from any visible custom Email field. Existing custom fields retain their visibility. For existing members use **Edit**. Importing duplicate IDs is rejected. Delivery addresses do not grant access.
+2. Choose **Email QR codes** next to Print cards. Select all, specific members, groups or Unsent. Correct missing, invalid and shared addresses in Members. Verify addresses against your roster. A valid format cannot prove mailbox ownership. Archived and expired passes are excluded.
+3. Customize the subject and message. Use the buttons to insert `{{Name}}`, `{{FirstName}}`, `{{MemberID}}`, `{{Group}}`, `{{Organization}}` or `{{TrackerName}}`. For example, “Good morning, {{FirstName}}!” Save the template for reuse. Check several previews and choose **Send sample to myself** for a dummy code. A static image replaces video when a banner is available. Email apps may adjust colors or hide inline images.
+4. Review the count and addresses. Confirm any repeats. **Send all** requests Google authorization and sends one message per person with the same personal code inline and as a PNG. No Gmail compose window opens. Tokens stay in memory. Keep this tab online and open. A batch can contain up to 5,000 entries. Gmail limits, tracker capacity or session expiration can pause it sooner.
+5. Pause between deliveries, reopen **Email QR codes** to resume or retry rejected messages, and finish the batch to start another. Sent means Gmail accepted the message. For uncertain results, wait a minute, check Gmail Sent and mark the result before retrying. Cancellation stops remaining work. Messages already accepted cannot be recalled. Skipped members need a new review. History shows the latest 20 batches by member ID.
+
+Protect owner backups, which include QR contacts. Mail drafts and delivery logs stay with the hosted tracker and are excluded from attendance exports and portable backups. Review past deliveries before sending after a restore. Offline check-in works independently. Outgoing emails never enter the offline attendance queue.
+
+### Also in 4.0.4
 
 - **Light and dark modes** now follow the tracker across Studio previews, mobile menus, scanner screens and shared service controls. Switching modes in a preview leaves your saved tracker preference alone.
 - **Attendance status** colors, selected controls, chart bars and alerts have improved contrast in dark mode.
@@ -82,20 +98,20 @@ Shared tracker owners can add groups from Members. Open Morning and Afternoon se
 
 ## Updating an existing service
 
-For shared services running 1.0.0 through 4.0.3, use the [4.0.4 Cloud ZIP](AttendForge-4.0.4-Cloud.zip) or build `operator/site/self-host.zip` from source.
+For shared services running 1.0.0 through 4.0.9, use the [4.1.0 Cloud ZIP](AttendForge-4.1.0-Cloud.zip) or build `operator/site/self-host.zip` from source.
 
 1. Sync pending scans on every device, verify attendance online and export a backup.
 2. Keep your configured operator folder private and intact. Extract the ZIP into a **new folder**.
 3. From the new folder, run **`Update-Windows.cmd`** on Windows or `node update.mjs` on macOS or Linux. Select the original folder containing `wrangler.json` and `site/config.js`. Verify the Worker and Firebase project before confirming.
-4. Reopen your existing URL and check for **4.0.4** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
+4. Reopen your existing URL and check for **4.1.0** in **My trackers**. Test a scan and confirm it appears on a second device. Keep the updated folder for future upgrades.
 
-See the [offline sync test](INSTALL-4.0.4.md) and [operator instructions](hub/START-HERE.md) for verification and rollback.
+See the [offline sync test](INSTALL-4.1.0.md) and [operator instructions](hub/START-HERE.md) for verification and rollback.
 
 Live notifications update shared rosters across accounts. Owners can use Share & manage → Brand & layout → QR cards to style existing codes and My trackers → Delete to remove their tracker. Confirm the name only after all devices have synchronized and you have saved a backup.
 
 ## Browser-first attendance
 
-Download the [illustrated guide](AttendForge-4.0.4-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
+Download the [illustrated guide](AttendForge-4.1.0-Guide.html) and open it in a browser. Some screenshots show earlier controls. On the hosted site select Continue with Google, create a tracker and publish it. Participants need no login. Any verified Google account can publish when the operator selects PUBLIC. Private sites can restrict publication to an email list. My trackers shows separate Owned and Joined views, search, publishing capacity and an optional installation shortcut. Staff membership is always invitation-based. Developer settings contains the advanced builder and a clean self-host package.
 
 The shared service uses Firebase Authentication on Spark and Cloudflare Workers Free with SQLite-backed Durable Objects. Every tracker has an isolated database. Use Share & manage for usage, maintenance, devices, pause and deletion. Changes between users are retrieved online. The signed-in shared app automatically retries pending work when reconnected. Test the site and its sign-in with two accounts before production. Public service capacity is limited. No automatic billing upgrade is configured.
 
