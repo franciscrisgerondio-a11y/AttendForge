@@ -393,3 +393,23 @@ test('hosted QR contacts are separate from access and ordinary custom fields', (
   api({ action: 'edit', ...student, contactEmail: '' })
   assert.equal(q('select * from qr_contacts').length, 0)
 })
+test('hosted owner backups carry addresses without reusing delivery stamps and restore legacy rows', () => {
+  const source = fixture()
+  const api = ({ q, p }, b) => run(q, p, owner, b, false, now, true)
+  api(source, {
+    action: 'import',
+    rows: [
+      { ...student, contactEmail: 'member@example.org' },
+      { ...student, id: '2' },
+    ],
+  })
+  const data = api(source, { action: 'backup' })
+  assert.equal(data.students[0].contactEmail, 'member@example.org')
+  assert.equal(data.students[1].contactEmail, undefined)
+  assert.ok(!JSON.stringify(data).includes('mailStamp'))
+  const dest = fixture({ id: source.p.id })
+  api(dest, { action: 'restore', data })
+  const contacts = (x) => x.q('SELECT * FROM qr_contacts')
+  assert.equal(contacts(dest)[0].email, 'member@example.org')
+  assert.notEqual(contacts(dest)[0].stamp, contacts(source)[0].stamp)
+})
