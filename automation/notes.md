@@ -1,3 +1,5 @@
+Team attendance uses smaller updates and shared daily write reservations. Invite each officer as a Scanner for their assigned groups. Check Usage before a large import or second session. Keep blue pending scans on the original device until synchronized. Usage estimates include occasional accounting writes. The daily reset does not clear storage.
+
 In Settings, use Backup and recovery to download, reopen and check a saved file. Review the target and counts before restoring. Sync every device first. Cancel during upload or wait for verification once the commit starts. A backup request alone does not prove that you have a usable file.
 
 In Reports, review the current dates, time zone, filters and sync status. Choose Export report to preview every page. Select individual records for CSV, Excel or Print / PDF, or select totals for grouped CSV. Share report remains separate. In local Records, select the row count to preview your export.
