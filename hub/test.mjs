@@ -4,16 +4,19 @@ import { build } from 'esbuild'
 import { initial, id } from '../src/model.js'
 import { defaultStudio, snapshot } from '../src/themes.js'
 import assert from 'node:assert/strict'
-const code = (
-  await build({
-    entryPoints: ['hub/worker.js'],
-    external: ['cloudflare:workers'],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    minify: true,
-  })
-).outputFiles[0].text
+import { readFileSync } from 'node:fs'
+const code = process.env.AF_BUILT
+  ? readFileSync('operator/worker.mjs', 'utf8')
+  : (
+      await build({
+        entryPoints: ['hub/worker.js'],
+        external: ['cloudflare:workers'],
+        bundle: true,
+        write: false,
+        format: 'esm',
+        minify: true,
+      })
+    ).outputFiles[0].text
 const { privateKey, publicKey } = await generateKeyPair('RS256')
 const project = 'demo-attendforge',
   origin = 'https://demo-attendforge.firebaseapp.com'
