@@ -10,7 +10,7 @@ export async function test(mf, origin, token, request) {
   const browser = await { chromium, webkit, firefox }[name].launch(
     name === 'chromium' ? { args: ['--no-sandbox'], executablePath: process.env.CHROME } : {},
   )
-  const dir = 'operator/site/'
+  let dir = (process.env.AF_OPERATOR || 'operator') + '/site/'
   const creds = await Promise.all(
     ['owner@example.org', 'guest@example.org'].map(async (email) => ({
       uid: email,
@@ -47,7 +47,7 @@ export async function test(mf, origin, token, request) {
     if (path === 'config.js' || path === 'sw.js') {
       res.writeHead(200, { ...headers, 'content-type': 'text/javascript' })
       return res.end(
-        path === 'sw.js' ? readFileSync('operator/sw-template.js') : 'window.AF_CONFIGURATION={}',
+        path === 'sw.js' ? readFileSync(dir + '../sw-template.js') : 'window.AF_CONFIGURATION={}',
       )
     }
     if (!/^[\w.-]+$/.test(path) || !existsSync(dir + path)) {
@@ -104,6 +104,7 @@ export async function test(mf, origin, token, request) {
   const make = async (actor) => {
     const ctx = await browser.newContext({
       viewport: { width: actor ? 360 : 1280, height: 850 },
+      reducedMotion: process.env.AF_CAPTURE ? 'reduce' : 'no-preference',
       timezoneId: 'Asia/Manila',
     })
     await ctx.addInitScript((i) => {
@@ -157,6 +158,13 @@ export async function test(mf, origin, token, request) {
           studio: defaultStudio(),
           shared: true,
           scheduleEnabled: false,
+          ...(process.env.AF_CAPTURE
+            ? {
+                title: 'International Robotics Society • Annual Convention',
+                brand: '#681F52',
+                logo: 'data:image/png;base64,' + readFileSync(dir + 'icon192.png').toString('base64'),
+              }
+            : {}),
           groups: ['Blue', 'Gold'],
           defaultGroup: 'Gold',
         },
@@ -192,6 +200,30 @@ export async function test(mf, origin, token, request) {
         await click('Enable portal', dialog)
         const link = await dialog.getByLabel('Portal link').inputValue()
         const key = new URLSearchParams(new URL(link).hash.slice(1)).get('pass')
+        if (process.env.AF_CAPTURE) {
+          await click('Close', dialog)
+          const guest = await make(1)
+          await guest.addInitScript(() => (localStorage.startSignedOut = '1'))
+          await guest.goto(link)
+          await guest.waitForSelector('.afPortalName')
+          for (const mode of ['Light', 'Dark']) {
+            if (mode === 'Dark') await p.locator('.track .afMode').click()
+            await p.locator('.hubBar.' + mode).waitFor()
+            for (const width of [390, 1280]) {
+              for (const page of [p, guest]) {
+                await page.setViewportSize({ width, height: 844 })
+                await page.evaluate(() => document.fonts.ready)
+                await page.waitForTimeout(400)
+              }
+              const path = process.env.PROOF + '/' + mode + width
+              await p.locator('.hubBar').screenshot({ path: path + 'bar.png', animations: 'disabled' })
+              await guest.screenshot({ path: path + 'gate.png', animations: 'disabled' })
+            }
+          }
+          assert.deepEqual(errors, [])
+          console.log('Captured eight organizer views')
+          return
+        }
         const appearance = async (key, extra = '') => {
           const res = await mf.dispatchFetch(origin + '/api', {
             method: 'POST',
@@ -626,7 +658,11 @@ export async function test(mf, origin, token, request) {
       await messenger.close()
       console.log('Messenger handoff preserved invitation')
       const first = await make(0)
-      await first.addInitScript(() => (localStorage.startSignedOut = '1'))
+      // Persist the mock login across a real top-level reload during an upgrade.
+      await first.addInitScript(() => {
+        if (!sessionStorage.fixtureSignedIn) localStorage.startSignedOut = '1'
+        else delete localStorage.startSignedOut
+      })
       const downloads = []
       first.on('download', (d) => downloads.push(d.suggestedFilename()))
       await first.goto(url)
@@ -642,6 +678,7 @@ export async function test(mf, origin, token, request) {
       await snap('login', first, btn(first, 'Continue with Google'))
       await click('Continue with Google', first)
       await see('No shared trackers yet', first)
+      await first.evaluate(() => (sessionStorage.fixtureSignedIn = '1'))
       await snap('create', first, btn(first, 'Create tracker'))
       await click('Create tracker', first)
       await first.getByLabel('Tracker name', { exact: true }).fill('Robotics Club')
@@ -834,6 +871,11 @@ export async function test(mf, origin, token, request) {
       await click('Reports', admin)
       await see('Pending sync', admin.locator('main table'))
       assert.equal(await first.getByText('Offline Student').count(), 0)
+      if (process.env.AF_SWITCH) {
+        await mf.upgrade()
+        dir = 'operator/site/'
+        console.log('Worker switched with three pending changes')
+      }
       await admin.context().setOffline(false)
       await admin
         .locator('.afPending')
@@ -851,6 +893,24 @@ export async function test(mf, origin, token, request) {
         .filter({ hasText: 'Offline lab' })
         .getByText('Present', { exact: true })
         .waitFor()
+      if (process.env.AF_SWITCH) {
+        await first.reload()
+        // Wait for the mobile drawer before the click helper chooses a navigation path.
+        await first.getByRole('button', { name: 'Menu', exact: true }).waitFor()
+        await click('Reports', first)
+        await see('Offline Student', first)
+        assert.equal(
+          await first
+            .getByRole('row')
+            .filter({ hasText: 'Offline Student' })
+            .filter({ hasText: 'Offline lab' })
+            .count(),
+          1,
+        )
+        assert.deepEqual(errors, [])
+        console.log('One matching row after upgrade and reload')
+        return
+      }
       await click('Members', first)
       await click('Members', admin)
       console.log(
