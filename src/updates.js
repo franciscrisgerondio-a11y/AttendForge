@@ -20,11 +20,18 @@ export function useUpdates(enabled, api, tid, revision, refresh, denied, page) {
     let scansOnly = true
     function flush() {
       queued = undefined
-      if (stopped || !visible() || !pending || pending === refs.current.revision) return
+      if (stopped || !visible() || !pending) return
+      // The initial state may land between watch and this callback. A revision
+      // already on screen must not turn the next scan into a full reload.
+      if (pending === refs.current.revision) {
+        scansOnly = true
+        return
+      }
       if (refs.current.refresh(scansOnly) === false) queued = setTimeout(flush, 450)
       else scansOnly = true
     }
     function signal(key, scan = false) {
+      if (pending === refs.current.revision) scansOnly = true
       if (key !== refs.current.revision && !scan) scansOnly = false
       pending = key
       if (!queued && key !== refs.current.revision) queued = setTimeout(flush, scan ? 1000 : 350)
