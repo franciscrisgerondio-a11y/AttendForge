@@ -2827,3 +2827,11 @@ dialog:has(.searchPanel) {
   .toggle input[type=checkbox]:checked::before { transform: translateX(14px); }
   .toggle input[type=checkbox]:disabled { opacity: .55; cursor: not-allowed; }
 }
+@keyframes afEnterSheet {
+  from { translate: -24px 0; opacity: .3; }
+  to { translate: 0; opacity: 1; }
+}
+@keyframes afEnterPanel {
+  from { translate: 0 6px; opacity: 0; }
+  to { translate: 0; opacity: 1; }
+}
