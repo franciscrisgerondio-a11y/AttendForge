@@ -383,3 +383,13 @@ test('simultaneous year mapping moves each original group once', () => {
     ['B', 'A'],
   )
 })
+test('hosted QR contacts are separate from access and ordinary custom fields', () => {
+  const { p, q, call } = fixture()
+  const api = (b) => run(q, p, owner, b, false, now, true)
+  api({ action: 'import', rows: [{ ...student, contactEmail: ' x@example.org ' }] })
+  assert.equal(api({ action: 'state', ...range }).students[0].contactEmail, 'x@example.org')
+  assert.equal(call('state', range).students[0].contactEmail, undefined)
+  assert.equal(q('select * from staff').length, 1)
+  api({ action: 'edit', ...student, contactEmail: '' })
+  assert.equal(q('select * from qr_contacts').length, 0)
+})
