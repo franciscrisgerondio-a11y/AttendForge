@@ -72,6 +72,9 @@ export class Hub extends DurableObject {
     this.q('CREATE TABLE IF NOT EXISTS indexed (tid TEXT PRIMARY KEY)')
     this.q('CREATE TABLE IF NOT EXISTS allotments(tid TEXT PRIMARY KEY, bytes INTEGER NOT NULL)')
     this.q('INSERT OR IGNORE INTO allotments SELECT tid,100000000 FROM projects')
+    this.q(
+      'CREATE TABLE IF NOT EXISTS daily_grant(tid TEXT PRIMARY KEY,day TEXT,n INTEGER) WITHOUT ROWID',
+    )
     this.directoryReady = true
   }
   capacity() {
