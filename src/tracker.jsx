@@ -414,6 +414,8 @@ export function Tracker({
     [roles, V] = useState([]),
     [filter, Z] = useState(''),
     [busy, B] = useState(false)
+  const [staffSearch, setStaffSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('')
   const [op, setOp] = useState({
     cols: ['day', 'session', 'g', 'student', 'name', 'status', 'arrival', 'departure', 'minutes'],
     year: '',
@@ -827,6 +829,12 @@ export function Tracker({
     />
   )
   const sessionPage = s && nav.includes('Scanner') ? 'Scanner' : nav.includes('Sessions') ? 'Sessions' : null
+  const roleLabel = id => id === 'owner' ? p.ownerLabel : state.labels?.[id] || id
+  const staffRoles = [...new Set(staff.map(person => person.role))]
+  const directory = page === 'Team' ? staff.filter(person =>
+    (!roleFilter || person.role === roleFilter) &&
+    [person.email,roleLabel(person.role)].join(' ').toLowerCase().includes(staffSearch.trim().toLowerCase())
+  ) : []
   const content = {
     Overview: () => (
       <>
@@ -1071,6 +1079,10 @@ export function Tracker({
           </small>
         )}
         {search}
+        <div className="row between wrap rosterCount">
+          <small role="status">{filtered.length} of {roster.length} members</small>
+          {q && <button onClick={() => Q('')}>Clear search</button>}
+        </div>
         {(can('edit') || can('archive')) && (
           <details open={bulk} onToggle={(e) => Bulk(e.currentTarget.open)}>
             <summary>Bulk actions · {Object.keys(picked).length} selected</summary>
@@ -1085,7 +1097,7 @@ export function Tracker({
               <button onClick={() => pickRows({})}>Clear selection</button>
               {bulk &&
                 filtered.slice(0, 100).map((x) => (
-                  <div className="row wrap" key={x.id}>
+                  <div className="row wrap batchMember" key={x.id}>
                     <label>
                       <input
                         type="checkbox"
@@ -1601,17 +1613,35 @@ export function Tracker({
       </div>
     ),
     Team: () => (
-      <div className="card stack">
+      <div className="card stack directory">
+        <div className="row between wrap">
+          <h2>Staff access</h2>
         {can('invite') && (
           <button className="primary" onClick={() => open('Invite staff', invite())}>
             Invite staff
           </button>
         )}
-        <Table
+        </div>
+        <div className="directoryTools">
+          <label className="field">Find staff
+            <input type="search" autoComplete="off" placeholder="Email or role…" value={staffSearch} onChange={e=>setStaffSearch(e.target.value)} />
+          </label>
+          <label className="field">Filter by role
+            <select value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}>
+              <option value="">All roles</option>
+              {staffRoles.map(id=><option key={id} value={id}>{roleLabel(id)}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="row between wrap">
+          <small role="status">{directory.length} of {staff.length} staff accounts</small>
+          {(staffSearch || roleFilter) && <button onClick={()=>{setStaffSearch('');setRoleFilter('')}}>Clear staff filters</button>}
+        </div>
+        <Table key={JSON.stringify([staffSearch,roleFilter])}
           headers={['Staff', 'Role', ...(grouped ? ['Groups'] : []), '']}
-          rows={staff.map((x) => [
+          rows={directory.map((x) => [
             x.email,
-            x.role === 'owner' ? p.ownerLabel : state.labels[x.role],
+            roleLabel(x.role),
             ...(grouped
               ? [
                   JSON.parse(x.groupset).join(', ') ||
@@ -1652,7 +1682,8 @@ export function Tracker({
             ) : null,
           ])}
         />
-        <h3>Pending invitations</h3>
+        <h2>Pending invitations</h2>
+        {!state.invites.length && <small>No outstanding invitations.</small>}
         {state.invites.map((x) => (
           <div key={x.email} className="row between">
             {x.email}
