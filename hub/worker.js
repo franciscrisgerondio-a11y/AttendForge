@@ -121,7 +121,7 @@ export class Hub extends DurableObject {
           }),
         )
         if (added.size) {
-          const need = this.current().writes + this.writes + 2
+          const need = this.current().writes + this.writes + 1 + (this.previous ? 2 : 0)
           if (need > budgets.writes)
             return batch.map((_, i) =>
               results[i].error ? results[i] : { error: 'Daily write budget reached. Check Usage.' },
@@ -134,17 +134,23 @@ export class Hub extends DurableObject {
           const items = last ? JSON.parse(last.items) : []
           if (last && items.length + added.size <= 128)
             this.q(
-              'UPDATE claim_pages SET items=? WHERE seq=?',
+              'UPDATE claim_pages SET items=?,meter=? WHERE seq=?',
               JSON.stringify([...items, ...added]),
+              this.pageMeter(batch.length),
               last.seq,
             )
-          else this.q('INSERT INTO claim_pages(items) VALUES(?)', JSON.stringify([...added]))
+          else
+            this.q(
+              'INSERT INTO claim_pages(items,meter) VALUES(?,?)',
+              JSON.stringify([...added]),
+              this.pageMeter(batch.length),
+            )
         }
         return results
       })
       if (results.some((r) => r.data)) for (const [stamp, t] of added) this.claimIndex.set(stamp, t)
+      this.usage(batch.length)
       for (let i = 0; i < batch.length; i++) {
-        this.usage()
         batch[i].resolve(results[i])
       }
     } catch (e) {
