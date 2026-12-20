@@ -1,0 +1,166 @@
+import JSZip from 'jszip'
+import { validate, check, id, themeRatio } from './model.js'
+import { save } from './ui.jsx'
+import bundle from 'virtual:bundle'
+export async function processImage(file, banner = false) {
+  check(
+    file && ['image/png', 'image/webp', 'image/jpeg'].includes(file.type) && file.size < 5000000,
+    'Choose a PNG, JPG or WebP under 5 MB.',
+  )
+  const img = await createImageBitmap(file)
+  check(img.width * img.height < 25000000, 'Maximum 25 megapixels')
+  const c = document.createElement('canvas'),
+    s = Math.min(1, (banner ? 1200 : 360) / Math.max(img.width, img.height))
+  c.width = Math.max(1, Math.round(img.width * s))
+  c.height = Math.max(1, Math.round(img.height * s))
+  const ctx = c.getContext('2d')
+  ctx.drawImage(img, 0, 0, c.width, c.height)
+  img.close()
+  const data = c.toDataURL(banner ? 'image/webp' : 'image/png', 0.84)
+  const px = ctx.getImageData(0, 0, c.width, c.height).data,
+    palette = new Map()
+  for (let i = 0; i < px.length; i += 16) {
+    const v = [...px.slice(i, i + 3)].map((x) => Math.round(x / 17) * 17)
+    if (px[i + 3] < 150 || Math.max(...v) - Math.min(...v) < 36) continue
+    const k = v.join(' ')
+    palette.set(k, (palette.get(k) || 0) + 1)
+  }
+  const best = [...palette.entries()].sort((a, b) => b[1] - a[1])[0]
+  if (!best) return { data }
+  let rgb = best[0].split(' ').map(Number),
+    hex = () => '#' + rgb.map((x) => x.toString(16).padStart(2, '0')).join('')
+  while (themeRatio(hex()) < 4.5) rgb = rgb.map((x) => Math.floor(x * 0.91))
+  return { data, brand: hex() }
+}
+async function icon(p) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 512
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = p.brand
+  ctx.fillRect(0, 0, 512, 512)
+  if (p.logo) {
+    const img = new Image()
+    img.src = p.logo
+    await img.decode()
+    let s = 440 / Math.max(img.width, img.height)
+    ctx.drawImage(
+      img,
+      (512 - img.width * s) / 2,
+      (512 - img.height * s) / 2,
+      img.width * s,
+      img.height * s,
+    )
+  } else {
+    ctx.font = 'bold 268px Arial'
+    ctx.fillStyle = 'white'
+    ctx.textAlign = 'center'
+    ctx.fillText(p.school.slice(0, 2).toUpperCase(), 256, 340)
+  }
+  return c.toDataURL().split(',')[1]
+}
+export async function projectZip(p) {
+  validate(p)
+  const zip = new JSZip(),
+    json = (file, object) => zip.file(file, JSON.stringify(object, null, 2))
+  const pub = [
+    'title',
+    'school',
+    'type',
+    'zone',
+    'ownerLabel',
+    'brand',
+    'logo',
+    'banner',
+    'layout',
+    'nav',
+    'buttons',
+    'shape',
+    'shadow',
+    'border',
+    'radius',
+    'font',
+    'spacing',
+    'mode',
+    'table',
+    'motion',
+    'privacy',
+    'maintenance',
+    'interval',
+    'start',
+    'end',
+    'excused',
+    'threshold',
+    'id',
+  ]
+  const priv = [
+    'id',
+    'owner',
+    'ownerLabel',
+    'groups',
+    'roles',
+    'zone',
+    'days',
+    'holidays',
+    'start',
+    'end',
+    'grace',
+    'checkout',
+    'maintenance',
+    'interval',
+  ]
+  const take = (names) => Object.fromEntries(names.map((k) => [k, p[k]]))
+  for (const [f, v] of Object.entries(bundle)) zip.file(f, v)
+  json('dist/school.json', take(pub))
+  json('private/settings.json', take(priv))
+  json('private/project.attendforge', p)
+  json('dist/manifest.webmanifest', {
+    name: p.title,
+    short_name: p.school.slice(0, 12),
+    start_url: '/',
+    display: 'standalone',
+    theme_color: p.brand,
+    background_color: '#ffffff',
+    icons: [{ src: 'icon.png', sizes: '512x512', type: 'image/png' }],
+  })
+  zip.file('dist/icon.png', await icon(p), { base64: true })
+  zip.file('dist/sw.js', bundle['dist/sw.js'].replace('RELEASE_VERSION', id()))
+  zip.file('templates/student-import.csv', 'id,name,group\r\n')
+  json('validation/release.json', {
+    version: 1,
+    generated: new Date().toISOString(),
+    contrast: themeRatio(p.brand),
+    roles: p.roles.length,
+    offlineValidation: 'Configuration passed',
+    requiresTesting: [
+      'Google sign in',
+      'Cloud permissions',
+      'Maintenance token exchange',
+      'Physical QR scans',
+      'Quota and accessibility review',
+    ],
+  })
+  json('firebase.json', {
+    hosting: {
+      public: 'dist',
+      ignore: ['**/.*', '**/node_modules/**'],
+      headers: [
+        {
+          source: '**',
+          headers: Object.entries({
+            'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'no-referrer',
+            'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+            'X-Frame-Options': 'DENY',
+            'Cache-Control': 'no-cache',
+            'Content-Security-Policy':
+              "default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+          }).map(([key, value]) => ({ key, value })),
+        },
+      ],
+    },
+  })
+  zip.file('.gitignore', 'private/\n.wrangler/\n.env*\n.dev.vars*\nclient_secret*\n')
+  zip.file('Deploy-Windows.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs\r\npause\r\n')
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
+  return save((p.title.replace(/[^a-z0-9-]+/gi, '-') || 'Tracker') + '.zip', blob, 'application/zip')
+}
