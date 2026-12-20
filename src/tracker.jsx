@@ -1,0 +1,1096 @@
+import React, { useEffect, useState, useRef } from 'react'
+import {
+  Users,
+  UserCheck,
+  ScanLine,
+  LayoutGrid,
+  CalendarDays,
+  FileBarChart,
+  Shield,
+  Clock3,
+  Activity,
+  Settings,
+  GraduationCap,
+  Printer,
+  ArrowUpRight,
+  Download,
+  LogOut,
+  RotateCw,
+  ChevronRight,
+  UserRoundPlus,
+} from 'lucide-react'
+import QRCode from 'qrcode'
+import Papa from 'papaparse'
+import { summary, clock, check, available, sections, csvSafe, minutes, validRoles } from './model.js'
+import { Field, Modal, Roles, Toggle, save, icons } from './ui.jsx'
+import { CameraBox, Offline, prepare, seal, unseal } from './scanner.jsx'
+const symbols = [
+  LayoutGrid,
+  ScanLine,
+  Users,
+  CalendarDays,
+  FileBarChart,
+  Shield,
+  Clock3,
+  Activity,
+  Settings,
+]
+const safeStatus = { Late: 'amber', Pending: 'slate', Absent: 'red', Excused: 'blue', Present: 'green' }
+export function brandStyle(p) {
+  const layout = p.layout
+  return {
+    '--accent': p.brand,
+    '--curve': p.radius + 'px',
+    '--gap': p.spacing === 'Compact' ? '10px' : p.spacing === 'Spacious' ? '26px' : '18px',
+    '--bsize': p.border === 'None' ? '0px' : p.border === 'Bold' ? '2px' : '1px',
+    '--shadow':
+      p.shadow === 'None'
+        ? 'none'
+        : p.shadow === 'Strong'
+          ? '0 9px 28px #1533591f'
+          : '0 2px 5px #17346508',
+    '--btn': p.shape === 'Pill' ? '40px' : p.shape === 'Square' ? '2px' : '9px',
+    fontFamily:
+      p.font === 'Serif'
+        ? 'Georgia,serif'
+        : p.font === 'System'
+          ? 'system-ui,sans-serif'
+          : 'Inter,Arial,sans-serif',
+  }
+}
+export function Logo({ p }) {
+  return (
+    <div className="row org">
+      {p.logo ? (
+        <img alt="" src={p.logo} />
+      ) : (
+        <b>
+          <GraduationCap />
+        </b>
+      )}
+      <strong>{p.school || 'Westbridge Academy'}</strong>
+    </div>
+  )
+}
+export function shellClass(p) {
+  const nav =
+    p.nav === 'Automatic'
+      ? ['Campus', 'Minimal', 'Classic', 'Event'].includes(p.layout)
+        ? 'Top'
+        : p.layout === 'Mobile first'
+          ? 'Bottom'
+          : p.layout === 'Kiosk'
+            ? 'Compact'
+            : 'Side'
+      : p.nav
+  return [
+    'track',
+    nav,
+    p.motion ? '' : 'still',
+    p.mode,
+    p.buttons,
+    p.table,
+    p.layout.replaceAll(' ', '_'),
+  ].join(' ')
+}
+const toFile = (rows) =>
+  save(
+    'Attendance-' + new Date().toISOString().slice(0, 10) + '.csv',
+    '\ufeff' +
+      Papa.unparse(
+        rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, csvSafe(v)]))),
+      ),
+    'text/csv',
+  )
+function Table({ headers, rows }) {
+  return (
+    <div className="scroll">
+      <table>
+        <thead>
+          <tr>
+            {headers.map((h, i) => (
+              <th key={i}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((v, j) => (
+                <td key={j}>{v ?? '—'}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <p className="empty">No entries to display</p>}
+    </div>
+  )
+}
+export function Stats({ rows, p }) {
+  const s = summary(rows, p.excused)
+  return (
+    <div className="stats">
+      {[
+        ['Attendance', s.rate == null ? '—' : s.rate + '%', Activity, 'blue'],
+        ['On time', s.present, UserCheck, 'green'],
+        ['Late', s.late, Clock3, 'amber'],
+        ['Absent', s.absent, Users, 'red'],
+      ].map(([n, v, I, c]) => (
+        <div key={n} className="card">
+          <span className={'metric ' + c}>
+            <I />
+          </span>
+          <small>{n}</small>
+          <strong>{v}</strong>
+        </div>
+      ))}
+    </div>
+  )
+}
+function Analytics({ rows, p, role }) {
+  const show = (k) => !role.widgets || role.widgets.includes(k)
+  let dates = Object.groupBy(rows, (r) => r.day),
+    groups = Object.groupBy(rows, (r) => r.g),
+    students = Object.groupBy(rows, (r) => r.student)
+  let sorted = Object.entries(dates).sort().slice(-12),
+    tab = (entries) =>
+      entries.map(([k, v]) => {
+        let s = summary(v, p.excused)
+        return [
+          k,
+          s.present,
+          s.late,
+          s.absent,
+          s.exc,
+          s.rate == null ? '—' : s.rate + '%',
+          v.reduce(
+            (a, x) => a + (x.arrival && x.departure ? minutes(x.departure) - minutes(x.arrival) : 0),
+            0,
+          ),
+        ]
+      })
+  const studentStats = Object.entries(students).map(([k, v]) => {
+    const stats = summary(v, p.excused)
+    const attended = v.filter((x) => x.arrival),
+      avg = attended.length
+        ? Math.round(attended.reduce((n, x) => n + minutes(x.arrival), 0) / attended.length)
+        : null
+    const avgText =
+      avg === null
+        ? '—'
+        : String(Math.floor(avg / 60)).padStart(2, '0') + ':' + String(avg % 60).padStart(2, '0')
+    let consecutive = 0
+    for (const x of v.filter((x) => x.closed)) {
+      if (x.status !== 'Absent') break
+      consecutive++
+    }
+    return [
+      v[0].name + ' · ' + k,
+      stats.rate === null ? '—' : stats.rate + '%',
+      consecutive,
+      avgText,
+      v.filter((x) => x.device).length,
+    ]
+  })
+  const h = ['Group', 'On time', 'Late', 'Absent', 'Excused', 'Rate', 'Minutes']
+  return (
+    <>
+      <Stats rows={rows} p={p} />
+      {show('trend') && (
+        <div className="card stack">
+          <h3>Attendance trend</h3>
+          {sorted.length ? (
+            <div className="chart">
+              {sorted.map(([k, rs]) => {
+                let s = summary(rs, p.excused)
+                return (
+                  <div key={k}>
+                    <small>{s.rate ?? '—'}%</small>
+                    <b style={{ height: (s.rate || 1) + 'px' }} />
+                    <small>{k.slice(5)}</small>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p>Open a session to see attendance here.</p>
+          )}
+          <small>
+            Target {p.threshold}% · Pending entries excluded
+            {p.excused ? ' · Excused entries excluded' : ''}
+          </small>
+        </div>
+      )}
+      {show('groups') && (
+        <div className="card">
+          <h3>Group performance</h3>
+          <Table headers={h} rows={tab(Object.entries(groups))} />
+        </div>
+      )}
+      {show('students') && (
+        <div className="card">
+          <h3>Students below target</h3>
+          <Table
+            headers={['Student', ...h.slice(1)]}
+            rows={tab(
+              Object.entries(students)
+                .filter(([, v]) => {
+                  const s = summary(v, p.excused)
+                  return s.rate !== null && s.rate < p.threshold
+                })
+                .map(([k, v]) => [k + ' · ' + v[0].name, v]),
+            )}
+          />
+        </div>
+      )}
+      {show('students') && (
+        <details className="card">
+          <summary>Individual attendance details</summary>
+          <Table
+            headers={['Student', 'Rate', 'Latest absence streak', 'Mean arrival', 'Offline scans']}
+            rows={studentStats}
+          />
+        </details>
+      )}
+    </>
+  )
+}
+export function Tracker({ p, api, logout, offline, preview = false }) {
+  const [state, S] = useState(null),
+    [page, P] = useState(''),
+    [msg, M] = useState(''),
+    [rev, R] = useState(0),
+    [modal, D] = useState(null),
+    [form, F] = useState({}),
+    [q, Q] = useState(''),
+    [sid, I] = useState(''),
+    [out, O] = useState(false),
+    [local, L] = useState(false),
+    [rows, A] = useState([]),
+    [cards, C] = useState([]),
+    [roles, V] = useState([]),
+    [filter, Z] = useState(''),
+    [busy, B] = useState(false)
+  const lock = useRef(false),
+    today = clock(p.zone).date,
+    [from, H] = useState(new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)),
+    [to, T] = useState(today)
+  const can = (k) => state?.role?.perm.includes(k)
+  const change = (page) => {
+    P(page)
+    M('')
+    Q('')
+    Z('')
+    O(false)
+    D(null)
+  }
+  const reload = () => R((x) => x + 1),
+    fields = (o) => F((x) => ({ ...x, ...o })),
+    open = (kind, obj = {}) => {
+      F(obj)
+      D(kind)
+      M('')
+    }
+  async function task(fn) {
+    if (lock.current) return
+    lock.current = true
+    B(true)
+    M('')
+    try {
+      await fn()
+    } catch (e) {
+      M(e.message)
+    } finally {
+      lock.current = false
+      B(false)
+    }
+  }
+  const send = (action, params = {}, after) =>
+    task(async () => {
+      const r = await api({ ...params, action })
+      if (r.sid) I(r.sid)
+      D(null)
+      M(r.message || 'Saved')
+      if (after) await after(r)
+      if (action !== 'scan') reload()
+    })
+  useEffect(() => {
+    let alive = true
+    api({ action: 'state' })
+      .then((s) => {
+        if (!alive) return
+        S(s)
+        if (s.locked) return
+        const nav = available(s.role)
+        P((v) => (nav.includes(v) ? v : nav.includes(s.role.home) ? s.role.home : nav[0] || ''))
+        I((v) =>
+          s.sessions?.find((x) => x.id === v && !x.closed)
+            ? v
+            : s.sessions?.find((x) => !x.closed)?.id || '',
+        )
+        V(s.roles)
+      })
+      .catch((e) => {
+        if (alive) {
+          S(null)
+          A([])
+          M(e.message)
+        }
+      })
+    return () => {
+      alive = false
+    }
+  }, [rev, api])
+  useEffect(() => {
+    let alive = true
+    A([])
+    if ((page === 'Overview' || page === 'Reports') && from && to && can('records'))
+      api({ action: 'report', from, to })
+        .then((r) => {
+          if (alive) A(r.rows)
+        })
+        .catch((e) => {
+          if (alive) M(e.message)
+        })
+    return () => {
+      alive = false
+    }
+  }, [page, from, to, rev, api, state?.role?.id])
+  if (!state?.role)
+    return (
+      <div className="gate card stack">
+        <Logo p={p} />
+        {state?.locked && (
+          <>
+            <Field
+              label="One-time owner activation code"
+              type="password"
+              value={form.code}
+              onChange={(code) => fields({ code })}
+            />
+            <button className="primary" onClick={() => send('activate', { code: form.code })}>
+              Activate
+            </button>
+          </>
+        )}
+        <p role="alert">{msg || (!state ? 'Checking access…' : 'Owner activation required')}</p>
+        <button onClick={reload}>Retry</button>
+        <button onClick={logout}>Sign out</button>
+      </div>
+    )
+  const { role, groups, students = [], sessions = [], staff = [], transfer } = state,
+    nav = available(role)
+  const RoleIcon = icons[role.icon] || Shield
+  const active = sessions.filter((s) => !s.closed),
+    s = active.find((s) => s.id === sid),
+    owner = role.id === 'owner',
+    gopt = groups.map((x) => x)
+  const pick = (
+    <Field
+      label="Open session"
+      value={sid}
+      options={
+        active.length
+          ? active.map((s) => ({ value: s.id, label: s.name + ' · ' + s.g + ' · ' + s.day }))
+          : ['No open sessions']
+      }
+      onChange={(v) => {
+        I(v)
+        O(false)
+      }}
+    />
+  )
+  const filtered = students.filter((x) =>
+    (x.name + ' ' + x.id + ' ' + x.g).toLowerCase().includes(q.toLowerCase()),
+  )
+  const narrow = (items) =>
+    items.filter(
+      (x) =>
+        (!filter || x.g === filter) &&
+        (x.student + ' ' + x.name + ' ' + x.session).toLowerCase().includes(q.toLowerCase()),
+    )
+  const report = narrow(rows)
+  const f = (key, label, options, type = 'text') => (
+    <Field
+      label={label}
+      value={form[key]}
+      options={options}
+      type={type}
+      onChange={(v) => fields({ [key]: v })}
+    />
+  )
+  const printCards = (list) =>
+    task(async () => {
+      check(list.length, 'No active students selected.')
+      C(
+        await Promise.all(
+          list.map(async (x) => ({
+            ...x,
+            url: await QRCode.toDataURL(x.qr, { width: 240, margin: 4, errorCorrectionLevel: 'M' }),
+          })),
+        ),
+      )
+      D('QR cards')
+    })
+  const invite = (role) => ({ role: role || state.roles.find((r) => r.enabled)?.id, groups: [] })
+  const selected = state.roles.find((r) => r.id === form.role)
+  const search = (
+    <input
+      aria-label="Search"
+      placeholder="Search by name or number"
+      type="search"
+      value={q}
+      onChange={(e) => Q(e.target.value)}
+    />
+  )
+  const content = {
+    Overview: () => (
+      <>
+        {search}
+        <Analytics rows={report} p={p} role={role} />
+      </>
+    ),
+    Students: () => (
+      <div className="card stack">
+        <div className="row wrap">
+          {can('edit') && (
+            <>
+              <button className="primary" onClick={() => open('Add student', { g: groups[0] })}>
+                <UserRoundPlus /> Add student
+              </button>
+              <label className="btn">
+                Import CSV
+                <input
+                  hidden
+                  type="file"
+                  accept=".csv"
+                  onChange={(e) => {
+                    const file = e.target.files[0]
+                    e.target.value = ''
+                    if (file)
+                      task(async () => {
+                        check(file.size < 1000000, 'File too large.')
+                        const parsed = Papa.parse(await file.text(), {
+                          header: true,
+                          skipEmptyLines: 'greedy',
+                          transformHeader: (h) => h.trim().toLowerCase(),
+                        })
+                        check(!parsed.errors.length, 'Review CSV formatting.')
+                        const rows = parsed.data.map((x) => ({
+                            id: x.id?.trim(),
+                            name: x.name?.trim(),
+                            g: x.group?.trim(),
+                          })),
+                          seen = new Set(students.map((x) => x.id))
+                        for (const [i, x] of rows.entries()) {
+                          check(
+                            x.id && x.name && groups.includes(x.g) && !seen.has(x.id),
+                            'Invalid or duplicate entry on line ' + (i + 2),
+                          )
+                          seen.add(x.id)
+                        }
+                        open('Import students', { rows })
+                      })
+                  }}
+                />
+              </label>
+              <button
+                onClick={() =>
+                  save(
+                    'Students.csv',
+                    Papa.unparse([{ id: 'S-101', name: 'Sample Student', group: csvSafe(groups[0]) }]),
+                    'text/csv',
+                  )
+                }
+              >
+                CSV template
+              </button>
+            </>
+          )}
+          {can('qr') && (
+            <button onClick={() => printCards(filtered.filter((x) => x.active))}>
+              <Printer /> Print cards
+            </button>
+          )}
+        </div>
+        {search}
+        <Table
+          headers={['ID', 'Name', 'Group', 'Actions']}
+          rows={filtered.map((x) => [
+            x.id,
+            x.name + (x.active ? '' : ' · Archived'),
+            x.g,
+            <div className="row wrap">
+              {!!x.active && can('qr') && <button onClick={() => printCards([x])}>QR</button>}
+              {can('edit') && <button onClick={() => open('Edit student', x)}>Edit</button>}
+              {can('archive') && (
+                <button
+                  onClick={() => {
+                    if (confirm('Change enrollment and invalidate the previous card?'))
+                      send('archive', { id: x.id })
+                  }}
+                >
+                  {x.active ? 'Archive' : 'Restore'}
+                </button>
+              )}
+            </div>,
+          ])}
+        />
+      </div>
+    ),
+    Scanner: () => (
+      <div className="card stack">
+        {pick}
+        {s ? (
+          <>
+            {!!s.checkout && (
+              <Toggle value={out} onChange={O}>
+                Record check-out
+              </Toggle>
+            )}
+            <CameraBox notify={M} onCode={(value) => send('scan', { value, sid, out })} />
+            {can('offline') && !preview && (
+              <button onClick={() => task(() => prepare(p, api, s, state))}>
+                Prepare offline session
+              </button>
+            )}
+          </>
+        ) : (
+          <p>Open a session under Sessions or ask your coordinator.</p>
+        )}
+        {!preview && <button onClick={() => L(true)}>Open offline scanner</button>}
+      </div>
+    ),
+    Sessions: () => (
+      <div className="card stack">
+        {can('sessions') && (
+          <div className="row wrap">
+            <button
+              className="primary"
+              onClick={() => open('New session', { g: groups[0], name: p.type })}
+            >
+              + Open session
+            </button>
+            <small>
+              {today} · {p.start} – {p.end} · {p.zone}
+            </small>
+          </div>
+        )}
+        {can('manual') && active.length > 0 && (
+          <>
+            {pick}
+            <div className="row wrap">
+              <button
+                onClick={() =>
+                  open('Record manually', {
+                    value: students.find((x) => x.g === s?.g && x.active)?.id,
+                    out: false,
+                  })
+                }
+              >
+                Manual entry
+              </button>
+            </div>
+          </>
+        )}
+        <Table
+          headers={['Session', 'Group', 'Date', 'Status', '']}
+          rows={sessions.map((x) => [
+            x.name,
+            x.g,
+            x.day,
+            x.closed ? 'Finalized' : 'Open',
+            !x.closed && can('sessions') ? (
+              <button
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Finalize this session? All pending students will be marked absent. Sync offline devices first.',
+                    )
+                  )
+                    send('close', { sid: x.id })
+                }}
+              >
+                Close
+              </button>
+            ) : null,
+          ])}
+        />
+      </div>
+    ),
+    Reports: () => (
+      <div className="card stack">
+        {search}
+        <div className="row wrap">
+          {can('csv') && (
+            <>
+              <button
+                onClick={() =>
+                  task(async () => {
+                    const d = narrow((await api({ action: 'report', from, to, export: true })).rows)
+                    check(d.length, 'No rows in range')
+                    await toFile(d)
+                  })
+                }
+              >
+                <Download /> Export CSV
+              </button>
+              <button
+                onClick={() =>
+                  task(async () => {
+                    await api({ action: 'report', from, to, export: true })
+                    window.print()
+                  })
+                }
+              >
+                <Printer /> Print / PDF
+              </button>
+            </>
+          )}
+          <small>{report.length} records</small>
+        </div>
+        <Table
+          headers={['Date', 'Session', 'Student', 'Status', 'In', 'Out', '']}
+          rows={report.map((x) => [
+            x.day,
+            x.session,
+            x.name + ' · ' + x.student,
+            <span className={'chip ' + safeStatus[x.status]}>{x.status}</span>,
+            x.arrival,
+            x.departure,
+            can('correct') ? (
+              <button
+                onClick={() =>
+                  open('Correct record', {
+                    sid: x.sid,
+                    value: x.student,
+                    status: x.status === 'Pending' ? 'Present' : x.status,
+                  })
+                }
+              >
+                Correct
+              </button>
+            ) : null,
+          ])}
+        />
+      </div>
+    ),
+    Team: () => (
+      <div className="card stack">
+        {can('invite') && (
+          <button className="primary" onClick={() => open('Invite staff', invite())}>
+            Invite staff
+          </button>
+        )}
+        <Table
+          headers={['Staff', 'Role', 'Groups', '']}
+          rows={staff.map((x) => [
+            x.email,
+            x.role === 'owner' ? p.ownerLabel : state.labels[x.role],
+            JSON.parse(x.groupset).join(', ') || 'All',
+            owner && x.uid !== state.uid ? (
+              <div className="row wrap">
+                <button
+                  onClick={() =>
+                    open('Change assignment', {
+                      uid: x.uid,
+                      role: x.role,
+                      groups: JSON.parse(x.groupset),
+                    })
+                  }
+                >
+                  Assign
+                </button>
+                <button
+                  onClick={() =>
+                    confirm('Offer ownership to ' + x.email + '? Once accepted you lose access.') &&
+                    send('transfer', { uid: x.uid })
+                  }
+                >
+                  Transfer
+                </button>
+                <button
+                  className="danger"
+                  onClick={() => confirm('Remove this account?') && send('remove', { uid: x.uid })}
+                >
+                  Remove
+                </button>
+              </div>
+            ) : null,
+          ])}
+        />
+        <h3>Pending invitations</h3>
+        {state.invites.map((x) => (
+          <div key={x.email} className="row between">
+            {x.email}
+            {owner && <button onClick={() => send('cancelInvite', { email: x.email })}>Revoke</button>}
+          </div>
+        ))}
+      </div>
+    ),
+    Activity: () => (
+      <div className="card">
+        <Table
+          headers={['Time', 'Account', 'Action', 'Detail']}
+          rows={state.logs.map((x) => [new Date(x.t).toLocaleString(), x.actor, x.action, x.detail])}
+        />
+      </div>
+    ),
+    Health: () => (
+      <div className="card stack">
+        <h3>Automated maintenance</h3>
+        {state.health.length > 0 && Date.now() - state.health[0].t > 3600000 && p.maintenance && (
+          <div className="note warn">
+            No recent scheduled checks. Review the Cloudflare Cron Trigger.
+          </div>
+        )}
+        {['Hosting', 'Google configuration', 'Google token exchange', 'Alert sent'].map((k) => {
+          const item = state.health.find((x) => x.kind === k)
+          return item ? (
+            <p key={k}>
+              <strong>{k}</strong> · {item.status} · {new Date(item.t).toLocaleString()}
+            </p>
+          ) : null
+        })}
+        <small>
+          Last backup request ·{' '}
+          {state.lastBackup ? new Date(state.lastBackup).toLocaleString() : 'None recorded'}. Confirm
+          that the encrypted file was saved.
+        </small>
+        <p>
+          {p.maintenance
+            ? 'Hosting every 15 minutes · Google token check every ' + p.interval + ' days'
+            : 'Scheduling disabled'}
+        </p>
+        {!state.health.length && (
+          <p>No checks recorded yet. Confirm the Worker schedule after deployment.</p>
+        )}
+        <Table
+          headers={['Checked', 'Service', 'Result']}
+          rows={state.health.map((x) => [new Date(x.t).toLocaleString(), x.kind, x.status])}
+        />
+      </div>
+    ),
+    Settings: () => (
+      <div className="card stack">
+        <h3>Staff roles</h3>
+        <p>Saving roles revokes pending invitations and ownership offers. Check assignments first.</p>
+        <Roles p={{ ...p, roles }} live set={(o) => V(o.roles)} />
+        <button
+          className="primary"
+          onClick={() => {
+            try {
+              validRoles(roles, p.ownerLabel)
+              if (confirm('Apply permissions immediately?')) send('roles', { roles })
+            } catch (e) {
+              M(e.message)
+            }
+          }}
+        >
+          Save live roles
+        </button>
+        <h3>Encrypted attendance backup</h3>
+        <p>Includes rosters, credentials, sessions and attendance. Store the passphrase separately.</p>
+        <button
+          onClick={() =>
+            task(async () => {
+              let pass = prompt('Backup passphrase · at least 12 characters')
+              if (pass)
+                await save(
+                  'Attendance.afbackup',
+                  JSON.stringify(await seal(pass, await api({ action: 'backup' }))),
+                )
+            })
+          }
+        >
+          Download backup
+        </button>
+        <label className="btn">
+          Restore to empty roster
+          <input
+            hidden
+            type="file"
+            accept=".afbackup"
+            onChange={(e) => {
+              const file = e.target.files[0]
+              if (file)
+                task(async () => {
+                  const data = await unseal(prompt('Backup passphrase'), JSON.parse(await file.text()))
+                  if (
+                    confirm(
+                      'Restore ' +
+                        data.students.length +
+                        ' students and ' +
+                        data.marks.length +
+                        ' attendance records?',
+                    )
+                  ) {
+                    await api({ action: 'restore', data })
+                    reload()
+                  }
+                })
+            }}
+          />
+        </label>
+      </div>
+    ),
+  }
+  if (local) return <Offline p={p} api={api} uid={state.uid} close={() => L(false)} />
+  return (
+    <div className={shellClass(p)} style={brandStyle(p)}>
+      <aside>
+        <Logo p={p} />
+        <nav>
+          {nav.map((n) => {
+            const Icon = symbols[sections.indexOf(n)]
+            return (
+              <button key={n} className={n === page ? 'current' : ''} onClick={() => change(n)}>
+                <Icon />
+                {n}
+              </button>
+            )
+          })}
+        </nav>
+        <button onClick={logout}>
+          <LogOut />
+          {preview ? 'Exit preview' : 'Sign out'}
+        </button>
+      </aside>
+      <main>
+        {p.banner && page === 'Overview' && <img className="banner" src={p.banner} alt="" />}
+        <div className="printOnly">
+          <Logo p={p} />
+          <p>
+            {from} – {to} · {filter || 'All groups'}
+          </p>
+        </div>
+        <div className="row between">
+          <div>
+            <small className="row" title={role.description}>
+              <RoleIcon color={role.color} />
+              {role.name} · {state.email}
+            </small>
+            <h1>{page || 'No pages assigned'}</h1>
+          </div>
+          <button aria-label="Refresh data" disabled={busy} onClick={reload}>
+            <RotateCw />
+          </button>
+        </div>
+        {transfer && (
+          <div className="card">
+            <p>Ownership transfer pending · expires {new Date(transfer.until).toLocaleString()}</p>
+            <button
+              onClick={() =>
+                confirm('Confirm ownership change?') && send(owner ? 'cancelTransfer' : 'takeOwnership')
+              }
+            >
+              {owner ? 'Cancel transfer' : 'Accept ownership'}
+            </button>
+          </div>
+        )}
+        {msg && !modal && (
+          <div className="note" role="status">
+            {msg}
+          </div>
+        )}
+        {['Overview', 'Reports'].includes(page) && (
+          <div className="row wrap filters">
+            <Field label="From" type="date" value={from} onChange={H} />
+            <Field label="To" type="date" value={to} onChange={T} />
+            <Field
+              label="Group"
+              value={filter}
+              onChange={Z}
+              options={[{ label: 'All groups', value: '' }, ...groups]}
+            />
+          </div>
+        )}
+        {content[page]?.()}
+      </main>
+      {modal && (
+        <Modal wide={modal === 'QR cards'} title={modal} close={() => D(null)}>
+          <div className="stack">
+            {msg && (
+              <p className="note" role="alert">
+                {msg}
+              </p>
+            )}
+            {modal === 'QR cards' ? (
+              <>
+                <div className="row wrap noprint">
+                  <button onClick={() => window.print()}>Print / PDF</button>
+                  {cards.length === 1 && (
+                    <>
+                      <button
+                        onClick={() =>
+                          task(async () => {
+                            await save(
+                              'Student.png',
+                              await (await fetch(cards[0].url)).blob(),
+                              'image/png',
+                            )
+                          })
+                        }
+                      >
+                        Save PNG
+                      </button>
+                      <button
+                        onClick={() =>
+                          confirm('Invalidate this card and issue a new one?') &&
+                          send('rotate', { id: cards[0].id })
+                        }
+                      >
+                        Replace QR
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="cards">
+                  {cards.map((x) => (
+                    <div key={x.id} className="pass">
+                      <Logo p={p} />
+                      <img src={x.url} alt={'QR for ' + x.id} />
+                      <strong>{x.name}</strong>
+                      <small>
+                        {x.g} · {x.id}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : modal === 'Invitation link' ? (
+              <>
+                <p>Share privately with the recipient. Expires in 48 hours.</p>
+                <input
+                  aria-label="Invitation link"
+                  readOnly
+                  value={form.link}
+                  onFocus={(e) => e.target.select()}
+                />
+                <button
+                  onClick={() =>
+                    task(async () => {
+                      await navigator.clipboard.writeText(form.link)
+                      M('Copied')
+                    })
+                  }
+                >
+                  Copy
+                </button>
+              </>
+            ) : (
+              <>
+                {['Add student', 'Edit student'].includes(modal) && (
+                  <>
+                    {modal === 'Add student' && f('id', 'Student ID')}
+                    {f('name', 'Student name')}
+                    {f('g', 'Group', gopt)}
+                  </>
+                )}
+                {modal === 'Import students' && (
+                  <Table
+                    headers={['ID', 'Name', 'Group']}
+                    rows={form.rows.map((x) => [x.id, x.name, x.g])}
+                  />
+                )}
+                {modal === 'New session' && (
+                  <>
+                    {f('name', 'Session name')}
+                    {f('g', 'Group', gopt)}
+                  </>
+                )}
+                {modal === 'Record manually' && (
+                  <>
+                    {f(
+                      'value',
+                      'Student',
+                      students
+                        .filter((x) => x.active && x.g === s?.g)
+                        .map((x) => ({ label: x.name + ' · ' + x.id, value: x.id })),
+                    )}
+                    {!!s?.checkout && (
+                      <Toggle value={form.out} onChange={(out) => fields({ out })}>
+                        Check-out
+                      </Toggle>
+                    )}
+                  </>
+                )}
+                {modal === 'Correct record' && (
+                  <>
+                    {f('status', 'New status', ['Present', 'Late', 'Absent', 'Excused'])}
+                    {f('reason', 'Reason for correction')}
+                  </>
+                )}
+                {['Invite staff', 'Change assignment'].includes(modal) && (
+                  <>
+                    {modal === 'Invite staff' && f('email', 'Recipient Google email', null, 'email')}
+                    {f(
+                      'role',
+                      'Role',
+                      state.roles.filter((r) => r.enabled).map((r) => ({ label: r.name, value: r.id })),
+                    )}
+                    {selected?.scope === 'Assigned' &&
+                      groups.map((g) => (
+                        <Toggle
+                          key={g}
+                          value={form.groups.includes(g)}
+                          onChange={(on) =>
+                            fields({
+                              groups: on ? [...form.groups, g] : form.groups.filter((x) => x !== g),
+                            })
+                          }
+                        >
+                          {g}
+                        </Toggle>
+                      ))}
+                  </>
+                )}
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    switch (modal) {
+                      case 'Add student':
+                        send('import', { rows: [form] })
+                        break
+                      case 'Import students':
+                        send('import', form)
+                        break
+                      case 'Edit student':
+                        send('edit', form)
+                        break
+                      case 'New session':
+                        send('open', form)
+                        break
+                      case 'Correct record':
+                        send('correct', form)
+                        break
+                      case 'Record manually':
+                        send('manual', { ...form, sid })
+                        break
+                      case 'Invite staff':
+                        send('invite', form, (r) =>
+                          open('Invitation link', {
+                            link:
+                              (preview ? 'https://preview.invalid' : location.origin) +
+                              '/#invite=' +
+                              r.code,
+                          }),
+                        )
+                        break
+                      case 'Change assignment':
+                        send('assign', form)
+                    }
+                  }}
+                >
+                  {modal === 'Invite staff' ? 'Generate invitation' : 'Save'}
+                </button>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
