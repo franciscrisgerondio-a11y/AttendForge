@@ -1,0 +1,205 @@
+import { build } from 'esbuild'
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { once } from 'node:events'
+import { chromium } from '@playwright/test'
+import { AxeBuilder } from '@axe-core/playwright'
+import { layouts } from '../src/model.js'
+import assert from 'node:assert/strict'
+import JSZip from 'jszip'
+const zip = await JSZip.loadAsync(readFileSync(process.env.AF_ZIP || 'smoke.zip'))
+const headers = Object.fromEntries(
+  JSON.parse(await zip.file('firebase.json').async('text')).hosting.headers[0].headers.map((x) => [
+    x.key,
+    x.value,
+  ]),
+)
+const config = JSON.parse(await zip.file('private/project.attendforge').async('text'))
+const service = {
+  projectId: 'demo-test',
+  appId: '1:111:web:abc',
+  apiKey: 'local-fixture-only',
+  authDomain: '127.0.0.1',
+  endpoint: 'http://127.0.0.1',
+}
+const lab = (
+  await build({
+    stdin: {
+      contents: [
+        "import React from 'react'",
+        "import {createRoot} from 'react-dom/client'",
+        "import {simulate} from './src/preview.js'",
+        "import {Tracker} from './src/tracker.jsx'",
+        "import {digest} from './src/model.js'",
+        "const root=createRoot(document.getElementById('root'))",
+        "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
+        "const api=async b=>{const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
+        "window.layout=(layout,mode)=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic'}} api={api} logout={()=>{}}/>); window.layout(p.layout,'Light')}",
+        'start()',
+      ].join('\n'),
+      loader: 'jsx',
+      resolveDir: process.cwd(),
+    },
+    write: false,
+    loader: { '.wasm': 'binary' },
+    bundle: true,
+    minify: true,
+  })
+).outputFiles[0].contents
+const mime = {
+  html: 'text/html',
+  js: 'application/javascript',
+  json: 'application/json',
+  webmanifest: 'application/manifest+json',
+  css: 'text/css',
+  png: 'image/png',
+}
+const srv = createServer(async (req, res) => {
+  const path = req.url === '/' ? '/index.html' : req.url
+  const send = (type, bytes, extra = {}) => {
+    res.writeHead(200, { 'Content-Type': mime[type] + '; charset=utf-8', ...extra })
+    res.end(bytes)
+  }
+  if (path === '/fixture') return send('json', JSON.stringify(config))
+  if (path === '/lab')
+    return send(
+      'html',
+      '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Local fixture</title><link rel="stylesheet" href="/app.css"><div id="root"></div><script src="/lab.js"></script></html>',
+    )
+  if (path === '/lab.js') return send('js', lab)
+  if (path === '/service.json') return send('json', JSON.stringify(service), headers)
+  const entry = zip.file('dist' + path)
+  if (!entry) {
+    res.writeHead(404)
+    res.end()
+    return
+  }
+  send(path.split('.').at(-1), await entry.async('nodebuffer'), headers)
+})
+srv.listen(0, '127.0.0.1')
+await once(srv, 'listening')
+const origin = 'http://127.0.0.1:' + srv.address().port
+const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
+try {
+  const ctx = await browser.newContext()
+  await ctx.route('**/*', (route) =>
+    route
+      .request()
+      .url()
+      .startsWith(origin + '/')
+      ? route.continue()
+      : route.abort(),
+  )
+  const p = await ctx.newPage()
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.setDefaultTimeout(8000)
+  const click = (label) => p.getByRole('button', { name: label, exact: true }).first().click()
+  const pass = 'local test passphrase'
+  const vault = async (page) => {
+    await page.getByLabel('Offline passphrase').fill(pass)
+    await page.getByRole('button', { name: 'Unlock' }).click()
+  }
+  await p.goto(origin)
+  await p.getByText('Sign in with Google').waitFor()
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await p.goto(origin + '/lab')
+  await p.getByText('Attendance trend').waitFor()
+  for (const width of [1280, 390, 320]) {
+    await p.setViewportSize({ width, height: 844 })
+    for (const [i, layout] of layouts.entries()) {
+      await p.evaluate(([name, dark]) => window.layout(name, dark ? 'Dark' : 'Light'), [layout, i % 2])
+      await p.locator('.track.' + layout.replaceAll(' ', '_')).waitFor()
+      assert.ok(
+        await p.evaluate(() => document.body.scrollWidth <= innerWidth),
+        layout + ' width ' + width,
+      )
+    }
+  }
+  console.log('Ten layouts fit three viewports.')
+  await p.setViewportSize({ width: 1240, height: 860 })
+  await p.evaluate(() => window.layout('Academy', 'Light'))
+  await p.locator('.track.Academy').waitFor()
+  for (const page of [
+    'Overview',
+    'Students',
+    'Scanner',
+    'Sessions',
+    'Reports',
+    'Team',
+    'Activity',
+    'Health',
+    'Settings',
+  ]) {
+    await click(page)
+    await p.getByRole('heading', { name: page, exact: true }).first().waitFor()
+    const result = await new AxeBuilder({ page: p })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    for (const v of result.violations)
+      errors.push(page + ' ' + v.id + ' ' + v.nodes[0].target + ' ' + v.nodes[0].failureSummary)
+  }
+  await click('Students')
+  await p.locator('tr').filter({ hasText: 'S-120' }).getByRole('button', { name: 'QR' }).click()
+  const png = await p.locator('.cards .idbody>img').getAttribute('src')
+  await click('Close')
+  await click('Scanner')
+  const respond = (d) => d.accept(d.type() === 'prompt' ? pass : undefined)
+  p.on('dialog', respond)
+  await click('Prepare offline session')
+  await p.waitForFunction(() => !document.querySelector('[aria-label="Refresh data"]').disabled)
+  await click('Open offline scanner')
+  await vault(p)
+  await p.getByText(/0 pending/).waitFor()
+  await ctx.setOffline(true)
+  await p.evaluate(async (src) => {
+    const qr = new Image()
+    qr.src = src
+    await qr.decode()
+    const c = document.createElement('canvas')
+    c.width = 480
+    c.height = 480
+    const draw = () => c.getContext('2d').drawImage(qr, 0, 0, 480, 480)
+    draw()
+    const track = c.captureStream(12)
+    window.synthetic = track
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => track })
+    window.pump = setInterval(draw, 100)
+  }, png)
+  await click('Start camera')
+  await p.getByText(/1 pending/).waitFor()
+  await click('Stop camera')
+  await p.waitForFunction(() => window.synthetic.getTracks().every((t) => t.readyState === 'ended'))
+  await p.evaluate(() => clearInterval(window.pump))
+  await click('Lock & return')
+  const cold = await ctx.newPage()
+  await cold.goto(origin + '/')
+  await vault(cold)
+  await cold.getByText(/1 pending/).waitFor()
+  await cold.close()
+  await ctx.setOffline(false)
+  await click('Open offline scanner')
+  await vault(p)
+  await p.getByText('All scans synchronized.').waitFor()
+  await p.getByText(/0 pending/).waitFor()
+  await click('Clear local session')
+  await click('Reports')
+  await p.getByLabel('Search', { exact: true }).fill('Sarah Choi')
+  await p.locator('tr').filter({ hasText: 'Sarah Choi' }).first().waitFor()
+  assert.equal(await p.locator('tr').filter({ hasText: 'Sarah Choi' }).count(), 7)
+  assert.equal(
+    await p.locator('tr').filter({ hasText: 'Sarah Choi' }).filter({ hasText: 'Pending' }).count(),
+    0,
+  )
+  console.log(
+    'Generated PWA cold launch, simulated camera, encrypted queue recovery and reconnect passed.',
+  )
+  assert.deepEqual(errors, [])
+  console.log('Nine tracker accessibility samples passed.')
+} finally {
+  await browser.close()
+  srv.closeAllConnections()
+  srv.close()
+}
