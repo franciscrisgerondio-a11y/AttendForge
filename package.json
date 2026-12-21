@@ -1,6 +1,6 @@
 {
   "name": "attendforge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Offline attendance tracker generator and cloud service",
   "scripts": {
     "test": "node --test tests/*.test.js",
@@ -8,9 +8,10 @@
     "desktop": "tauri build",
     "test:browser": "node tests/browser.mjs",
     "test:cloud": "node tests/cloud.mjs",
-    "qa": "npm run build && npm test && npm run test:browser && npm run test:deployment && npm run test:cloud && npm run test:pwa",
+    "qa": "npm run build && npm test && npm run test:browser && npm run test:deployment && npm run test:cloud && npm run test:school && npm run test:pwa",
     "test:pwa": "node tests/pwa.mjs",
-    "test:deployment": "node tests/deployment.mjs"
+    "test:deployment": "node tests/deployment.mjs",
+    "test:school": "node tests/school.mjs"
   },
   "keywords": [],
   "author": "",
