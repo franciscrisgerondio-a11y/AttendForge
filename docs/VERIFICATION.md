@@ -1,13 +1,33 @@
-# Pilot release checklist
+# AttendForge 0.2.0 release verification
 
-This release is built for local evaluation. Do not mark a school live until it has passed the checks below with the intended deployment and consent process.
+Local release candidate. Complete the live checks with fictional records before using student data. The full package includes Local-test-results.txt.
 
-## Automated local coverage
+## Functional and security coverage
 
-- Fourteen Node tests exercise ownership activation, invitations, assigned groups, privilege boundaries, transfers, session integrity, retries, offline revalidation, backup restoration, corrupted ciphertext rejection, analytics, CSV sanitization and the scheduled Google identity exchange with test doubles.
-- A network-disabled Chromium session fills the wizard, compares permissions, previews a restricted role, changes layout, adds a student, generates a QR card and scans its image. It downloads a CSV and a generated ZIP, checks that the public web folder excludes sample students and owner details, reloads a saved project, and checks a phone viewport. Axe samples the six builder steps against WCAG 2 A and AA rules plus WCAG 2.1 AA tags.
-- The local Cloudflare runtime executes the actual generated Worker with temporary test keys and a simulated Firebase public key endpoint. It exercises audience rejection, owner initialization, rollback and two competing inserts.
-- Wrangler dry run bundles the Worker without deploying. npm audit checks the JavaScript dependency tree. Repeat checks whenever code or dependency versions change.
+| Area               | Automated local evidence                                                                                                                                       | Remaining live check                                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Owner and staff    | Activation, Google token audience, email-bound invites, access removal, delegated roles, assignment scopes and transfer                                        | Use real Google users, sign-in popups and restricted staff devices                 |
+| Student records    | Typed fields, enrollment rollover, privacy, ID replacement, QR expiry and class boundaries                                                                     | Validate a representative roster and retention obligations                         |
+| Attendance         | Late thresholds, partial days, multiple visits, closure, custom credit and retry handling                                                                      | Test real schedules, printed passes, cameras and device clocks                     |
+| Capacity           | Local SQLite with 1,200 students, 1,200 scans and 7,200 records across 15 pages. Local workerd with 32 simultaneous duplicate scans and a single accepted mark | Measure live latency, CPU and account-wide quotas. Run a supervised arrival period |
+| Backups            | Passphrase and corruption rejection, v1 and v2 restore, transaction rollback, migration and cloud restore permission checks                                    | Rehearse the actual hosted rollback and encrypted restore with a realistic dataset |
+| Public files       | Generated ZIP boundary checks, HTTP headers, preflight, file integrity, update checks and Wrangler dry run                                                     | Verify production responses, secrets and authorized domains                        |
+| Availability       | Scheduled events in workerd, mocked provider replies, interval checks, failure redaction and alert cooldown                                                    | Confirm real token exchange, alerts and the next scheduled period                  |
+| Browser and device | Network-disabled builder, QR image and CSV export, generated PWA cold start, synthetic camera, encrypted queue and reconnect                                   | Physical Android, iOS, school browsers and Windows install and removal             |
+| Accessibility      | Automated rules tagged WCAG 2.0, 2.1 and 2.2 A or AA on six wizard steps and nine tracker areas. Layout width checks at 320, 390 and 1280 pixels               | Keyboard, screen reader, zoom, contrast, motion, theme and print review            |
+
+## Security review scope
+
+The table maps release controls to areas of the [OWASP Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/). A complete independent assessment is still required before a compliance claim.
+
+| Area                  | Controls                                                                                                                                            | Operational caveat                                                                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity and sessions | Google provider, verified email, signed Firebase ID token, issuer, audience, expiration and recent authentication on privileged actions             | ID tokens remain usable until expiration. Remove tracker access promptly. Enforce account security with the provider.                                      |
+| Authorization         | Server-side capability checks, organizational group assignments, protected owner, narrower delegation and access checks on sync                     | Previously viewed data cannot be recalled. Export permissions govern built-in downloads. Readable records can be copied.                                   |
+| Input and outputs     | Parameterized SQL, constrained role and policy definitions, formula-safe CSV cells, image re-encoding, script and framing policies                  | Review external files and use trusted deployment bundles. Checksums identify accidental changes. They do not establish publisher authenticity.             |
+| Data at rest          | Passphrase-based AES-GCM protection for local queues and backups. QR values use opaque random IDs. The service worker caches the public shell.      | Browser storage and printed codes require physical safeguards. Manage encryption keys, downloads, screenshots, free text and historical copies separately. |
+| API and logging       | Origin checks, bearer verification, per-instance request throttling, atomic writes, replay receipts, activity history and secret-free alert content | Throttling resets with the instance. It does not protect provider quotas against all traffic. The audit log is stored in the same database.                |
+| Operations            | Pinned application dependencies, deployment preflight, additive migration, provider recovery bookmarks and encrypted data exports                   | Check dependencies again before release. There is no automatic cross-provider failover, independent off-site copy or uptime guarantee.                     |
 
 ## Before any live use
 
@@ -22,13 +42,13 @@ This release is built for local evaluation. Do not mark a school live until it h
 
 ## Current limits
 
-- No live deployment, real Google grant, actual scheduled month, physical scanner, Windows installation or independent accessibility/security audit has been verified in this build. Zero audit findings in the npm snapshot do not attest to the safety of all application code or the Rust or deployment toolchains.
-- Roles support 16 action switches, 3 dashboard widgets and group access. There are no nested department or campus hierarchies. Read access permits a person to copy data they can see. The export permission governs the built-in export workflow. Server-side staff changes apply to subsequent requests. Previously displayed records cannot be recalled. Firebase ID tokens remain valid until expiration unless access is separately removed in the tracker.
-- Use 200 or fewer rows in each import. The UI lists the most recent 250 sessions and up to 5,000 report records per date window. Narrow large date ranges before loading. The pilot uses a single school database per Worker and synchronous transactions. Device clock review, high-volume load testing and automated quota polling remain outstanding. No capacity of 1,000 students is guaranteed.
-- One schedule per project, multiple manually opened sessions, four finalized attendance statuses, one arrival and departure per student per session. Nested academic-year management, custom fields, automated holidays, half days, early departures, recurring timetable creation, custom status formulas and automatic closing are future work.
-- The encrypted data backup covers rosters, QR credentials, sessions and marks. It excludes staff identities, audit records, roles and cloud secrets. Restore requires the same project ID and an empty student database. The API limits request payloads to 3.5 MB. Test backup size before relying on restore. Back up independently through your provider when possible. The app has no automatic off-site backups.
-- The maintenance check verifies a Google token exchange and the dedicated account's identity. It cannot test an interactive sign-in or guarantee that Google will count every exchange for inactivity policies. Reauthorization, provider outages, account suspension and quota exhaustion can require human intervention. The maintenance account itself needs continued institutional stewardship.
-- No automatic cross-provider failover, universal self-healing, automatic database migrations, independent tamper-proof logs, complete ASVS review, App Check deployment or exhaustive WCAG 2.2 AA coverage. The deployment assistant requires Node, first-time account setup and online provider authorization.
+- The offline wizard is independent of cloud services. The deployed tracker needs connectivity to sign in, open sessions, manage records and synchronize. An offline scanner must be prepared while online and used within its local session window and 24-hour validity. Offline device timestamps require scrutiny.
+- One Worker and one SQLite Durable Object serve a tracker. The live list prioritizes open sessions and shows 250 sessions. Reports fetch 500 rows per page. Tables display 100 at a time. Imports use batches of 100. Report aggregation, QR printing and encrypted backup creation use browser memory. Narrow very large date ranges or print in groups.
+- Application counters measure SQL cursor activity and calls reaching this database. They include scheduled work and omit some rejected requests, other projects, service overhead, CPU, hosting storage and transfer. Reset is at UTC midnight for daily counters. Confirm free limits in provider consoles.
+- The web restore stages uploads of at most 20 million JSON characters and commits atomically. Provider database, request, memory and CPU limits may be lower. Test the largest expected backup. The same named project, original owner UID and an empty student roster and session list are needed for v2 imports. Review any restored staff permissions before reopening.
+- Recovery points use Cloudflare's rolling history. The tracker lists up to 28 days and invalidates its selectable points following sensitive access, privacy or credential changes. Provider history has a separate lifetime. An interrupted restore requires inspection before retrying. Keep encrypted copies independently.
+- A consented token exchange verifies one account and OAuth client. It cannot establish that every human can sign in. Google may revoke the grant. The scheduler cannot report its own complete outage. Use an independent, approved free monitoring channel when available.
+- No production provider credentials, real maintenance cycle, live capacity measurement, real Windows installation, physical QR run, independent security assessment or school pilot was available for this release.
 
 ## Provider references
 
@@ -42,3 +62,6 @@ This release is built for local evaluation. Do not mark a school live until it h
 - [Cloudflare cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 - [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
+- [Cloudflare point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+- [Cloudflare object lifecycle](https://developers.cloudflare.com/durable-objects/api/state/)
+- [W3C accessibility criteria](https://www.w3.org/TR/WCAG22/)
