@@ -1,3 +1,16 @@
+import { flushSync } from 'react-dom'
+import { Badge, UnitPicker } from './design.jsx'
+import {
+  allRows,
+  archive,
+  recover,
+  Year,
+  Meter,
+  ReportOptions,
+  columns,
+  Insights,
+} from './management.jsx'
+import { details } from './policy.js'
 import React, { useEffect, useState, useRef } from 'react'
 import {
   Users,
@@ -86,6 +99,8 @@ export function shellClass(p) {
   return [
     'track',
     nav,
+    'controls' + p.density,
+    'inputs' + p.inputStyle,
     p.motion ? '' : 'still',
     p.mode,
     p.buttons,
@@ -103,8 +118,36 @@ const toFile = (rows) =>
     'text/csv',
   )
 function Table({ headers, rows }) {
+  const [idx, setIdx] = useState(0),
+    [printing, print] = useState(false)
+  const pages = Math.max(1, Math.ceil(rows.length / 100)),
+    pos = Math.min(idx, pages - 1)
+  useEffect(() => {
+    const begin = () => flushSync(() => print(true)),
+      end = () => print(false)
+    window.addEventListener('beforeprint', begin)
+    window.addEventListener('afterprint', end)
+    return () => {
+      window.removeEventListener('beforeprint', begin)
+      window.removeEventListener('afterprint', end)
+    }
+  }, [])
+
   return (
     <div className="scroll">
+      {pages > 1 && (
+        <div className="row between noprint">
+          <button disabled={!pos} onClick={() => setIdx(pos - 1)}>
+            Previous
+          </button>
+          <span>
+            {pos + 1} of {pages}
+          </span>
+          <button disabled={pos === pages - 1} onClick={() => setIdx(pos + 1)}>
+            Next
+          </button>
+        </div>
+      )}
       <table>
         <thead>
           <tr>
@@ -114,7 +157,7 @@ function Table({ headers, rows }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
+          {(printing ? rows : rows.slice(pos * 100, pos * 100 + 100)).map((row, i) => (
             <tr key={i}>
               {row.map((v, j) => (
                 <td key={j}>{v ?? '—'}</td>
@@ -165,7 +208,9 @@ function Analytics({ rows, p, role }) {
           s.exc,
           s.rate == null ? '—' : s.rate + '%',
           v.reduce(
-            (a, x) => a + (x.arrival && x.departure ? minutes(x.departure) - minutes(x.arrival) : 0),
+            (a, x) =>
+              a +
+              (x.minutes ?? (x.arrival && x.departure ? minutes(x.departure) - minutes(x.arrival) : 0)),
             0,
           ),
         ]
@@ -216,10 +261,7 @@ function Analytics({ rows, p, role }) {
           ) : (
             <p>Open a session to see attendance here.</p>
           )}
-          <small>
-            Target {p.threshold}% · Pending entries excluded
-            {p.excused ? ' · Excused entries excluded' : ''}
-          </small>
+          <small>Target {p.threshold}% · Average of eligible credits under each session’s rules</small>
         </div>
       )}
       {show('groups') && (
@@ -272,6 +314,12 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     [roles, V] = useState([]),
     [filter, Z] = useState(''),
     [busy, B] = useState(false)
+  const [op, setOp] = useState({
+    cols: ['day', 'session', 'g', 'student', 'name', 'status', 'arrival', 'departure', 'minutes'],
+    year: '',
+    session: '',
+    status: '',
+  })
   const lock = useRef(false),
     today = clock(p.zone).date,
     [from, H] = useState(new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)),
@@ -293,7 +341,10 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       M('')
     }
   async function task(fn) {
-    if (lock.current) return
+    if (lock.current) {
+      M('Still saving. Please scan again when ready.')
+      return
+    }
     lock.current = true
     B(true)
     M('')
@@ -312,6 +363,20 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       if (r.sid) I(r.sid)
       D(null)
       M(r.message || 'Saved')
+      if (action === 'scan' && p.feedback === 'Vibrate') navigator.vibrate?.(100)
+      if (action === 'scan' && p.feedback === 'Sound')
+        try {
+          const ctx = new AudioContext(),
+            o = ctx.createOscillator(),
+            g = ctx.createGain()
+          g.gain.value = 0.06
+          o.frequency.value = 850
+          o.connect(g)
+          g.connect(ctx.destination)
+          o.start()
+          o.stop(ctx.currentTime + 0.14)
+          o.onended = () => ctx.close()
+        } catch {}
       if (after) await after(r)
       if (action !== 'scan') reload()
     })
@@ -346,9 +411,9 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     let alive = true
     A([])
     if ((page === 'Overview' || page === 'Reports') && from && to && can('records'))
-      api({ action: 'report', from, to })
+      allRows(api, { action: 'report', from, to })
         .then((r) => {
-          if (alive) A(r.rows)
+          if (alive) A(r)
         })
         .catch((e) => {
           if (alive) M(e.message)
@@ -408,6 +473,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     items.filter(
       (x) =>
         (!filter || x.g === filter) &&
+        (page !== 'Reports' || ['year', 'session', 'status'].every((k) => !op[k] || x[k] === op[k])) &&
         (x.student + ' ' + x.name + ' ' + x.session).toLowerCase().includes(q.toLowerCase()),
     )
   const report = narrow(rows)
@@ -449,6 +515,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       <>
         {search}
         <Analytics rows={report} p={p} role={role} />
+        {(!role.widgets || role.widgets.includes('trend')) && <Insights rows={report} p={p} />}
       </>
     ),
     Students: () => (
@@ -476,16 +543,27 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                           skipEmptyLines: 'greedy',
                           transformHeader: (h) => h.trim().toLowerCase(),
                         })
-                        check(!parsed.errors.length, 'Review CSV formatting.')
+                        check(!parsed.errors.length && parsed.data.length, 'Review CSV formatting.')
                         const rows = parsed.data.map((x) => ({
                             id: x.id?.trim(),
                             name: x.name?.trim(),
                             g: x.group?.trim(),
+                            extra: details(
+                              state.fields,
+                              Object.fromEntries(
+                                state.fields.map((f) => [f.name, x[f.name.toLowerCase()]]),
+                              ),
+                            ),
                           })),
                           seen = new Set(students.map((x) => x.id))
                         for (const [i, x] of rows.entries()) {
                           check(
-                            x.id && x.name && groups.includes(x.g) && !seen.has(x.id),
+                            x.id &&
+                              x.id.length <= 50 &&
+                              x.name &&
+                              x.name.length <= 100 &&
+                              groups.includes(x.g) &&
+                              !seen.has(x.id),
                             'Invalid or duplicate entry on line ' + (i + 2),
                           )
                           seen.add(x.id)
@@ -499,7 +577,14 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                 onClick={() =>
                   save(
                     'Students.csv',
-                    Papa.unparse([{ id: 'S-101', name: 'Sample Student', group: csvSafe(groups[0]) }]),
+                    Papa.unparse([
+                      {
+                        id: 'S-101',
+                        name: 'Sample Student',
+                        group: csvSafe(groups[0]),
+                        ...Object.fromEntries(state.fields.map((f) => [f.name, ''])),
+                      },
+                    ]),
                     'text/csv',
                   )
                 }
@@ -516,12 +601,38 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
         </div>
         {search}
         <Table
-          headers={['ID', 'Name', 'Group', 'Actions']}
+          headers={[
+            'ID',
+            'Name',
+            'Group',
+            ...(can('attributes') ? state.fields.map((f) => f.name) : []),
+            'Actions',
+          ]}
           rows={filtered.map((x) => [
             x.id,
             x.name + (x.active ? '' : ' · Archived'),
             x.g,
+            ...(can('attributes') ? state.fields.map((f) => x.extra?.[f.name] || '—') : []),
             <div className="row wrap">
+              {owner && !x.active && (
+                <button
+                  className="danger"
+                  onClick={() =>
+                    confirm(
+                      'Permanently de-identify this archived student and remove linked personal data? Prior backups are separate.',
+                    ) && send('anonymize', { id: x.id })
+                  }
+                >
+                  De-identify
+                </button>
+              )}
+              {x.expires > 0 && (
+                <small>
+                  {x.expires < Date.now()
+                    ? 'QR expired'
+                    : 'Valid until ' + new Date(x.expires).toLocaleDateString()}
+                </small>
+              )}
               {!!x.active && can('qr') && <button onClick={() => printCards([x])}>QR</button>}
               {can('edit') && <button onClick={() => open('Edit student', x)}>Edit</button>}
               {can('archive') && (
@@ -549,7 +660,10 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                 Record check-out
               </Toggle>
             )}
-            <CameraBox notify={M} onCode={(value) => send('scan', { value, sid, out })} />
+            <CameraBox
+              notify={M}
+              onCode={(value) => send('scan', { value, sid, out, event: crypto.randomUUID() })}
+            />
             {can('offline') && !preview && (
               <button onClick={() => task(() => prepare(p, api, s, state))}>
                 Prepare offline session
@@ -621,6 +735,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     ),
     Reports: () => (
       <div className="card stack">
+        <ReportOptions options={op} set={setOp} rows={rows} />
         {search}
         <div className="row wrap">
           {can('csv') && (
@@ -628,14 +743,50 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
               <button
                 onClick={() =>
                   task(async () => {
-                    const d = narrow((await api({ action: 'report', from, to, export: true })).rows)
+                    const d = narrow(await allRows(api, { action: 'report', from, to, export: true }))
                     check(d.length, 'No rows in range')
-                    await toFile(d)
+                    await toFile(
+                      d.map((row) => Object.fromEntries(op.cols.map((k) => [columns[k], row[k]]))),
+                    )
                   })
                 }
               >
                 <Download /> Export CSV
               </button>
+              {['student', 'g', 'session'].map((key) => (
+                <button
+                  key={key}
+                  onClick={() =>
+                    task(async () => {
+                      const rows = narrow(
+                        await allRows(api, { action: 'report', from, to, export: true }),
+                      )
+                      check(rows.length, 'No records in range')
+                      await toFile(
+                        Object.entries(Object.groupBy(rows, (r) => r[key])).map(([k, list]) => {
+                          const s = summary(list, p.excused)
+                          return {
+                            [columns[key]]: k,
+                            ...(key === 'student' ? { Name: list[0].name } : {}),
+                            Sessions: list.length,
+                            Eligible: s.total,
+                            Present: s.present,
+                            Late: s.late,
+                            Absent: s.absent,
+                            Excused: s.exc,
+                            'Half days': list.filter((x) => x.status === 'Half day').length,
+                            'Early exits': list.filter((x) => x.status === 'Early departure').length,
+                            'Rate %': s.rate ?? '',
+                            Minutes: list.reduce((a, x) => a + (x.minutes || 0), 0),
+                          }
+                        }),
+                      )
+                    })
+                  }
+                >
+                  {key === 'student' ? 'Student' : columns[key]} totals CSV
+                </button>
+              ))}
               <button
                 onClick={() =>
                   task(async () => {
@@ -651,18 +802,20 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
           <small>{report.length} records</small>
         </div>
         <Table
-          headers={['Date', 'Session', 'Student', 'Status', 'In', 'Out', '']}
+          headers={[...op.cols.map((k) => columns[k]), '']}
           rows={report.map((x) => [
-            x.day,
-            x.session,
-            x.name + ' · ' + x.student,
-            <span className={'chip ' + safeStatus[x.status]}>{x.status}</span>,
-            x.arrival,
-            x.departure,
+            ...op.cols.map((k) =>
+              k === 'status' ? (
+                <span className={'chip ' + (safeStatus[x.status] || 'blue')}>{x.status}</span>
+              ) : (
+                x[k]
+              ),
+            ),
             can('correct') ? (
               <button
                 onClick={() =>
                   open('Correct record', {
+                    choices: x.choices,
                     sid: x.sid,
                     value: x.student,
                     status: x.status === 'Pending' ? 'Present' : x.status,
@@ -739,6 +892,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     ),
     Health: () => (
       <div className="card stack">
+        <Meter api={api} p={p} state={state} />
         <h3>Automated maintenance</h3>
         {state.health.length > 0 && Date.now() - state.health[0].t > 3600000 && p.maintenance && (
           <div className="note warn">
@@ -761,7 +915,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
         <p>
           {p.maintenance
             ? 'Hosting every 15 minutes · Google token check every ' + p.interval + ' days'
-            : 'Scheduling disabled'}
+            : 'Identity monitoring disabled'}
         </p>
         {!state.health.length && (
           <p>No checks recorded yet. Confirm the Worker schedule after deployment.</p>
@@ -774,6 +928,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     ),
     Settings: () => (
       <div className="card stack">
+        <Year state={state} send={send} />
         <h3>Staff roles</h3>
         <p>Saving roles revokes pending invitations and ownership offers. Check assignments first.</p>
         <Roles p={{ ...p, roles }} live set={(o) => V(o.roles)} />
@@ -791,16 +946,16 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
           Save live roles
         </button>
         <h3>Encrypted attendance backup</h3>
-        <p>Includes rosters, credentials, sessions and attendance. Store the passphrase separately.</p>
+        <p>
+          Includes attendance, QR credentials, enrollments, roles, staff and audit history. Restore to an
+          empty tracker under the same verified owner. Keep the passphrase separate.
+        </p>
         <button
           onClick={() =>
             task(async () => {
               let pass = prompt('Backup passphrase · at least 12 characters')
               if (pass)
-                await save(
-                  'Attendance.afbackup',
-                  JSON.stringify(await seal(pass, await api({ action: 'backup' }))),
-                )
+                await save('Attendance.afbackup', JSON.stringify(await seal(pass, await archive(api))))
             })
           }
         >
@@ -826,7 +981,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                         ' attendance records?',
                     )
                   ) {
-                    await api({ action: 'restore', data })
+                    await recover(api, data)
                     reload()
                   }
                 })
@@ -927,7 +1082,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                           task(async () => {
                             await save(
                               'Student.png',
-                              await (await fetch(cards[0].url)).blob(),
+                              Uint8Array.from(atob(cards[0].url.split(',')[1]), (x) => x.charCodeAt(0)),
                               'image/png',
                             )
                           })
@@ -946,16 +1101,12 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                     </>
                   )}
                 </div>
+                <style>
+                  {'@page { size: ' + (p.card.paper === 'Letter' ? 'Letter' : 'A4') + ';margin:10mm; }'}
+                </style>
                 <div className="cards">
                   {cards.map((x) => (
-                    <div key={x.id} className="pass">
-                      <Logo p={p} />
-                      <img src={x.url} alt={'QR for ' + x.id} />
-                      <strong>{x.name}</strong>
-                      <small>
-                        {x.g} · {x.id}
-                      </small>
-                    </div>
+                    <Badge p={p} record={x} key={x.id} />
                   ))}
                 </div>
               </>
@@ -986,7 +1137,24 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                     {modal === 'Add student' && f('id', 'Student ID')}
                     {f('name', 'Student name')}
                     {f('g', 'Group', gopt)}
+                    {(modal === 'Add student' || can('attributes')) &&
+                      state.fields.map((x) => (
+                        <Field
+                          key={x.name}
+                          label={x.name + (x.required ? ' *' : '')}
+                          type={x.type === 'Number' ? 'text' : x.type.toLowerCase()}
+                          maxLength={150}
+                          value={form.extra?.[x.name] || ''}
+                          onChange={(v) => fields({ extra: { ...form.extra, [x.name]: v } })}
+                        />
+                      ))}
                   </>
+                )}
+                {modal === 'Import students' && (
+                  <small>
+                    Review {form.rows.length} students. Each batch of 100 saves separately. If
+                    interrupted, check saved rows before retrying.
+                  </small>
                 )}
                 {modal === 'Import students' && (
                   <Table
@@ -1018,7 +1186,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                 )}
                 {modal === 'Correct record' && (
                   <>
-                    {f('status', 'New status', ['Present', 'Late', 'Absent', 'Excused'])}
+                    {f('status', 'New status', form.choices || ['Present', 'Late', 'Absent', 'Excused'])}
                     {f('reason', 'Reason for correction')}
                   </>
                 )}
@@ -1029,6 +1197,9 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                       'role',
                       'Role',
                       state.roles.filter((r) => r.enabled).map((r) => ({ label: r.name, value: r.id })),
+                    )}
+                    {selected?.scope === 'Assigned' && (
+                      <UnitPicker state={state} onSelect={(groups) => fields({ groups })} />
                     )}
                     {selected?.scope === 'Assigned' &&
                       groups.map((g) => (
@@ -1055,7 +1226,24 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                         send('import', { rows: [form] })
                         break
                       case 'Import students':
-                        send('import', form)
+                        task(async () => {
+                          let done = 0
+                          try {
+                            while (done < form.rows.length) {
+                              const rows = form.rows.slice(done, done + 100)
+                              await api({ action: 'import', rows })
+                              done += rows.length
+                              M(done + ' of ' + form.rows.length + ' students added')
+                            }
+                            D(null)
+                            M('Imported ' + done + ' students')
+                          } catch (e) {
+                            fields({ rows: form.rows.slice(done) })
+                            throw Error(done + ' students imported. Check remaining rows. ' + e.message)
+                          } finally {
+                            reload()
+                          }
+                        })
                         break
                       case 'Edit student':
                         send('edit', form)
