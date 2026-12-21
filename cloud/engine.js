@@ -1,4 +1,16 @@
-import { id, clock, check, keys, validRoles, email, minutes } from '../src/model.js'
+import { defaults, details, permissible, blocked } from '../src/policy.js'
+import {
+  migrate,
+  extensions,
+  createSession,
+  finish,
+  recordVisit,
+  getPolicy,
+  rowsFor,
+  restore,
+  archivePage,
+} from './operations.js'
+import { id, clock, check, keys, validRoles, email } from '../src/model.js'
 export const schema = [
   'CREATE TABLE IF NOT EXISTS system(k TEXT PRIMARY KEY,v TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS staff(uid TEXT PRIMARY KEY,email TEXT UNIQUE,role TEXT,groupset TEXT)',
@@ -9,6 +21,7 @@ export const schema = [
   'CREATE TABLE IF NOT EXISTS marks(sid TEXT,student TEXT,name TEXT,status TEXT,arrival TEXT,departure TEXT,device INTEGER,received INTEGER,PRIMARY KEY(sid,student))',
   'CREATE TABLE IF NOT EXISTS audit(t INTEGER,actor TEXT,action TEXT,detail TEXT)',
   'CREATE TABLE IF NOT EXISTS monitor(t INTEGER,kind TEXT,status TEXT)',
+  ...extensions,
 ]
 const str = (s, len = 100) => {
   check(
@@ -17,9 +30,10 @@ const str = (s, len = 100) => {
   )
   return s.trim()
 }
-const statuses = ['Present', 'Late', 'Absent', 'Excused', 'Pending']
-const hours = 86400000
+const dayMs = 86400000
 export function run(q, config, user, b, authorized = false, now = Date.now()) {
+  config = { ...defaults(), ...config }
+  migrate(q, config, now)
   let one = (...args) => q(...args)[0],
     get = (k) => JSON.parse(one('SELECT v FROM system WHERE k=?', k)?.v || 'null'),
     set = (k, v) => q('INSERT OR REPLACE INTO system VALUES(?,?)', k, JSON.stringify(v))
@@ -29,6 +43,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     recent = () => check(user.fresh, 'Sign out and sign in again to confirm this change.')
   const log = (detail = '') =>
     q('INSERT INTO audit VALUES(?,?,?,?)', now, addr, act, String(detail).slice(0, 1000))
+  const year = get('year') ?? config.year,
+    expiry = config.qrDays ? now + config.qrDays * dayMs : 0
   const owner = get('owner'),
     roles = get('roles') || config.roles,
     pending = get('transfer')
@@ -40,6 +56,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     )
     recent()
     set('owner', uid)
+    set('year', year)
+    set('revision', id())
     set('roles', config.roles)
     q('INSERT INTO staff VALUES(?,?,?,?)', uid, addr, 'owner', '[]')
     log()
@@ -67,13 +85,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     const role = findRole(rid),
       authority = findRole(person?.role)
     check(
-      role &&
-        person &&
-        (person.uid === owner ||
-          (authority?.perm.includes('invite') &&
-            authority.scope === 'All' &&
-            role.perm.every((k) => authority.perm.includes(k)) &&
-            !role.perm.includes('invite'))),
+      role && person && (person.uid === owner || permissible(authority, role, roles)),
       'Role exceeds invitation authority.',
     )
   }
@@ -86,6 +98,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     inviteRole(one('SELECT * FROM staff WHERE uid=?', inv.issuer), inv.role)
     q('INSERT INTO staff VALUES(?,?,?,?)', uid, addr, inv.role, inv.groupset)
     q('DELETE FROM invites WHERE email=?', addr)
+    q('DELETE FROM recovery')
+    set('revision', id())
     log(inv.role)
     return {}
   }
@@ -97,21 +111,52 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     group(s.g)
     return s
   }
-  const where = role.scope === 'All' ? '1' : 'g IN (' + groups.map(() => '?').join(',') + ')'
-  const args = role.scope === 'All' ? [] : groups
+  const where = role.scope === 'All' ? '1' : 'g IN (SELECT value FROM json_each(?))'
+  const args =
+    role.scope === 'All' ? [] : [JSON.stringify(groups.filter((g) => config.groups.includes(g)))]
+  const stamp = () => set('revision', id())
+  if (
+    ![
+      'report',
+      'state',
+      'prepare',
+      'backupPage',
+      'restorePart',
+      'restoreCancel',
+      'backup',
+      'usage',
+    ].includes(act)
+  )
+    stamp()
+  if (
+    [
+      'roles',
+      'assign',
+      'remove',
+      'transfer',
+      'cancelTransfer',
+      'takeOwnership',
+      'invite',
+      'cancelInvite',
+      'anonymize',
+      'restore',
+      'rotate',
+      'archive',
+    ].includes(act)
+  )
+    q('DELETE FROM recovery')
   switch (act) {
     case 'state': {
       const scope = config.groups.filter(permitted)
       const out = {
         role,
+        year,
+        fields: has('attributes') || has('edit') ? config.fields : [],
+        units: Object.fromEntries(scope.map((g) => [g, config.units[g] || ''])),
         groups: scope,
         email: addr,
         uid,
-        roles: isOwner
-          ? roles
-          : has('invite')
-            ? roles.filter((r) => r.enabled && r.perm.every(has) && !r.perm.includes('invite'))
-            : [],
+        roles: isOwner ? roles : has('invite') ? roles.filter((r) => permissible(role, r, roles)) : [],
         transfer: pending && (isOwner || pending.to === uid) && pending.until > now ? pending : null,
       }
       if (has('people')) {
@@ -119,25 +164,35 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         out.invites = q('SELECT email,role,expires FROM invites WHERE expires>?', now)
         out.labels = Object.fromEntries(roles.map((r) => [r.id, r.name]))
       }
-      if (has('roster'))
+      if (has('roster')) {
         out.students = q(
           'SELECT id,name,g,active' +
             (has('qr') ? ',qr' : '') +
-            ' FROM students WHERE ' +
+            ',profiles.expires' +
+            (has('attributes') ? ',profiles.extra' : '') +
+            ' FROM students LEFT JOIN profiles ON students.id=profiles.student WHERE ' +
             where +
             ' ORDER BY name',
           ...args,
         )
+        if (has('attributes')) for (const st of out.students) st.extra = JSON.parse(st.extra || '{}')
+      }
+      if (isOwner)
+        out.enrollments = q(
+          'SELECT year,g,COUNT(*) AS size FROM enrollments GROUP BY year,g ORDER BY year DESC',
+        )
       if (has('audit')) out.logs = q('SELECT * FROM audit ORDER BY rowid DESC LIMIT 150')
       if (has('health')) {
         out.health = q(
-          "SELECT * FROM monitor WHERE rowid IN (SELECT rowid FROM monitor ORDER BY rowid DESC LIMIT 60) OR kind!='Hosting' ORDER BY rowid DESC",
+          'SELECT * FROM monitor WHERE rowid IN (SELECT rowid FROM monitor ORDER BY rowid DESC LIMIT 60) OR rowid IN (SELECT max(rowid) FROM monitor GROUP BY kind) ORDER BY rowid DESC',
         )
         out.lastBackup = get('lastBackup')
+        out.recovery = q('SELECT t FROM recovery ORDER BY t DESC')
+        out.version = get('schemaVersion')
       }
       if (has('scan') || has('sessions') || has('records'))
         out.sessions = q(
-          'SELECT * FROM sessions WHERE ' + where + ' ORDER BY day DESC,rowid DESC LIMIT 250',
+          'SELECT * FROM sessions WHERE ' + where + ' ORDER BY closed,day DESC,rowid DESC LIMIT 250',
           ...args,
         )
       return out
@@ -148,16 +203,72 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         need('csv')
         log('CSV / print')
       }
-      const rows = q(
-        'SELECT sid,student,marks.name,day,g,sessions.name session,status,arrival,departure,device,received,closed FROM sessions JOIN marks ON sessions.id=marks.sid WHERE ' +
-          where +
-          ' AND day BETWEEN ? AND ? ORDER BY day DESC,marks.name LIMIT 5001',
-        ...args,
-        str(b.from, 10),
-        str(b.to, 10),
+      check(
+        !b.revision || b.revision === get('revision'),
+        'Attendance changed during export. Refresh and try again.',
       )
-      check(rows.length <= 5000, 'More than 5,000 rows. Narrow the date range.')
-      return { rows }
+      return { ...rowsFor(q, where, args, b, config), revision: get('revision') }
+    }
+    case 'usage':
+      need('health')
+      return { usage: q('SELECT * FROM usage ORDER BY day DESC LIMIT 7') }
+    case 'rollover': {
+      onlyOwner()
+      const next = str(b.year, 59)
+      check(
+        next !== year && !one('SELECT 1 FROM enrollments WHERE year=?', next),
+        'Choose a new academic year.',
+      )
+      check(!one('SELECT 1 FROM sessions WHERE closed=0'), 'Close current sessions first.')
+      const mapping = new Map(b.mapping)
+      check(
+        config.groups.every((g) => mapping.has(g)),
+        'Complete every group assignment.',
+      )
+      for (const g of config.groups) if (mapping.get(g) !== null) group(mapping.get(g))
+      check(
+        !q(
+          'SELECT 1 FROM students WHERE active=1 AND g NOT IN (SELECT value FROM json_each(?)) LIMIT 1',
+          JSON.stringify(config.groups),
+        ).length,
+        'Restore missing groups before rollover.',
+      )
+      const moves = JSON.stringify(Object.fromEntries(mapping))
+      q(
+        'INSERT INTO enrollments SELECT ?,s.id,m.value FROM students s JOIN json_each(?) m ON m.key=s.g WHERE s.active=1 AND m.value IS NOT NULL',
+        next,
+        moves,
+      )
+      q(
+        "UPDATE students SET active=0,qr='retired-'||lower(hex(randomblob(16))) WHERE active=1 AND g IN (SELECT key FROM json_each(?) WHERE value IS NULL)",
+        moves,
+      )
+      q(
+        'UPDATE students SET g=(SELECT g FROM enrollments WHERE year=? AND student=students.id) WHERE active=1',
+        next,
+      )
+      set('year', next)
+      log(year + ' → ' + next)
+      return {}
+    }
+    case 'anonymize': {
+      onlyOwner()
+      const st = one('SELECT * FROM students WHERE id=?', b.id)
+      check(st && !st.active, 'Archive the student first.')
+      const replacement = 'Removed-' + id()
+      q('UPDATE marks SET student=?,name=? WHERE student=?', replacement, 'Removed student', st.id)
+      q('UPDATE visits SET student=? WHERE student=?', replacement, st.id)
+      q('DELETE FROM enrollments WHERE student=?', st.id)
+      q('DELETE FROM profiles WHERE student=?', st.id)
+      q('DELETE FROM students WHERE id=?', st.id)
+      q(
+        "UPDATE audit SET detail='Removed student' WHERE (action IN ('edit','archive','rotate') AND detail=?) OR (action IN ('manual','correct','scan') AND substr(detail,37,length(?)+6)=' · '||?||' · ')",
+        st.id,
+        st.id,
+        st.id,
+      )
+      log('Archived student de-identified')
+      return {}
     }
     case 'roles':
       onlyOwner()
@@ -181,7 +292,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         email(mail) && !one('SELECT uid FROM staff WHERE email=?', mail),
         'Check email or existing membership.',
       )
-      const assigned = findRole(b.role).scope === 'Assigned' ? b.groups.map(group) : []
+      const assigned = findRole(b.role).scope === 'Assigned' ? [...new Set(b.groups.map(group))] : []
       check(assigned.length || findRole(b.role).scope === 'All', 'Choose assigned groups.')
       const code = id() + id()
       q('DELETE FROM invites WHERE email=? OR expires<?', mail, now)
@@ -191,7 +302,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         mail,
         b.role,
         JSON.stringify(assigned),
-        now + 2 * hours,
+        now + 2 * dayMs,
         uid,
       )
       log(mail)
@@ -222,7 +333,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       onlyOwner()
       let target = one('SELECT * FROM staff WHERE uid=?', b.uid)
       check(b.uid !== owner && target && findRole(target.role), 'Choose another active staff member.')
-      set('transfer', { to: b.uid, until: now + 2 * hours })
+      set('transfer', { to: b.uid, until: now + 2 * dayMs })
       log(target.email)
       return {}
     }
@@ -251,6 +362,13 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         const code = str(s.id, 50)
         check(!one('SELECT id FROM students WHERE id=?', code), 'Duplicate ID ' + code)
         q('INSERT INTO students VALUES(?,?,?,?,1)', code, str(s.name), group(s.g), 'AF1-' + id())
+        q(
+          'INSERT INTO profiles VALUES(?,?,?)',
+          code,
+          JSON.stringify(details(config.fields, s.extra)),
+          expiry,
+        )
+        q('INSERT INTO enrollments VALUES(?,?,?)', year, code, s.g)
       }
       log(b.rows.length)
       return {}
@@ -262,6 +380,21 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       const s = one('SELECT * FROM students WHERE id=?', b.id)
       check(s)
       group(s.g)
+      if (act === 'edit') {
+        if (has('attributes'))
+          q(
+            'UPDATE profiles SET extra=? WHERE student=?',
+            JSON.stringify(details(config.fields, b.extra)),
+            b.id,
+          )
+        q('INSERT OR REPLACE INTO enrollments VALUES(?,?,?)', year, b.id, group(b.g))
+      } else
+        q(
+          'INSERT INTO profiles VALUES(?,?,?) ON CONFLICT(student) DO UPDATE SET expires=excluded.expires',
+          b.id,
+          '{}',
+          expiry,
+        )
       if (act === 'edit') q('UPDATE students SET name=?,g=? WHERE id=?', str(b.name), group(b.g), b.id)
       else if (act === 'archive')
         q('UPDATE students SET active=1-active,qr=? WHERE id=?', 'AF1-' + id(), b.id)
@@ -272,46 +405,19 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     case 'open': {
       need('sessions')
       const g = group(b.g),
-        sid = id(),
         day = today.date
       check(
-        config.days.includes(new Date(day + 'T12:00Z').getUTCDay()) &&
-          !config.holidays.split(/[\s,]+/).includes(day),
+        config.days.includes(new Date(day + 'T12:00Z').getUTCDay()) && !blocked(config, day),
         'No attendance scheduled today.',
       )
-      check(
-        one('SELECT 1 FROM students WHERE g=? AND active=1', g),
-        'Add active students to this group first.',
-      )
-      check(
-        !one('SELECT id FROM sessions WHERE g=? AND day=? AND name=?', g, day, str(b.name)),
-        'Name this session differently.',
-      )
-      q(
-        'INSERT INTO sessions VALUES(?,?,?,?,0,?,?,?,?)',
-        sid,
-        str(b.name),
-        g,
-        day,
-        config.start,
-        config.grace,
-        +config.checkout,
-        config.end,
-      )
-      q(
-        "INSERT INTO marks(sid,student,name,status) SELECT ?,id,name,'Pending' FROM students WHERE g=? AND active=1",
-        sid,
-        g,
-      )
+      const sid = createSession(q, config, day, g, str(b.name))
       log(sid)
       return { sid }
     }
     case 'close': {
       need('sessions')
       let s = session()
-      check(!s.closed)
-      q("UPDATE marks SET status='Absent' WHERE sid=? AND status='Pending'", s.id)
-      q('UPDATE sessions SET closed=1 WHERE id=?', s.id)
+      finish(q, s)
       log(s.id)
       return {}
     }
@@ -320,8 +426,10 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       let s = session()
       check(!s.closed)
       return {
+        repeat: getPolicy(q, config, s).repeat,
         tokens: q(
-          'SELECT qr FROM students JOIN marks ON marks.student=students.id WHERE marks.sid=? AND active=1 AND g=?',
+          'SELECT qr FROM students JOIN marks ON marks.student=students.id LEFT JOIN profiles ON profiles.student=students.id WHERE (profiles.expires IS NULL OR profiles.expires=0 OR profiles.expires>?) AND marks.sid=? AND active=1 AND g=?',
+          now,
           s.id,
           s.g,
         ).map((x) => x.qr),
@@ -333,6 +441,18 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       need(act)
       const s = session(),
         correction = act === 'correct'
+      const policy = getPolicy(q, config, s)
+      if (b.event) {
+        check(
+          act === 'scan' && typeof b.event === 'string' && /^[a-z0-9-]{36}$/i.test(b.event),
+          'Invalid event reference.',
+        )
+        const seen = one('SELECT * FROM receipts WHERE key=?', b.event)
+        if (seen) {
+          check(seen.uid === uid && seen.sid === s.id)
+          return { message: 'Previously synchronized' }
+        }
+      }
       check(!s.closed || correction, 'Session closed. Ask for a correction.')
       const st = one(
         'SELECT * FROM students WHERE ' + (act === 'scan' ? 'qr' : 'id') + '=?',
@@ -342,6 +462,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         st && (correction || (st.active && st.g === s.g)),
         'Unknown, revoked or ineligible credential.',
       )
+      const exp = st && one('SELECT expires FROM profiles WHERE student=?', st.id)?.expires
+      if (act === 'scan') check(!exp || exp > now, 'Expired QR. Request a replacement.')
       const m = one('SELECT * FROM marks WHERE sid=? AND student=?', s.id, st.id)
       check(m, 'Student outside the session roster.')
       let ts = now
@@ -351,7 +473,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           act === 'scan' &&
             Number.isSafeInteger(b.device) &&
             b.device <= now + 60000 &&
-            now - b.device < hours,
+            now - b.device < dayMs,
           'Review device clock or expired scan.',
         )
         ts = b.device
@@ -361,23 +483,20 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         departure = m.departure,
         status = m.status
       if (correction) {
-        check(statuses.slice(0, 4).includes(b.status))
+        check(
+          Object.hasOwn(policy.credits, b.status) && b.status !== 'Pending',
+          'Invalid status for this session.',
+        )
         status = b.status
-        if (['Absent', 'Excused'].includes(status)) arrival = departure = null
+        if (['Absent', 'Excused'].includes(status)) {
+          arrival = departure = null
+          q('DELETE FROM visits WHERE sid=? AND student=?', s.id, st.id)
+        }
         log([s.id, st.id, m.status, status, str(b.reason, 300)].join(' · '))
       } else {
         check(date === s.day && time <= s.finish, 'Outside session date or cutoff.')
-        if (b.out) {
-          check(
-            s.checkout && arrival && !departure && time >= arrival,
-            'Check-in required or departure already recorded.',
-          )
-          departure = time
-        } else {
-          check(status === 'Pending', 'Already recorded · ' + status + (arrival ? ' at ' + arrival : ''))
-          arrival = time
-          status = minutes(time) > minutes(s.start) + s.grace ? 'Late' : 'Present'
-        }
+        ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b))
+        if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
         log([s.id, st.id, status, b.device ? 'offline' : 'online', b.out ? 'out' : 'in'].join(' · '))
       }
       q(
@@ -392,30 +511,62 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       )
       return { message: st.name + ' · ' + (b.out ? 'Checked out' : status) + ' · ' + time }
     }
+    case 'backupPage': {
+      onlyOwner()
+      check(!b.revision || get('revision') === b.revision, 'Tracker changed. Start a fresh backup.')
+      const page = archivePage(q, config, b)
+      if (!page.next) {
+        log()
+        set('lastBackup', now)
+      }
+      return {
+        ...page,
+        meta: { version: 2, project: config.id, owner, roles, year, revision: get('revision') },
+      }
+    }
+    case 'restorePart': {
+      onlyOwner()
+      check(
+        typeof b.batch === 'string' &&
+          b.batch.length === 36 &&
+          Number.isInteger(b.part) &&
+          b.part >= 0 &&
+          b.part < 256 &&
+          typeof b.chunk === 'string' &&
+          b.chunk.length <= 180000,
+        'Invalid recovery chunk',
+      )
+      q('INSERT OR REPLACE INTO stage VALUES(?,?,?,?)', b.batch, b.part, b.chunk, now)
+      return {}
+    }
+    case 'restoreCancel':
+      onlyOwner()
+      q('DELETE FROM stage WHERE batch=?', b.batch)
+      return {}
     case 'backup': {
       onlyOwner()
       log()
       set('lastBackup', now)
-      const data = { project: config.id, version: 1 }
-      for (let table of ['students', 'sessions', 'marks']) data[table] = q('SELECT * FROM ' + table)
+      const data = { version: 2, project: config.id, owner, roles, year }
+      let next = {}
+      do {
+        const page = archivePage(q, config, next)
+        ;(data[page.table] ??= []).push(...page.rows)
+        next = page.next
+      } while (next)
       return data
     }
     case 'restore': {
       onlyOwner()
-      check(
-        !one('SELECT 1 FROM students') && !one('SELECT 1 FROM sessions'),
-        'Restore requires an empty roster and session history.',
-      )
-      let d = b.data
-      check(d.project === config.id && d.version === 1, 'Backup belongs to another project.')
-      for (let t of ['students', 'sessions', 'marks']) {
-        const fields = q('PRAGMA table_info(' + t + ')').map((x) => x.name)
-        for (let row of d[t])
-          q(
-            'INSERT INTO ' + t + ' VALUES(' + fields.map(() => '?').join(',') + ')',
-            ...fields.map((k) => row[k]),
+      const d = b.batch
+        ? JSON.parse(
+            q('SELECT payload FROM stage WHERE batch=? ORDER BY part', b.batch)
+              .map((x) => x.payload)
+              .join(''),
           )
-      }
+        : b.data
+      restore(q, config, d, uid)
+      q('DELETE FROM stage')
       log(d.students.length)
       return {}
     }
