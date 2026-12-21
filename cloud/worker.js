@@ -1,3 +1,5 @@
+import { tick, migrate, getValue, recoveryTarget } from './operations.js'
+import { quota } from '../src/policy.js'
 import { digest } from '../src/model.js'
 import { DurableObject } from 'cloudflare:workers'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
@@ -10,35 +12,129 @@ const object = (env) => env.TRACKER.get(env.TRACKER.idFromName('school-v1'))
 export class Tracker extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
-    this.q = (s, ...args) => Array.from(ctx.storage.sql.exec(s, ...args))
+    this.calls = new Map()
+    this.reads = 0
+    this.writes = 0
+    this.q = (s, ...args) => {
+      const cursor = ctx.storage.sql.exec(s, ...args)
+      const rows = Array.from(cursor)
+      this.reads += cursor.rowsRead || 0
+      this.writes += cursor.rowsWritten || 0
+      return rows
+    }
     for (const s of schema) this.q(s)
     this.q('CREATE INDEX IF NOT EXISTS observations ON monitor(t)')
   }
-  execute(user, body) {
+  config() {
+    if (this.profile) return this.profile
     const raw = Array.from(
       { length: Number(this.env.SETTINGS_COUNT) },
       (_, i) => this.env['PART_' + i],
     ).join('')
-    const config = JSON.parse(
+    const profile = JSON.parse(
       new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))),
     )
+    const target = profile.id + '/' + this.env.PROJECT
+    this.q("INSERT OR IGNORE INTO system VALUES('deployment',?)", target)
+    if (this.q("SELECT v FROM system WHERE k='deployment'")[0].v !== target)
+      throw Error('Wrong installation')
+    this.profile = profile
+    return profile
+  }
+  count() {
+    const day = new Date().toISOString().slice(0, 10)
+    const v = this.q(
+      'INSERT INTO usage VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=requests+1,reads=reads+excluded.reads,writes=writes+excluded.writes RETURNING *',
+      day,
+      1,
+      this.reads + 1,
+      this.writes + 1,
+    )[0]
+    this.reads = this.writes = 0
+    return { ...v, bytes: this.ctx.storage.sql.databaseSize }
+  }
+  async restorePoint(user, body) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      let mark
+      try {
+        mark = recoveryTarget(this.q, this.config(), user, body, this.env.RECOVERY_WINDOW, Date.now())
+      } catch (e) {
+        return { error: e.message }
+      }
+      try {
+        await this.ctx.storage.onNextSessionRestoreBookmark(mark)
+      } catch {
+        return { error: 'Cloud recovery unavailable. Review your provider status.' }
+      }
+      this.ctx.abort('Operator requested recovery')
+    })
+  }
+  execute(user, body) {
+    const config = this.config()
     try {
-      return this.ctx.storage.transactionSync(() => ({
-        data: run(
+      const window = Math.floor(Date.now() / 10000)
+      if (this.window !== window) {
+        this.calls.clear()
+        this.window = window
+      }
+      const key = user.uid
+      const n = (this.calls.get(key) || 0) + 1
+      if (n > 150 || (this.calls.size >= 4000 && !this.calls.has(key)))
+        return { throttled: true, error: 'Please wait 10 seconds and retry.' }
+      this.calls.set(key, n)
+      return this.ctx.storage.transactionSync(() => {
+        const data = run(
           this.q,
           config,
           user,
           body,
           !!this.env.ACTIVATION && body.code === this.env.ACTIVATION,
-        ),
-      }))
+        )
+        const usage = this.count()
+        if (body.action === 'usage') data.current = usage
+        return { data }
+      })
     } catch (e) {
+      try {
+        this.ctx.storage.transactionSync(() => this.count())
+      } catch {}
       return {
         error: /SQL|sqlite|constraint|undefined|typeerror/i.test(e.message)
           ? 'Invalid data or conflicting change'
           : e.message,
       }
     }
+  }
+  async routine(at) {
+    const c = this.config()
+    const today = new Date(at).toISOString().slice(0, 10)
+    const have = this.q('SELECT t FROM recovery WHERE t>=? LIMIT 1', Date.parse(today))[0]
+    let missed = false
+    if (c.autoBackup && !have && getValue(this.q, 'owner')) {
+      try {
+        await this.ctx.blockConcurrencyWhile(async () => {
+          const marker = await this.ctx.storage.getCurrentBookmark().catch(() => null)
+          if (!marker) {
+            missed = true
+            return
+          }
+          this.q('INSERT OR REPLACE INTO recovery VALUES(?,?)', at, marker)
+        })
+        this.observe('Recovery point', missed ? 'Check required' : 'OK', at)
+      } catch {
+        missed = true
+        this.observe('Recovery point', 'Check required', at)
+      }
+    }
+    const usage = this.ctx.storage.transactionSync(() => {
+      migrate(this.q, c, at)
+      tick(this.q, c, at)
+      return this.count()
+    })
+    return Object.entries(quota)
+      .filter(([k, max]) => usage[k] / max >= (c.warning || 75) / 100)
+      .map(([k]) => 'Quota · ' + k)
+      .concat(missed ? ['Recovery point'] : [])
   }
   observe(kind, status, at) {
     this.q('INSERT INTO monitor VALUES(?,?,?)', at, kind, status)
@@ -107,17 +203,43 @@ export default {
       let body = await req.text()
       if (body.length > 3500000) return fail('Request too large', 413)
       const payload = JSON.parse(body)
+      if (
+        !payload ||
+        typeof payload.action !== 'string' ||
+        (!['restorePart'].includes(payload.action) && body.length > 600000)
+      )
+        return fail('Invalid request size', 400)
       if (payload.action === 'invite' && String(payload.email).trim().toLowerCase() === env.MAINT_EMAIL)
         return fail('Maintenance account reserved')
+      if (payload.action === 'restorePoint') {
+        const result = await object(env)
+          .restorePoint(u, payload)
+          .catch(() => ({
+            error:
+              'Recovery connection closed. Wait and reload to confirm the result before taking further action.',
+          }))
+        return Response.json(result, { headers })
+      }
       const result = await object(env).execute(u, payload)
       if (payload.action === 'prepare' && result.data)
         result.data.tokens = await Promise.all(result.data.tokens.map(digest))
-      return Response.json(result, { headers })
+      return Response.json(result, { headers, status: result.throttled ? 429 : 200 })
     } catch (e) {
       return fail('Operation interrupted. Retry or check the service.', 503)
     }
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(maintenance(env, object(env), event.scheduledTime))
+    const db = object(env)
+    ctx.waitUntil(
+      (async () => {
+        let alerts = []
+        try {
+          alerts = await db.routine(event.scheduledTime)
+        } catch {
+          alerts.push('Scheduled database work')
+        }
+        if (env.CLIENT_ID) await maintenance(env, db, event.scheduledTime, fetch, alerts)
+      })(),
+    )
   },
 }
