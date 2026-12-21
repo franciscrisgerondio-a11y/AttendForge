@@ -1,3 +1,5 @@
+import { defaults, verifyPolicy } from './policy.js'
+import { PolicyEditor, CardDesigner } from './design.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -54,6 +56,9 @@ const steps = [
   ['Review & export', PackageCheck, 'Check your settings and generate the deployment files.'],
 ]
 const styles = {
+  density: ['Medium', 'Small', 'Large'],
+  inputStyle: ['Box', 'Underlined', 'Filled'],
+  feedback: ['Quiet', 'Vibrate', 'Sound'],
   buttons: ['Solid', 'Outline', 'Soft', 'Elevated'],
   shape: ['Rounded', 'Square', 'Pill'],
   nav: ['Automatic', 'Side', 'Top', 'Bottom', 'Compact'],
@@ -64,7 +69,8 @@ const styles = {
   spacing: ['Comfortable', 'Compact', 'Spacious'],
   mode: ['Light', 'Dark'],
 }
-const themes = ['brand', 'logo', 'banner', 'layout', 'radius', 'motion', ...Object.keys(styles)]
+const themes = ['card', 'brand', 'logo', 'banner', 'layout', 'radius', 'motion', ...Object.keys(styles)]
+const historyKey = (id) => 'attendforge/history/' + id
 const pkey = 'attendforge/draft/'
 const defaultTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 function Config({ p, set, step, preview, notify, exportZip, busy }) {
@@ -108,6 +114,7 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
         </section>
         {f('privacy', 'Privacy notice', null, {
           rows: 3,
+          maxLength: 2000,
           placeholder: 'Who uses these records, how long they are kept and who to contact.',
         })}
       </>
@@ -167,9 +174,10 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
         {t('checkout', 'Require a separate check-out scan')}
         {t('excused', 'Exclude excused absences from rates')}
         <small>
-          Staff open sessions manually. Closing a session marks remaining students absent. Open one
-          session per class or event.
+          Open sessions manually or configure recurring sessions below. Closing a session marks remaining
+          students absent.
         </small>
+        <PolicyEditor p={p} set={set} />
       </>
     )
   if (step === 2) return <Roles p={p} set={set} preview={preview} />
@@ -244,9 +252,12 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
         </div>
         <h3>Component styles</h3>
         {t('motion', 'Enable interface transitions')}
+        <CardDesigner p={p} set={set} />
         <div className="pair">
           {Object.entries(styles).map(([k, v]) => (
-            <div key={k}>{f(k, k[0].toUpperCase() + k.slice(1), v)}</div>
+            <div key={k}>
+              {f(k, k === 'inputStyle' ? 'Input style' : k[0].toUpperCase() + k.slice(1), v)}
+            </div>
           ))}
         </div>
         {f('radius', 'Card radius · ' + p.radius + ' px', null, { type: 'range', min: 0, max: 26 })}
@@ -266,8 +277,9 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
               accept=".json"
               onChange={async (e) => {
                 try {
-                  let theme = JSON.parse(await e.target.files[0].text())
+                  let theme = { ...defaults(), ...JSON.parse(await e.target.files[0].text()) }
                   checkTheme(theme)
+                  verifyPolicy({ ...initial(), card: theme.card })
                   set(Object.fromEntries(themes.map((k) => [k, theme[k]])))
                 } catch (e) {
                   notify(e.message)
@@ -319,6 +331,11 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
         )}
         <section className="stack">
           <h3>Free tier estimate</h3>
+          {f('warning', 'Usage alert threshold (%)', null, { type: 'number', min: 25, max: 100 })}
+          <small>
+            After deployment, Health displays recent tracker usage. Cloudflare recovery points and
+            attendance schedules use the same trigger even when identity maintenance is off.
+          </small>
           {f('attendance', 'Expected students per day', null, { type: 'number', min: 1 })}
           <p>
             {(p.attendance * (p.checkout ? 2 : 1)).toLocaleString()} expected scans per day. The Worker
@@ -395,19 +412,36 @@ function Sample({ p, device, rid, exit, large }) {
     box = useRef(null),
     [size, Z] = useState([870, 680])
   useEffect(() => {
-    let alive = true
+    let alive = true,
+      previous
     simulate(p, rid)
       .then((fn) => {
-        if (alive) A(() => fn)
+        if (alive) {
+          previous = fn
+          E('')
+          A(() => fn)
+        } else fn.dispose()
       })
       .catch((e) => {
-        if (alive) E(e.message)
+        if (alive) {
+          A(null)
+          E(e.message)
+        }
       })
     return () => {
       alive = false
+      previous?.dispose()
     }
   }, [
     rid,
+    p.id,
+    p.formula,
+    p.annual,
+    p.halfDates,
+    p.halfEnd,
+    p.autoClose,
+    p.closeDelay,
+    p.qrDays,
     p.roles,
     p.groups,
     p.type,
@@ -419,6 +453,19 @@ function Sample({ p, device, rid, exit, large }) {
     p.days,
     p.holidays,
     p.grace,
+    p.year,
+    p.early,
+    p.creditEarly,
+    p.lateHalf,
+    p.creditLate,
+    p.creditHalf,
+    p.fields,
+    p.statuses,
+    p.units,
+    p.repeat,
+    p.excused,
+    p.schedules,
+    p.minDuration,
   ])
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => Z([e.contentRect.width, e.contentRect.height]))
@@ -449,6 +496,7 @@ function App() {
     [rid, V] = useState('owner'),
     [full, F] = useState(false),
     [msg, M] = useState(''),
+    [snapshots, H] = useState([]),
     [projects, J] = useState(null),
     [status, W] = useState('Local draft'),
     [busy, B] = useState(false),
@@ -463,7 +511,7 @@ function App() {
     get('last')
       .then((k) => (k ? get(k) : null))
       .then((x) => {
-        if (x?.data) U(x.data)
+        if (x?.data) U({ ...defaults(), ...x.data })
       })
       .catch(() => W('Save project to keep changes'))
       .finally(() => R(true))
@@ -500,6 +548,7 @@ function App() {
   async function openProjects() {
     try {
       await put(pkey + p.id, { data: p, at: Date.now() })
+      H((await get(historyKey(p.id))) || [])
       J(
         (await entries())
           .filter(([k]) => k.startsWith(pkey))
@@ -511,7 +560,7 @@ function App() {
     }
   }
   function load(v) {
-    U(v)
+    U({ ...defaults(), ...v })
     S(0)
     V('owner')
     J(null)
@@ -520,6 +569,14 @@ function App() {
     B(true)
     try {
       await projectZip(p)
+      try {
+        const key = historyKey(p.id),
+          list = (await get(key)) || []
+        await put(key, [{ data: p, at: Date.now() }, ...list].slice(0, 5))
+      } catch {
+        notify('ZIP generated. Local history unavailable. Save your project separately.')
+        return
+      }
       notify('ZIP generated. Start with START-HERE.html inside the extracted folder.')
     } catch (e) {
       notify(e.message)
@@ -690,7 +747,8 @@ function App() {
                   hidden
                   onChange={async (e) => {
                     try {
-                      const data = JSON.parse(await e.target.files[0].text())
+                      check(e.target.files[0].size < 4000000, 'Project too large')
+                      const data = { ...defaults(), ...JSON.parse(await e.target.files[0].text()) }
                       check(
                         data.version === 1 &&
                           typeof data.id === 'string' &&
@@ -699,7 +757,23 @@ function App() {
                           Array.isArray(data.roles),
                         'Invalid project',
                       )
+                      check(
+                        data.groups.every((g) => typeof g === 'string') &&
+                          Array.isArray(data.days) &&
+                          Array.isArray(data.fields) &&
+                          Array.isArray(data.statuses) &&
+                          Array.isArray(data.schedules),
+                        'Invalid project',
+                      )
+                      check(
+                        Object.keys(initial()).every(
+                          (k) => typeof initial()[k] === typeof data[k] && data[k] !== null,
+                        ),
+                        'Invalid project fields',
+                      )
                       checkTheme(data)
+                      verifyPolicy(data)
+                      new Intl.DateTimeFormat('en', { timeZone: data.zone })
                       validRoles(data.roles, data.ownerLabel)
                       if (
                         projects.some((x) => x.data.id === data.id) &&
@@ -714,6 +788,41 @@ function App() {
                 />
               </label>
             </div>
+            <details className="cardDesigner">
+              <summary>Updates & recovery · 0.2.0</summary>
+              <div className="stack">
+                <p>
+                  Open your previous project or import project.attendforge from the private folder.
+                  Settings from 0.1 upgrade locally. Keep the same project ID, groups, field names and
+                  deployment account. The server preserves the active owner, live roles and attendance.
+                </p>
+                <small>
+                  To publish an update, back up the tracker first. Copy deployment.json from the previous
+                  private folder into the new private folder and run Update-Windows.cmd. For older
+                  installations use Deploy-Windows.cmd and choose update.
+                </small>
+                <strong>Last five exports of this project</strong>
+                <small>
+                  Restoring a draft only changes this browser. Re-export and deploy to update your
+                  tracker. Database recovery is separate.
+                </small>
+                {snapshots.length ? (
+                  snapshots.map(({ at, data }) => (
+                    <button
+                      key={at}
+                      className="review"
+                      onClick={() => {
+                        if (confirm('Replace the current draft with this export?')) load(data)
+                      }}
+                    >
+                      Restore {data.title} · {new Date(at).toLocaleString()}
+                    </button>
+                  ))
+                ) : (
+                  <small>No saved exports on this device yet.</small>
+                )}
+              </div>
+            </details>
             {projects.map(({ data, at }) => (
               <div key={data.id} className="row between">
                 <button className="review" onClick={() => load(data)}>
@@ -736,6 +845,7 @@ function App() {
                   onClick={async () => {
                     if (confirm('Delete this local draft?')) {
                       await del(pkey + data.id)
+                      await del(historyKey(data.id))
                       await openProjects()
                     }
                   }}
