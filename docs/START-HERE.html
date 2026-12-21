@@ -144,6 +144,10 @@
       <h2>3 &nbsp; Run setup</h2>
       <ol>
         <li>
+          Extract to a new folder. Run <b>Check-Windows.cmd</b> or <code>node setup.mjs --check</code> to
+          check the files offline. Stop if a file is missing, altered or in the wrong folder.
+        </li>
+        <li>
           On Windows, launch <b>Deploy-Windows.cmd</b>. On macOS or Linux, open a terminal in the
           extracted directory and run <code>node setup.mjs</code>.
         </li>
@@ -164,7 +168,8 @@
         </li>
         <li>
           Copy the one-use activation code privately for the designated owner. Paste the Worker address
-          printed by Wrangler at the prompt. Wait for Firebase to finish publishing.
+          printed by Wrangler at the prompt. Wait for the hosting and API checks. These confirm the new
+          release and unauthenticated access denial. Test Google sign-in separately.
         </li>
       </ol>
       <p>
@@ -245,6 +250,20 @@
       <details>
         <summary>Updates and rollback</summary>
         <p>
+          For a 0.2 update, copy <code>private/deployment.json</code> from the previous deployed folder
+          into the new private folder. Run <b>Update-Windows.cmd</b> or
+          <code>node setup.mjs --update</code>. Confirm the same Firebase project ID and Cloudflare
+          account. This profile contains the deployment targets, public Firebase identifiers and group
+          and field names. Keep it private.
+        </p>
+        <p>
+          For a first upgrade from 0.1, use the regular deployment assistant and answer yes to the
+          existing installation question. Sign in to the matching Google client when prompted. Schema
+          additions run automatically. Open and historical sessions keep their original records. Schedule
+          a quiet window and check roster counts, recent reports and the owner before reopening. Do not
+          alternate old and new writers when using new features.
+        </p>
+        <p>
           Keep the original private project file. Reopen it in the builder for design or schedule
           changes. Export to a new folder. Select update in the setup assistant, using the same accounts,
           Worker name, project ID and deployment identity. Save a backup first. Change active roles in
@@ -260,12 +279,59 @@
         </p>
       </details>
       <details>
+        <summary>Backup and database recovery</summary>
+        <p>
+          In Settings, download a passphrase-protected backup. Verify it in an isolated empty recovery
+          installation with the same project ID and Firebase owner UID. Secure the project, backup and
+          passphrase separately. Data exports include roster, QR credentials, enrollment, attendance,
+          policies, staff, roles and activity. Keep deployment files and secrets separately. Pending
+          invitations, ownership offers, queued device scans and maintenance settings do not transfer
+          through this backup.
+        </p>
+        <p>
+          Daily bookmarks are recovery points inside the same provider. On sensitive access, privacy and
+          credential changes the tracker clears selectable points. New points appear on subsequent
+          scheduled checks. Keep separate encrypted exports. Never depend on one method without a
+          successful restore rehearsal.
+        </p>
+        <ol>
+          <li>
+            To restore a saved cloud point, stop new entries and synchronize devices. Close open sessions
+            and keep staff signed out. Suspend planned sessions if they could restart. Sign in again as
+            owner and download a fresh backup. Confirm it has been saved.
+          </li>
+          <li>
+            Under Health, expand Recover the cloud database. Select the date. Have the authorized
+            Cloudflare administrator run <code>node setup.mjs --allow-recovery</code> from the deployed
+            folder. Enter the numeric point and verify the displayed project and time.
+          </li>
+          <li>
+            The administrator provides the private ten-minute code to the owner. Confirm the replacement
+            only after checking the date. All database changes after that moment will be lost. The
+            connection can close while the database restarts. Reload and verify the outcome before
+            retrying.
+          </li>
+          <li>
+            Review staff roles, invitations, enrollment, QR changes, retention and totals against an
+            independent roster. Discard obsolete codes and revoke outdated access. Remove the expired
+            RECOVERY_WINDOW secret in the Worker dashboard. Resume scanning only when the checks pass.
+          </li>
+        </ol>
+        <p>
+          For provider guidance see
+          <a href="https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/"
+            >Cloudflare recovery documentation</a
+          >. Bookmarks do not recover a deleted cloud account or infrastructure.
+        </p>
+      </details>
+      <details>
         <summary>Attendance, privacy and limits</summary>
         <p>
-          Open sessions manually. The last scan cutoff uses institution time. Use different names for
-          multiple sessions on the same day. Sync before closing. Late check-ins count as attended.
-          Pending records are excluded until closure. Search reports by student or session, narrow by
-          group or shorten the date range for large datasets. Spreadsheet files contain private
+          Open sessions manually or configure recurring sessions before export. Allow at least 15 minutes
+          of lead time. The cutoff uses institution time. Use different names for multiple sessions on
+          the same day. Sync before closing. Rates follow the session's saved credits or check-out
+          formula. Pending records are excluded until closure. Search reports by student or session,
+          narrow by group or shorten the date range for large datasets. Spreadsheet files contain private
           information. Store them in approved locations.
         </p>
         <p>
@@ -281,7 +347,8 @@
           >, <a href="https://developers.cloudflare.com/workers/platform/limits/">Worker limits</a> and
           <a href="https://developers.cloudflare.com/durable-objects/platform/pricing/">SQLite usage</a>
           in your provider consoles. The free tier can stop serving requests if exceeded. The builder
-          estimate is not live metering.
+          estimate covers scan volume. The Health dashboard estimates tracker database usage and
+          refreshes each minute while visible. Check hosting bandwidth, CPU and shared quotas separately.
         </p>
       </details>
     </article>
