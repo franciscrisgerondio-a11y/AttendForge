@@ -164,7 +164,7 @@ export async function projectZip(p) {
   )
   json('validation/release.json', {
     version: 2,
-    build: '0.2.0',
+    build: '0.3.0',
     generated: new Date().toISOString(),
     contrast: themeRatio(p.brand),
     roles: p.roles.length,
@@ -198,6 +198,14 @@ export async function projectZip(p) {
     },
   })
   zip.file('.gitignore', 'private/\n.wrangler/\n.env*\n.dev.vars*\nclient_secret*\n')
+  for (const [name, flag] of [
+    ['Monitor', '--monitor'],
+    ['Verify', '--verify'],
+  ])
+    zip.file(
+      name + '-Windows.cmd',
+      '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs ' + flag + '\r\npause\r\n',
+    )
   zip.file('Update-Windows.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs --update\r\npause\r\n')
   zip.file('Check-Windows.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs --check\r\npause\r\n')
   zip.file('Deploy-Windows.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs\r\npause\r\n')
@@ -205,7 +213,7 @@ export async function projectZip(p) {
   for (const path of Object.keys(zip.files).filter(
     (k) =>
       (k.startsWith('dist/') && !zip.files[k].dir) ||
-      ['private/settings.json', 'firebase.json', 'worker.mjs', 'setup.mjs'].includes(k),
+      ['private/settings.json', 'firebase.json', 'worker.mjs', 'setup.mjs', 'monitor.gs'].includes(k),
   )) {
     const bytes = await zip.file(path).async('uint8array')
     hashes[path] = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
