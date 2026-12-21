@@ -1,5 +1,7 @@
+import { defaults, verifyPolicy, validateHierarchy } from './policy.js'
 export const rights = {
   Students: {
+    attributes: 'Read custom student fields',
     roster: 'View student directory',
     edit: 'Add, edit and import',
     archive: 'Archive or restore students',
@@ -23,6 +25,7 @@ export const rights = {
 }
 export const keys = Object.keys(Object.assign({}, ...Object.values(rights)))
 export const deps = {
+  attributes: ['roster'],
   edit: ['roster'],
   archive: ['roster'],
   qr: ['roster'],
@@ -92,6 +95,7 @@ export const role = (
 })
 export function initial() {
   return {
+    ...defaults(),
     version: 1,
     id: id(),
     title: 'My attendance tracker',
@@ -154,6 +158,7 @@ export const email = (s) =>
   typeof s === 'string' && s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
 export function validRoles(roles, label) {
   check(Array.isArray(roles) && roles.length <= 60, 'Maximum 60 roles')
+  validateHierarchy(roles)
   let names = new Set([label.trim().toLowerCase(), 'owner']),
     ids = new Set(['owner'])
   for (let r of roles) {
@@ -221,8 +226,12 @@ export function validate(p) {
   )
   check(
     p.version === 1 &&
+      typeof p.privacy === 'string' &&
+      p.privacy.length <= 2000 &&
       p.title.trim() &&
+      p.title.length <= 70 &&
       p.school.trim() &&
+      p.school.length <= 100 &&
       p.ownerName.trim() &&
       email(p.owner) &&
       p.ownerLabel.trim(),
@@ -231,12 +240,15 @@ export function validate(p) {
   check(
     [...p.groups].length &&
       p.groups.length <= 120 &&
-      p.groups.every((g) => g.trim() && g.length <= 80) &&
+      p.groups.every((g) => g.trim() && g === g.trim() && g.length <= 80) &&
       new Set(p.groups).size === p.groups.length,
     'Enter distinct class or group names',
   )
   check(
-    p.days.length &&
+    Array.isArray(p.days) &&
+      p.days.every((x) => Number.isInteger(x) && x >= 0 && x <= 6) &&
+      Number.isInteger(p.grace) &&
+      p.days.length &&
       p.start < p.end &&
       minutes(p.start) + p.grace <= minutes(p.end) &&
       p.end <= '23:59' &&
@@ -260,6 +272,7 @@ export function validate(p) {
       !im || (/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(im) && im.length < 1500000),
       'Invalid brand image',
     )
+  verifyPolicy({ ...defaults(), ...p })
   validRoles(p.roles, p.ownerLabel)
 }
 export function clock(zone, ms = Date.now()) {
@@ -308,14 +321,29 @@ export function summary(rows, excused = true) {
     late = count('Late'),
     absent = count('Absent'),
     exc = count('Excused'),
-    base = present + late + absent + (excused ? 0 : exc)
+    extra = rows.filter((x) => ['Early departure', 'Half day'].includes(x.status)).length,
+    credit = rows
+      .map((x) =>
+        x.credit !== undefined
+          ? x.credit
+          : x.status === 'Pending' || (x.status === 'Excused' && excused)
+            ? null
+            : ['Present', 'Late', 'Early departure'].includes(x.status)
+              ? 100
+              : x.status === 'Half day'
+                ? 50
+                : 0,
+      )
+      .filter((x) => x !== null),
+    base = credit.length
   return {
     present,
     late,
     absent,
     exc,
+    extra,
     total: base,
-    rate: base ? Math.round((1000 * (present + late)) / base) / 10 : null,
+    rate: base ? Math.round((credit.reduce((a, b) => a + b, 0) * 10) / base) / 10 : null,
   }
 }
 export const csvSafe = (x) =>
