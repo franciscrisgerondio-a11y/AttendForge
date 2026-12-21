@@ -1,11 +1,17 @@
-import { chromium } from '@playwright/test'
+import { defaults } from '../src/policy.js'
+import { chromium, firefox, webkit } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import JSZip from 'jszip'
-const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
+const b =
+  process.env.ENGINE === 'webkit'
+    ? await webkit.launch()
+    : process.env.ENGINE === 'firefox'
+      ? await firefox.launch()
+      : await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
 const ctx = await b.newContext({ viewport: { width: 1420, height: 920 }, offline: true })
 const p = await ctx.newPage()
 const errors = []
@@ -30,7 +36,7 @@ try {
   ]) {
     await click(step, p.locator('.steps'))
     const report = await new AxeBuilder({ page: p })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze()
     assert.deepEqual(
       report.violations.map((v) => [v.id, v.nodes[0].target]),
@@ -39,6 +45,19 @@ try {
     )
     console.log(step, 'automated accessibility sample passed')
   }
+  await click('Attendance', p.locator('.steps'))
+  const expand = async (name) => p.locator('.controls summary').filter({ hasText: name }).click()
+  await expand('Academic year')
+  await field('Academic year', '2026–27')
+  await expand('Student fields')
+  await click('+ Add field')
+  await field('Field name', 'House')
+  await expand('Attendance rules')
+  await click('+ Add status')
+  await field('Custom status', 'Field trip')
+  await expand('Recurring sessions')
+  await click('+ Add schedule')
+  await field('Session name', 'Laboratory')
   await click('Roles & access')
   await click('+ Add role')
   await field('Role name', 'Gate attendant')
@@ -55,34 +74,47 @@ try {
   await click('Brand & layout')
   await click('Campus', p.locator('.controls'))
   await p.getByRole('combobox', { name: 'Shape' }).selectOption('Pill')
+  await expand('Design QR')
+  await p.getByRole('combobox', { name: 'Orientation' }).selectOption('Landscape')
+  await field('Card caption', 'Return to office')
   await click('Open preview')
   await click('Students', p.locator('.track'))
   await click('Add student')
   await field('Student ID', 'A-123')
   await field('Student name', 'Ada Example')
+  await field('House', 'North')
+
   await click('Save', p.locator('dialog'))
   await p.getByText('Ada Example').waitFor()
+  await p.getByText('North', { exact: true }).waitFor()
   const student = p.locator('tr').filter({ hasText: 'S-120' })
   await click('QR', student)
-  const png = await p.locator('.pass>img').getAttribute('src')
+  await p.locator('.cards .pass.land').getByText('Return to office').waitFor()
+  const picture = p.waitForEvent('download')
+  await click('Save PNG', p.locator('dialog'))
+  assert.ok(fs.statSync(await (await picture).path()).size > 300)
+  const png = await p.locator('.cards .pass .idbody>img').getAttribute('src')
   await click('Close', p.locator('dialog'))
   await click('Scanner', p.locator('.track'))
-  await p
-    .locator('.track input[type=file]')
-    .setInputFiles({
-      name: 'qr.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(png.split(',')[1], 'base64'),
-    })
+  await p.locator('.track input[type=file]').setInputFiles({
+    name: 'qr.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png.split(',')[1], 'base64'),
+  })
   await p.getByText(/Sarah Choi ·/).waitFor()
   await click('Reports', p.locator('.track'))
+  await p.getByText('Report filters & columns', { exact: true }).click()
+  await p.locator('.track details').getByText('Credit %', { exact: true }).click()
   const csv = p.waitForEvent('download')
   await click('Export CSV')
   const file = await csv
   assert.ok(fs.readFileSync(await file.path(), 'utf8').includes('Sarah Choi'))
+  assert.ok(fs.readFileSync(await file.path(), 'utf8').includes('Credit %'))
   await click('Close preview')
   await click('Export')
-  let report = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+  let report = await new AxeBuilder({ page: p })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
   assert.deepEqual(
     report.violations.map((v) => [v.id, v.nodes[0].target]),
     [],
@@ -105,9 +137,37 @@ try {
       f,
     )
   }
+  assert.ok((await z.file('templates/student-import.csv').async('text')).includes('House'))
+  assert.ok(z.file('Update-Windows.cmd') && z.file('Check-Windows.cmd'))
+  await p
+    .locator('.toast')
+    .getByText(/ZIP generated/)
+    .or(p.getByText(/ZIP generated/))
+    .first()
+    .waitFor()
+  await click('Projects')
+  await p.locator('dialog summary').filter({ hasText: 'Updates' }).click()
+  await p.getByRole('button', { name: /Restore My attendance/ }).waitFor()
+  await click('Close', p.locator('dialog'))
   await p.reload()
   await p.getByText('Attendance trend').waitFor()
   assert.equal(await p.getByLabel('Institution', { exact: true }).inputValue(), 'Luna Academy')
+  const legacy = JSON.parse(await z.file('private/project.attendforge').async('text'))
+  for (const key of Object.keys(defaults())) delete legacy[key]
+  legacy.id = crypto.randomUUID()
+  legacy.school = 'Imported School'
+  await click('Projects')
+  await p.locator('dialog input[accept*="attendforge"]').setInputFiles({
+    name: 'Legacy.attendforge',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(legacy)),
+  })
+  await p.locator('dialog').waitFor({ state: 'detached' })
+  assert.equal(await p.getByLabel('Institution', { exact: true }).inputValue(), 'Imported School')
+  await click('Brand & layout')
+  await expand('Design QR')
+  await p.locator('.cardview .idbody>img').waitFor()
+  console.log('Legacy project import with new card defaults passed.')
   await p.setViewportSize({ width: 390, height: 844 })
   await click('Phone preview')
   await p.waitForTimeout(250)
