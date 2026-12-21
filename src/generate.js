@@ -63,6 +63,13 @@ export async function projectZip(p) {
   const zip = new JSZip(),
     json = (file, object) => zip.file(file, JSON.stringify(object, null, 2))
   const pub = [
+    'card',
+    'inputStyle',
+    'density',
+    'feedback',
+    'warning',
+    'autoBackup',
+    'repeat',
     'title',
     'school',
     'type',
@@ -94,6 +101,29 @@ export async function projectZip(p) {
   ]
   const priv = [
     'id',
+    'formula',
+    'year',
+    'fields',
+    'statuses',
+    'annual',
+    'halfDates',
+    'halfEnd',
+    'schedules',
+    'units',
+    'autoClose',
+    'closeDelay',
+    'early',
+    'minDuration',
+    'lateHalf',
+    'repeat',
+    'retain',
+    'qrDays',
+    'creditLate',
+    'creditEarly',
+    'creditHalf',
+    'autoBackup',
+    'warning',
+    'excused',
     'owner',
     'ownerLabel',
     'groups',
@@ -111,6 +141,10 @@ export async function projectZip(p) {
   const take = (names) => Object.fromEntries(names.map((k) => [k, p[k]]))
   for (const [f, v] of Object.entries(bundle)) zip.file(f, v)
   json('dist/school.json', take(pub))
+  check(
+    new TextEncoder().encode(JSON.stringify(take(priv))).length <= 59500,
+    'Settings exceed the free secret budget. Reduce group and role definitions.',
+  )
   json('private/settings.json', take(priv))
   json('private/project.attendforge', p)
   json('dist/manifest.webmanifest', {
@@ -124,9 +158,13 @@ export async function projectZip(p) {
   })
   zip.file('dist/icon.png', await icon(p), { base64: true })
   zip.file('dist/sw.js', bundle['dist/sw.js'].replace('RELEASE_VERSION', id()))
-  zip.file('templates/student-import.csv', 'id,name,group\r\n')
+  zip.file(
+    'templates/student-import.csv',
+    ['id', 'name', 'group', ...p.fields.map((x) => x.name)].join(',') + '\r\n',
+  )
   json('validation/release.json', {
-    version: 1,
+    version: 2,
+    build: '0.2.0',
     generated: new Date().toISOString(),
     contrast: themeRatio(p.brand),
     roles: p.roles.length,
@@ -160,7 +198,21 @@ export async function projectZip(p) {
     },
   })
   zip.file('.gitignore', 'private/\n.wrangler/\n.env*\n.dev.vars*\nclient_secret*\n')
+  zip.file('Update-Windows.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs --update\r\npause\r\n')
+  zip.file('Check-Windows.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs --check\r\npause\r\n')
   zip.file('Deploy-Windows.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs\r\npause\r\n')
+  const hashes = {}
+  for (const path of Object.keys(zip.files).filter(
+    (k) =>
+      (k.startsWith('dist/') && !zip.files[k].dir) ||
+      ['private/settings.json', 'firebase.json', 'worker.mjs', 'setup.mjs'].includes(k),
+  )) {
+    const bytes = await zip.file(path).async('uint8array')
+    hashes[path] = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
+      x.toString(16).padStart(2, '0'),
+    ).join('')
+  }
+  json('validation/checksums.json', hashes)
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
   return save((p.title.replace(/[^a-z0-9-]+/gi, '-') || 'Tracker') + '.zip', blob, 'application/zip')
 }
