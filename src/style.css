@@ -1312,3 +1312,142 @@ summary {
   min-height: 0;
   cursor: pointer;
 }
+.settingsList,
+.cardview,
+.idtext,
+.idbody,
+.meter {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.settingsList details,
+.cardDesigner,
+.track details {
+  border: 1px solid var(--line, #d3dce6);
+  border-radius: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settingsList summary,
+.cardDesigner summary,
+.track summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 14px;
+}
+.settingsList details > .stack,
+.cardDesigner > .stack,
+.track details > .stack {
+  padding: 0 14px 14px;
+}
+.settingsList fieldset {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  min-width: 0;
+  border: 1px solid #c4cede;
+  border-radius: 10px;
+}
+.settingsList legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+.settingsList .days {
+  flex-wrap: wrap;
+}
+.settingsList .days button {
+  min-width: 29px;
+  padding: 4px;
+}
+.cardview {
+  background: #eff3f8;
+  border-radius: 12px;
+  justify-items: center;
+  padding: 12px;
+}
+.pass {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  print-color-adjust: exact;
+}
+.pass.land {
+  width: 342px;
+}
+.pass.Accent {
+  border-top: 7px solid var(--accent);
+}
+.pass.Soft {
+  background: color-mix(in srgb, var(--accent) 6%, white);
+}
+.pass > .row {
+  max-width: 100%;
+  font-size: 13px;
+  justify-content: center;
+}
+.idbody {
+  width: 100%;
+  justify-items: center;
+  align-items: center;
+}
+.idtext {
+  gap: 3px;
+  width: 100%;
+}
+.pass .idbody > img {
+  max-width: 100%;
+  height: auto;
+}
+.pass.land .idbody {
+  display: flex;
+  gap: 6px;
+}
+.pass.land .idbody > img {
+  max-width: 62%;
+  flex-shrink: 0;
+}
+.meter {
+  margin: 18px 0;
+  gap: 5px;
+}
+.meter progress,
+.hbar progress {
+  width: 100%;
+  accent-color: var(--brand, #214fd4);
+}
+.meter.high progress {
+  accent-color: #b44211;
+}
+.hbar {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) 2fr 60px;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.track.controlsLarge :is(button, select, input:not([type='checkbox'])) {
+  min-height: 50px;
+}
+.track.controlsSmall :is(button, select, input:not([type='checkbox'])) {
+  min-height: 34px;
+  padding-block: 5px;
+}
+.track.inputsFilled :is(select, input:not([type='checkbox'])) {
+  background: color-mix(in srgb, currentColor 6%, var(--paper, #fff));
+}
+.track.inputsUnderlined :is(select, input:not([type='checkbox'])) {
+  border-width: 0 0 2px;
+  border-radius: 0;
+}
+@media print {
+  .cards {
+    display: flex;
+  }
+  .pass {
+    margin: 0 0 5mm;
+    page-break-inside: avoid;
+  }
+  .pass.land {
+    width: 89mm;
+  }
+}
