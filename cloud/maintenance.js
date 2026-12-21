@@ -1,6 +1,6 @@
-export async function maintenance(env, db, at, http = fetch) {
+export async function maintenance(env, db, at, http = fetch, initial = []) {
   const day = 86400000,
-    alerts = []
+    alerts = [...initial]
   async function request(url, options = {}) {
     for (let i = 0; i < 3; i++) {
       try {
