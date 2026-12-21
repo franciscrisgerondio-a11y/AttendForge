@@ -1,0 +1,47 @@
+AttendForge 0.1.0 · Local pilot checks
+Mock identities and synthetic students only. No live deployment.
+> attendforge@0.1.0 qa
+> npm run build && npm test && npm run test:browser && npm run test:cloud
+> attendforge@0.1.0 build
+> node build.mjs
+Built standalone AttendForge 2856190 bytes
+> attendforge@0.1.0 test
+> node --test tests/*.test.js
+✔ offline vault and backup require a matching passphrase and reject corrupted data (568.147514ms)
+✔ owner activation requires designated identity and one-time code (18.891844ms)
+✔ invitation binds email, expires, consumes once and respects scopes (4.430264ms)
+✔ scanner receives no directory and cannot export, edit or read reports (2.895076ms)
+✔ protected single owner, fresh reauthentication and outgoing owner removed (3.040663ms)
+✔ duplicate scan rejection, time-out and roster snapshot survive transfers (4.730606ms)
+✔ offline scans recheck staff, time, revoked QR and session status (3.812338ms)
+✔ reject unsafe role configuration and atomic import rollback (1.95431ms)
+✔ role edits propagate and cancel stale invitations (2.384569ms)
+✔ backup restores only to an empty tracker with matching identity (4.804199ms)
+✔ scheduled OAuth test uses the same client, confirms subject and observes interval (6.638932ms)
+✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown (1.320961ms)
+✔ scope changes, disabled roles and audit access remain enforced (4.188395ms)
+✔ computation excludes pending, suspended and excused sessions correctly (1.548949ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 652.177197
+> attendforge@0.1.0 test:browser
+> node tests/browser.mjs
+Project setup automated accessibility sample passed
+Attendance automated accessibility sample passed
+Roles & access automated accessibility sample passed
+Brand & layout automated accessibility sample passed
+Maintenance automated accessibility sample passed
+Review & export automated accessibility sample passed
+Offline workflow, roles, styles, QR image scan, CSV, ZIP isolation, autosave and mobile width passed.
+[]
+> attendforge@0.1.0 test:cloud
+> node tests/cloud.mjs
+Worker on local workerd passed mocked Google JWT, activation, rollback and concurrent write tests.
+found 0 vulnerabilities
+SUCCESS
+Worker bundle dry run completed without publishing.
