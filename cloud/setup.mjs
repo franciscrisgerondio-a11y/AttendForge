@@ -6,6 +6,108 @@ import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const settings = JSON.parse(fs.readFileSync('private/settings.json'))
+const profilePath = 'private/deployment.json'
+const updating = process.argv.includes('--update')
+const saved = updating && fs.existsSync(profilePath) ? JSON.parse(fs.readFileSync(profilePath)) : null
+if (updating && saved?.id !== settings.id)
+  throw Error(
+    'Copy the matching private/deployment.json from the previous installation. For 0.1 upgrades use the regular setup and choose update.',
+  )
+if (saved?.groups?.some((g) => !settings.groups.includes(g)))
+  throw Error(
+    'This update removes existing groups. Keep the old group names to preserve enrollment and access.',
+  )
+if (saved?.fields?.some((name) => !settings.fields.some((f) => f.name === name)))
+  throw Error('This update removes or renames student fields. Keep the existing field names.')
+const expected = [
+  'app.css',
+  'app.js',
+  'index.html',
+  'manifest.webmanifest',
+  'school.json',
+  'sw.js',
+  'icon.png',
+]
+const sums = JSON.parse(fs.readFileSync('validation/checksums.json'))
+if (fs.lstatSync('dist').isSymbolicLink()) throw Error('Use a freshly extracted distribution.')
+for (const name of fs.readdirSync('dist')) {
+  if (
+    ![...expected, 'health.json', 'service.json'].includes(name) ||
+    !fs.lstatSync('dist/' + name).isFile()
+  )
+    throw Error('Unexpected public file. Extract a fresh package.')
+}
+for (const path of [
+  ...expected.map((name) => 'dist/' + name),
+  'private/settings.json',
+  'firebase.json',
+  'worker.mjs',
+  'setup.mjs',
+]) {
+  if (
+    !fs.lstatSync(path).isFile() ||
+    createHash('sha256').update(fs.readFileSync(path)).digest('hex') !== sums[path]
+  )
+    throw Error('Package check failed for ' + path + '. Extract a fresh package.')
+}
+const preflight = JSON.parse(fs.readFileSync('firebase.json'))
+const school = JSON.parse(fs.readFileSync('dist/school.json'))
+if (
+  !/^[-a-z0-9]{36}$/i.test(settings.id) ||
+  school.id !== settings.id ||
+  preflight.hosting.public !== 'dist' ||
+  fs.existsSync('dist/private') ||
+  fs.existsSync('dist/settings.json') ||
+  !fs.existsSync('worker.mjs')
+)
+  throw Error('Deployment package mismatch. Extract a fresh copy.')
+if (process.argv.includes('--check')) {
+  console.log(
+    'Local package checks passed. No changes made.',
+    'Groups',
+    settings.groups.length,
+    'Roles',
+    settings.roles.length,
+    'Schedules',
+    settings.schedules.length,
+  )
+  process.exit(0)
+}
+function manifest(worker, project, origin, client) {
+  return {
+    name: worker,
+    main: 'worker.mjs',
+    compatibility_date: '2026-06-01',
+    workers_dev: true,
+    preview_urls: false,
+    durable_objects: { bindings: [{ name: 'TRACKER', class_name: 'Tracker' }] },
+    migrations: [{ tag: 'v1', new_sqlite_classes: ['Tracker'] }],
+    vars: { PROJECT: project, ORIGIN: origin, CLIENT_ID: client, INTERVAL: String(settings.interval) },
+    triggers: {
+      crons:
+        settings.autoBackup ||
+        settings.maintenance ||
+        settings.retain ||
+        settings.autoClose ||
+        settings.schedules?.length
+          ? ['*/15 * * * *']
+          : [],
+    },
+  }
+}
+if (process.argv.includes('--plan')) {
+  console.log(
+    JSON.stringify(
+      manifest(
+        'af-' + settings.id.slice(0, 12),
+        'demo-attendforge',
+        'https://demo-attendforge.firebaseapp.com',
+        '',
+      ),
+    ),
+  )
+  process.exit(0)
+}
 const rl = createInterface({ input: process.stdin, output: process.stdout })
 const ask = async (q) => (await rl.question(q + ' > ')).trim()
 function cmd(name, args, input) {
@@ -98,74 +200,145 @@ async function authorize(client_id) {
     MAINT_EMAIL: me.email.toLowerCase(),
   }
 }
-try {
-  const project = await ask('Firebase project ID for this institution')
-  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) throw Error('Invalid Firebase project ID')
-  const apiKey = await ask('Firebase web app API key (public)')
-  if (!/^[\w-]{20,}$/.test(apiKey)) throw Error('Invalid API key')
-  const appId = await ask('Firebase web app ID')
-  if (!/^[\w:-]+$/.test(appId)) throw Error('Invalid app ID')
-  const authDomain = project + '.firebaseapp.com',
-    origin = 'https://' + authDomain
-  const worker = 'af-' + settings.id.slice(0, 12)
-  const client = settings.maintenance
-    ? await ask('Google web client ID from the Firebase Google provider settings')
-    : ''
-  if (settings.maintenance && !/^[\w.-]+\.apps\.googleusercontent\.com$/.test(client))
-    throw Error('Invalid Google OAuth web client')
-  const update = (await ask('Updating this existing installation? [y/N]')).toLowerCase() === 'y'
-  console.log(
-    'Target',
-    origin,
-    worker,
-    '· Use only the Spark and Workers Free plans. Reuse the original Cloudflare account for updates.',
+async function enableRecovery() {
+  const profile = JSON.parse(fs.readFileSync(profilePath)),
+    cf = JSON.parse(fs.readFileSync('wrangler.json'))
+  if (
+    profile.id !== settings.id ||
+    cf.name !== 'af-' + settings.id.slice(0, 12) ||
+    cf.vars.PROJECT !== profile.project ||
+    !settings.autoBackup
   )
-  if ((await ask('Type the project ID again to publish')) !== project) throw Error('Cancelled')
+    throw Error('Use the original deployed folder with recovery enabled.')
+  console.log('Recovery authorization for', profile.project, cf.name)
+  const t = Number(await ask('Numeric recovery point from Health'))
+  if (!Number.isSafeInteger(t) || t > Date.now() || Date.now() - t > 28 * 86400000)
+    throw Error('Review recovery point.')
+  console.log('This permits the signed-in owner to roll back the database to', new Date(t).toISOString())
+  if ((await ask('Type the Firebase project ID to authorize for ten minutes')) !== profile.project)
+    throw Error('Cancelled')
   cmd('cf', ['login'])
-  cmd('firebase', ['login'])
-  const chunks = Buffer.from(JSON.stringify(settings))
-    .toString('base64')
-    .match(/.{1,4000}/g)
-  if (chunks.length > 20) throw Error('Settings exceed 60 KB. Reduce the role or group count.')
-  let secrets = { SETTINGS_COUNT: String(chunks.length) }
-  chunks.forEach((part, i) => (secrets['PART_' + i] = part))
-  if (!update) secrets.ACTIVATION = random()
-  if (settings.maintenance && (!update || (await ask('Reauthorize maintenance? [y/N]')) === 'y'))
-    Object.assign(secrets, await authorize(client))
-  const cmdAfter = settings.maintenance && (await ask('Configure an HTTPS alert webhook? [y/N]')) === 'y'
-  const config = {
-    name: worker,
-    main: 'worker.mjs',
-    compatibility_date: '2026-06-01',
-    workers_dev: true,
-    preview_urls: false,
-    durable_objects: { bindings: [{ name: 'TRACKER', class_name: 'Tracker' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['Tracker'] }],
-    vars: { PROJECT: project, ORIGIN: origin, CLIENT_ID: client, INTERVAL: String(settings.interval) },
-    triggers: { crons: settings.maintenance ? ['*/15 * * * *'] : [] },
-  }
-  write('wrangler.json', config)
-  cmd('cf', ['deploy'])
-  cmd('cf', ['secret', 'bulk'], JSON.stringify(secrets))
-  if (secrets.ACTIVATION)
-    console.log(
-      'Save this one-use owner activation code privately now. It is not saved to disk.\n' +
-        secrets.ACTIVATION,
-    )
-  if (cmdAfter) cmd('cf', ['secret', 'put', 'ALERT_URL'])
-  const endpoint = (
-    await ask('Paste the https://' + worker + '.YOURNAME.workers.dev address printed by Wrangler')
-  ).replace(/\/$/, '')
-  if (!new RegExp('^https://' + worker + '\\.[a-z0-9-]+\\.workers\\.dev$').test(endpoint))
-    throw Error('Unexpected Worker URL.')
-  write('dist/health.json', { project })
-  write('dist/service.json', { apiKey, authDomain, appId, projectId: project, endpoint })
-  cmd('firebase', ['deploy', '--only', 'hosting', '--project', project])
-  console.log(
-    'Open ' +
-      origin +
-      ' and sign in as the designated owner. Check the Health page after the scheduled checks.',
+  const code = random()
+  cmd(
+    'cf',
+    ['secret', 'bulk'],
+    JSON.stringify({
+      RECOVERY_WINDOW: JSON.stringify({ id: settings.id, t, until: Date.now() + 600000, code }),
+    }),
   )
+  console.log('Give this temporary code privately to the verified owner.', code)
+}
+try {
+  if (process.argv.includes('--allow-recovery')) await enableRecovery()
+  else {
+    const project = saved?.project || (await ask('Firebase project ID for this institution'))
+    if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) throw Error('Invalid Firebase project ID')
+    const apiKey = saved?.apiKey || (await ask('Firebase web app API key (public)'))
+    if (!/^[\w-]{20,}$/.test(apiKey)) throw Error('Invalid API key')
+    const appId = saved?.appId || (await ask('Firebase web app ID'))
+    if (!/^[\w:-]+$/.test(appId)) throw Error('Invalid app ID')
+    const authDomain = project + '.firebaseapp.com',
+      origin = 'https://' + authDomain
+    const worker = 'af-' + settings.id.slice(0, 12)
+    const client = settings.maintenance
+      ? saved?.client || (await ask('Google web client ID from the Firebase Google provider settings'))
+      : ''
+    if (settings.maintenance && !/^[\w.-]+\.apps\.googleusercontent\.com$/.test(client))
+      throw Error('Invalid Google OAuth web client')
+    const update =
+      updating || (await ask('Updating this existing installation? [y/N]')).toLowerCase() === 'y'
+    console.log(
+      'Target',
+      origin,
+      worker,
+      '· Use only the Spark and Workers Free plans. Reuse the original Cloudflare account for updates.',
+    )
+    if ((await ask('Type the project ID again to publish')) !== project) throw Error('Cancelled')
+    cmd('cf', ['login'])
+    cmd('firebase', ['login'])
+    const chunks = Buffer.from(JSON.stringify(settings))
+      .toString('base64')
+      .match(/.{1,4000}/g)
+    if (chunks.length > 20) throw Error('Settings exceed 60 KB. Reduce the role or group count.')
+    let secrets = { SETTINGS_COUNT: String(chunks.length) }
+    chunks.forEach((part, i) => (secrets['PART_' + i] = part))
+    if (!update) secrets.ACTIVATION = random()
+    if (
+      settings.maintenance &&
+      (!update || !saved?.client || (await ask('Reauthorize maintenance? [y/N]')).toLowerCase() === 'y')
+    )
+      Object.assign(secrets, await authorize(client))
+    const cmdAfter =
+      settings.maintenance && (await ask('Configure an HTTPS alert webhook? [y/N]')) === 'y'
+    const config = manifest(worker, project, origin, client)
+    write('wrangler.json', config)
+    cmd('cf', ['deploy'])
+    cmd('cf', ['secret', 'bulk'], JSON.stringify(secrets))
+    if (secrets.ACTIVATION)
+      console.log(
+        'Save this one-use owner activation code privately now. It is not saved to disk.\n' +
+          secrets.ACTIVATION,
+      )
+    if (cmdAfter) cmd('cf', ['secret', 'put', 'ALERT_URL'])
+    const endpoint =
+      saved?.endpoint ||
+      (
+        await ask('Paste the https://' + worker + '.YOURNAME.workers.dev address printed by Wrangler')
+      ).replace(/\/$/, '')
+    if (!new RegExp('^https://' + worker + '\\.[a-z0-9-]+\\.workers\\.dev$').test(endpoint))
+      throw Error('Unexpected Worker URL.')
+    write(profilePath, {
+      id: settings.id,
+      project,
+      apiKey,
+      appId,
+      endpoint,
+      client,
+      groups: settings.groups,
+      fields: settings.fields.map((f) => f.name),
+    })
+    const release = random()
+    write('dist/health.json', { project, release })
+    write('dist/service.json', { apiKey, authDomain, appId, projectId: project, endpoint })
+    cmd('firebase', ['deploy', '--only', 'hosting', '--project', project])
+    let verified = false
+    for (let i = 0; i < 5; i++) {
+      try {
+        const web = await fetch(origin + '/health.json', {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+          redirect: 'error',
+        })
+        const probe = await fetch(endpoint + '/api', {
+          method: 'POST',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: '{}',
+          signal: AbortSignal.timeout(8000),
+          redirect: 'error',
+        })
+        if (
+          web.ok &&
+          (await web.json()).release === release &&
+          probe.status === 401 &&
+          probe.headers.get('Access-Control-Allow-Origin') === origin
+        ) {
+          verified = true
+          break
+        }
+      } catch {}
+      await new Promise((done) => setTimeout(done, 3000))
+    }
+    if (!verified)
+      throw Error(
+        'Published but hosting or API verification failed. Check both provider dashboards before admitting users.',
+      )
+    console.log('Hosting and API access checks passed.')
+    console.log(
+      'Open ' +
+        origin +
+        ' and sign in as the designated owner. Check the Health page after the scheduled checks.',
+    )
+  }
 } finally {
   rl.close()
 }
