@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AttendForge • Publish your tracker</title>
+    <style>
+      body {
+        max-width: 780px;
+        padding: 4vw;
+        margin: auto;
+        color: #192744;
+        background: #f5f7fb;
+        font: 16px/1.6 system-ui;
+      }
+      article {
+        background: white;
+        border: 1px solid #d9e2ef;
+        border-radius: 16px;
+        padding: 24px;
+        margin: 18px 0;
+      }
+      a,
+      b,
+      small {
+        color: #2348bd;
+      }
+      small {
+        font-weight: 700;
+        letter-spacing: 2px;
+      }
+      h1 {
+        font-size: 36px;
+        letter-spacing: -1px;
+        margin: 8px 0;
+      }
+      h2 {
+        font-size: 21px;
+        margin: 0 0 12px;
+      }
+      code {
+        background: #e9eef9;
+        padding: 3px;
+        border-radius: 5px;
+        overflow-wrap: anywhere;
+      }
+      li {
+        margin: 10px 0;
+      }
+      .warn {
+        background: #fff4dc;
+        padding: 14px;
+        border-radius: 8px;
+      }
+      details {
+        margin: 16px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      input {
+        width: 17px;
+        height: 17px;
+        margin-right: 10px;
+      }
+      @media print {
+        article {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <small>ATTENDFORGE / DEPLOYMENT GUIDE</small>
+    <h1>Publish your attendance tracker</h1>
+    <p>
+      This folder contains a prebuilt web app. The person managing the school’s cloud accounts should run
+      setup from a trusted computer. Allow time to verify sign-in and scanning before involving students.
+    </p>
+    <p class="warn">
+      Keep this ZIP private. Only the <code>dist</code> folder goes to website hosting. Never upload the
+      entire folder to a public site. For a pilot, use fictional records until your institution approves
+      the deployment.
+    </p>
+    <article>
+      <h2>1 &nbsp; Prepare two free accounts</h2>
+      <ol>
+        <li>
+          Install <a href="https://nodejs.org/en/download">Node.js 24 LTS</a> with npm. Extract this ZIP
+          to a permanent folder.
+        </li>
+        <li>
+          Open the <a href="https://console.firebase.google.com/">Firebase console</a>. Create a separate
+          <b>Spark</b> project. Skip Google Analytics. Choose <b>Hosting</b> if asked. Leave billing
+          disconnected.
+        </li>
+        <li>
+          In Authentication → Sign-in method, enable Google, choose a support email and save. Register a
+          Web app under Project settings → General. Keep its <code>projectId</code>,
+          <code>apiKey</code> and <code>appId</code> handy. Confirm the default project.firebaseapp.com
+          host is authorized for sign-in.
+        </li>
+        <li>
+          Open <a href="https://dash.cloudflare.com/">Cloudflare</a>. Choose Workers &amp; Pages on
+          Workers Free. Set up the free workers.dev subdomain. The assistant creates a private SQLite
+          database inside a Durable Object. No Firestore database is needed.
+        </li>
+      </ol>
+      <p>
+        Use a fresh project per institution. The script uses the plans already selected on these
+        accounts. Stop if asked to enable billing or buy a domain. The commands require project
+        administration rights.
+      </p>
+    </article>
+    <article>
+      <h2>2 &nbsp; Set up automated checks</h2>
+      <p>Skip this section when maintenance was switched off in the builder.</p>
+      <ol>
+        <li>
+          Find the <b>Web client ID</b> in the Firebase Google provider settings. Open the same project
+          in <a href="https://console.cloud.google.com/auth/clients">Google Auth Platform → Clients</a>.
+          Open the web client with that exact ID.
+        </li>
+        <li>
+          Keep the existing redirect URIs. Add <code>http://127.0.0.1:49217/consent</code> temporarily,
+          save, and download the web client JSON to a private location outside this folder. You need the
+          client secret in that file. If Google no longer shows it, ask your project administrator to
+          coordinate a rotation with Firebase.
+        </li>
+        <li>
+          Use a separate Google account controlled by the institution for the maintenance test. Give it
+          no student or project access. If you are testing, add the required test accounts under
+          Audience. Before launch, review Google’s audience, branding and verification requirements.
+        </li>
+      </ol>
+      <p>
+        The assistant requests basic identity and email access with one-time consent. The schedule uses
+        that same Google web client to request a new access token and confirm the maintenance identity.
+        It cannot keep a revoked grant working. Never enter a Google password in a terminal.
+      </p>
+    </article>
+    <article>
+      <h2>3 &nbsp; Run setup</h2>
+      <ol>
+        <li>
+          On Windows, launch <b>Deploy-Windows.cmd</b>. On macOS or Linux, open a terminal in the
+          extracted directory and run <code>node setup.mjs</code>.
+        </li>
+        <li>
+          Provide the Firebase values and the matching Google client ID if requested. Choose a new
+          installation the first time. Confirm the project ID, then sign in to Cloudflare and Firebase in
+          the browser.
+        </li>
+        <li>
+          For maintenance, paste the path to the downloaded Google client file. Open the printed Google
+          link on this computer, choose the dedicated account, and approve. Remove the temporary redirect
+          URI after consent. Keep the client file secure or delete your local copy when no longer needed.
+        </li>
+        <li>
+          Optionally provide a private HTTPS webhook accepting a JSON <code>content</code> field. Use a
+          receiver already available for free. Without one, results are visible only in the tracker and
+          provider dashboards.
+        </li>
+        <li>
+          Copy the one-use activation code privately for the designated owner. Paste the Worker address
+          printed by Wrangler at the prompt. Wait for Firebase to finish publishing.
+        </li>
+      </ol>
+      <p>
+        Only the setup terminal prints the activation code. If interrupted before activation, rerun the
+        initial setup with the same project and accounts. Discard older codes. Repeating setup cannot
+        replace an activated owner.
+      </p>
+    </article>
+    <article>
+      <h2>4 &nbsp; Activate and test</h2>
+      <p>
+        Open the printed <code>https://…firebaseapp.com</code> link. Allow the Google popup, sign in with
+        the designated account and enter the code. Only the verified owner can activate the installation.
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" />Add two fictional students under Students and save a QR card.</label
+        >
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" />Open a session on an allowed day. Scan one QR twice and check the
+          duplicate warning. Check out separately if enabled.</label
+        >
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" />Test a restricted invitation from a different browser. Verify staff
+          can access only assigned groups. Revoke access and confirm data requests are denied.</label
+        >
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" />Prepare an offline session on a trusted device. Test a connection
+          loss and resync before closing the session.</label
+        >
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" />Close the session, confirm absences and compare Reports → Export CSV
+          with the overview.</label
+        >
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" />Check Health after 15 minutes and after the first UTC midnight.
+          Confirm a successful Google token exchange in both the tracker and Google Auth Platform. Review
+          the first monthly run.</label
+        >
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" />Run an encrypted backup, verify restoration to an empty test
+          installation and review institutional privacy and security requirements.</label
+        >
+      </p>
+    </article>
+    <article>
+      <h2>Operations and recovery</h2>
+      <details open>
+        <summary>Maintenance and uptime</summary>
+        <p>
+          The website uses the Firebase live channel. The Worker checks hosting every 15 minutes, writes
+          a health record, checks Google's discovery endpoint daily and verifies the token grant at the
+          selected interval. Transient requests retry twice. Persistent errors generate an optional
+          webhook alert with a six-hour cooldown while database storage is available. Verify the Cron
+          Trigger in Cloudflare after publishing. A stopped scheduler cannot report its own failure.
+          Check a missing heartbeat independently. Provider limits, credential revocation, Google policy
+          changes and outages can interrupt service.
+        </p>
+        <p>
+          If reauthorization is needed, rerun setup in update mode and select reauthorize. Use the same
+          Google client. If Google removed the client, check deleted credentials in Google Cloud
+          immediately. Restore it within Google's recovery window where possible. Review
+          <a href="https://support.google.com/cloud/answer/15549257">Google client policies</a>.
+        </p>
+      </details>
+      <details>
+        <summary>Updates and rollback</summary>
+        <p>
+          Keep the original private project file. Reopen it in the builder for design or schedule
+          changes. Export to a new folder. Select update in the setup assistant, using the same accounts,
+          Worker name, project ID and deployment identity. Save a backup first. Change active roles in
+          the tracker's Settings. Existing roles and ownership take precedence over exported defaults.
+          Keep group names stable to preserve assignments. Maintain the previous package and use the
+          provider release histories for rollback. Never delete the Worker or its storage to roll back
+          code.
+        </p>
+        <p>
+          Changing the owner inside the tracker removes the former owner's access. Transfer
+          administrative control of Firebase and Cloudflare separately. Revoke obsolete grants and delete
+          unused Worker secrets when disabling maintenance.
+        </p>
+      </details>
+      <details>
+        <summary>Attendance, privacy and limits</summary>
+        <p>
+          Open sessions manually. The last scan cutoff uses institution time. Use different names for
+          multiple sessions on the same day. Sync before closing. Late check-ins count as attended.
+          Pending records are excluded until closure. Search reports by student or session, narrow by
+          group or shorten the date range for large datasets. Spreadsheet files contain private
+          information. Store them in approved locations.
+        </p>
+        <p>
+          Use only institution-managed devices for offline capture. Prepared sessions last at most 24
+          hours and use the configured date and cutoff. Keep the passphrase safe. Reopen the offline
+          scanner with the same account to sync. Do not clear browser storage while records are pending.
+          Lost passphrases cannot be reset. An offline timestamp is device-reported and requires review.
+        </p>
+        <p>
+          Consult
+          <a href="https://firebase.google.com/docs/hosting/usage-quotas-pricing"
+            >Firebase Hosting quotas</a
+          >, <a href="https://developers.cloudflare.com/workers/platform/limits/">Worker limits</a> and
+          <a href="https://developers.cloudflare.com/durable-objects/platform/pricing/">SQLite usage</a>
+          in your provider consoles. The free tier can stop serving requests if exceeded. The builder
+          estimate is not live metering.
+        </p>
+      </details>
+    </article>
+  </body>
+</html>
