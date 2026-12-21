@@ -32,8 +32,9 @@ async function start() {
   provider.setCustomParameters({ prompt: 'select_account' })
   let code = new URLSearchParams(location.hash.slice(1)).get('invite')
   if (code) history.replaceState(null, '', '/')
-  async function api(body) {
+  async function api(body, retry = true) {
     if (!auth.currentUser) throw Error('Sign in again.')
+    const uid = auth.currentUser.uid
     const token = await auth.currentUser.getIdToken()
     const res = await fetch(service.endpoint + '/api', {
       method: 'POST',
@@ -42,6 +43,11 @@ async function start() {
       signal: AbortSignal.timeout(20000),
     })
     const result = await res.json()
+    if (result.throttled && retry) {
+      await new Promise((resolve) => setTimeout(resolve, 10100))
+      if (!uid || auth.currentUser?.uid !== uid) throw Error('Sign in again.')
+      return api(body, false)
+    }
     if (result.error) throw Error(result.error)
     if (!res.ok) throw Error('Service unavailable.')
     return result.data
@@ -67,7 +73,7 @@ async function start() {
           <Offline p={p} api={api} uid={user?.uid} close={() => L(false)} />
         </div>
       )
-    if (user && !invite) return <Tracker p={p} api={api} logout={logout} />
+    if (user && !invite) return <Tracker key={user.uid} p={p} api={api} logout={logout} />
     return (
       <main className="signin" style={brandStyle(p)}>
         {p.banner && <img className="banner" src={p.banner} alt="" />}
