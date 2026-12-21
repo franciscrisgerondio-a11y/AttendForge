@@ -204,6 +204,18 @@ export function Roles({ p, set, preview, live = false }) {
             maxLength={200}
             onChange={(description) => update({ description })}
           />
+          <Field
+            label="Invited by"
+            value={r.parent || ''}
+            options={[
+              { value: '', label: 'Any authorized manager' },
+              ...p.roles
+                .filter((x) => x.id !== r.id && x.perm.includes('invite'))
+                .map((x) => ({ value: x.id, label: x.name })),
+            ]}
+            onChange={(parent) => update({ parent })}
+            help="The owner can always invite. A named manager and its parent roles must hold all permissions granted here."
+          />
           {p.roles.length > 1 && (
             <Field
               label="Copy permissions from"
