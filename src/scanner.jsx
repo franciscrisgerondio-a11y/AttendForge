@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react'
 import { Camera, ImageUp, LockKeyhole, RefreshCw } from 'lucide-react'
 import jsQR from 'jsqr'
-import { get, set, del } from 'idb-keyval'
+import { get, update } from 'idb-keyval'
 import { Field, Toggle, save } from './ui.jsx'
 import { check, clock, digest } from './model.js'
 export function CameraBox({ onCode, notify }) {
@@ -126,7 +126,13 @@ async function derive(pass, salt) {
     ['encrypt', 'decrypt'],
   )
 }
-const encode = (a) => btoa(Array.from(new Uint8Array(a), (b) => String.fromCharCode(b)).join(''))
+const encode = (a) => {
+  const data = new Uint8Array(a),
+    parts = []
+  for (let i = 0; i < data.length; i += 16384)
+    parts.push(String.fromCharCode(...data.subarray(i, i + 16384)))
+  return btoa(parts.join(''))
+}
 const decode = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0))
 export async function seal(pass, data) {
   const salt = rand(),
@@ -154,9 +160,13 @@ export async function prepare(p, api, s, user) {
     'Trusted device only. Choose a private offline passphrase (12+ characters). Keep it until synchronization.',
   )
   if (!pass) return
-  const { tokens } = await api({ action: 'prepare', sid: s.id })
-  const box = { uid: user.uid, s, tokens, q: [], expires: Date.now() + 86400000 }
-  await set(k, await seal(pass, box))
+  const { tokens, repeat } = await api({ action: 'prepare', sid: s.id })
+  const box = { uid: user.uid, s, repeat, tokens, q: [], expires: Date.now() + 86400000 }
+  const encrypted = await seal(pass, box)
+  await update(k, (previous) => {
+    check(!previous, 'Close the other prepared session first.')
+    return encrypted
+  })
   alert('Ready for offline use. Open Offline scanner on this device and enter the passphrase.')
 }
 export function Offline({ p, api, uid, close }) {
@@ -165,9 +175,15 @@ export function Offline({ p, api, uid, close }) {
     [pass, setPass] = useState(''),
     [box, setBox] = useState(null),
     [out, toggle] = useState(false),
+    saved = useRef(null),
     busy = useRef(false)
   async function persist(next) {
-    await set(k, await seal(pass, next))
+    const candidate = await seal(pass, next)
+    await update(k, (prior) => {
+      check(prior?.iv === saved.current, 'Another window changed this session. Lock and reopen it.')
+      return candidate
+    })
+    saved.current = candidate.iv
     setBox(next)
   }
   async function task(fn) {
@@ -197,6 +213,7 @@ export function Offline({ p, api, uid, close }) {
             sid: box.s.id,
             out: item.out,
             device: item.device,
+            event: item.event,
           })
         } catch (e) {
           q.push({ ...item, error: e.message })
@@ -230,6 +247,7 @@ export function Offline({ p, api, uid, close }) {
                 let b = await get(k)
                 check(b, 'No prepared session on this device.')
                 setBox(await unseal(pass, b))
+                saved.current = b.iv
               })
             }
           >
@@ -256,8 +274,17 @@ export function Offline({ p, api, uid, close }) {
                   'Offline window expired.',
                 )
                 check(box.tokens.includes(await digest(value)), 'Unrecognized QR')
-                check(!box.q.some((x) => x.value === value && x.out === out), 'Already queued.')
-                await persist({ ...box, q: [...box.q, { value, out, device: Date.now() }] })
+                const prior = box.q.filter((x) => x.value === value)
+                check(
+                  box.s.checkout && box.repeat
+                    ? prior.at(-1)?.out !== out
+                    : !prior.some((x) => x.out === out),
+                  'Already queued.',
+                )
+                await persist({
+                  ...box,
+                  q: [...box.q, { value, out, device: Date.now(), event: crypto.randomUUID() }],
+                })
                 notify('Saved locally · pending validation')
               })
             }
@@ -281,8 +308,16 @@ export function Offline({ p, api, uid, close }) {
                 !busy.current &&
                 confirm('Permanently erase this local session and ' + box.q.length + ' pending scans?')
               ) {
-                await del(k)
-                close()
+                await task(async () => {
+                  await update(k, (prior) => {
+                    check(
+                      prior?.iv === saved.current,
+                      'Another window changed this session. Lock and reopen it.',
+                    )
+                    return null
+                  })
+                  close()
+                })
               }
             }}
           >
