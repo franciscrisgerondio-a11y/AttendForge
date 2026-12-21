@@ -1,71 +1,66 @@
-# AttendForge 0.1.0
+# AttendForge 0.2.0
 
-Offline attendance builder and deployable tracker. Pilot release for evaluation with fictional records.
+Design your attendance tracker offline, try it with a sample roster and export a private deployment package. This release candidate targets Firebase Spark and Cloudflare Workers Free. The builder, preview and package generation work without a network. Publishing, Google sign-in, synchronization and cloud maintenance require internet access.
 
-## Start on Windows
+## Start here
 
-1. Extract the complete ZIP. Double-click **AttendForge.html** in Edge or Chrome. No server or Node installation is needed to use the builder.
-2. For an optional Windows launcher, run **Start-Windows.cmd**. **Install-Windows.cmd** copies the builder into your local application folder and creates a Start menu shortcut using the existing Edge installation. You can remove that shortcut and the local AttendForge folder to uninstall. Export projects before moving or uninstalling the app.
-3. Enter the institution, tracker name, Google owner account and time zone. Select the class schedule and edit the group list.
-4. Use **Roles & access** to rename presets, duplicate a role, start from scratch, or compare permissions. Assigned staff receive specific groups when invited. Select the role above the preview and check the available pages. **Open preview** expands the working tracker.
-5. Use **Brand & layout** to upload a PNG, JPEG or WebP logo. Pick a template and adjust the generated brand color. Change the component choices and inspect the mobile view.
-6. Choose whether to run maintenance. Review the configuration, then select **Generate tracker ZIP**. Extract the new ZIP and open **START-HERE.html** inside it for deployment. Keep both exported projects and tracker packages private.
+1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.2.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
+2. Enter the school, time zone and main administrator’s Google email. Set the attendance type and groups. Expand the schedule, scoring and student field panels as needed.
+3. Edit staff permissions before export. Compare roles and preview each role. Upload a logo and banner, choose a layout and design the cards. Use a fictional roster for the first installation.
+4. Choose **Save project** to keep an editable copy. **Review & export → Generate tracker ZIP** produces your school's site, Worker, configuration, deployment assistant, source, import template and checksums. Keep this package private.
+5. Extract the generated ZIP. Open **START-HERE.html**. Set up the two free services, run **Check-Windows.cmd** and then **Deploy-Windows.cmd**. On macOS or Linux run `node setup.mjs --check` and then `node setup.mjs` with Node 24. Publish only from a trusted machine and approved accounts.
+6. The owner signs in and enters the one-use activation code. Follow **docs/VERIFICATION.md** before handling real student data.
 
-**Save project** downloads a portable editable file. Drafts autosave to this browser profile through IndexedDB where available. Moving the HTML, clearing browser data or switching profiles can hide or erase drafts. Back up the project separately. The offline builder needs no account or internet connection. Its preview resets on configuration changes or reopening. All preview records are fictional and are left out of generated websites.
+### Try it now
 
-### Try a scan immediately
+In the owner preview, open **Students**, find S-120 and choose **QR → Save PNG**. Under **Scanner**, select **QR image** and open that PNG. Look at **Reports**, search for Sarah Choi, then export a CSV. The sample accepts scans until 23:59 in the configured time zone. Configuration changes can reset preview records. Preview students are excluded from exported installations.
 
-In the preview choose Owner → Students. Find S-120 and save the QR image from the QR dialog. Switch to Scanner, choose QR image, then open Reports to see the attendance record. Scan again to try duplicate detection. Try the same workflow with the Scanner staff role to see restricted access. The sample session accepts scans until 23:59 local institution time. Blank new sessions use the configured rules.
+### School operations
 
-### What runs where
+- **Enrollment.** Add students individually or import the generated CSV with exact group names. Use a unique, stable ID. The UI checks the file before sending batches of 100 rows. Already completed batches survive a subsequent failure. Check the roster before retrying an interrupted upload.
+- **Access.** The owner can invite staff, edit live roles, change assignments, revoke membership and transfer ownership. A named parent role can delegate only permissions it holds. Institution-wide administration requires institution-wide scope. Selecting a department expands to its current groups. Revisit assignments after organizational changes. Custom fields have a separate read permission.
+- **Invitations.** Send the private link to the intended staff member. Invitations bind to verified Google email and expire in 48 hours. Both parties must confirm an ownership transfer within the transfer window. Acceptance removes the previous owner. Transfer control of the cloud projects separately. Sensitive actions need a recent login.
+- **Timetables.** Use distinct names for simultaneous classes in a group. Each recurring slot has its own weekdays and date window. Exclusions, yearly holidays and half days apply across groups. Allow at least 15 minutes of lead time. Sessions must fit one local calendar day. The scheduler runs at 15-minute intervals. Configure automatic closure with enough time for offline devices to sync. A scheduler interruption can miss a short session. Check the Sessions page.
+- **Scoring.** Each session freezes the roster, year and scoring policy. Status credit uses the percentages you configure. For checkout sessions, time credit divides completed minutes by scheduled minutes and caps the result at 100%. A third formula uses the lower of time and status credit. Custom statuses override the time formula. Pending and excluded records have no weight. Closing marks pending records absent. A correction requires a reason.
+- **Reports.** Filter by date, group, status, year, session or student. Choose a column preset or pick individual fields. Export the chosen records, student totals, group totals or session totals. Analytics include weekly rates, arrival hours, time on site and students below target. Use short date ranges during busy periods. A data change during pagination can require a new export.
+- **Cards.** Print A4 or Letter sheets or save an individual QR image. Store cards securely. Check the identity of the person presenting each card. A photograph can be copied. Replacing or archiving a pass revokes the previous code. The expiry setting applies to newly issued codes.
+- **Offline capture.** On a trusted device, open the published site while connected, select the open session and choose **Prepare offline session**. Keep the passphrase. Open the offline scanner and unlock it. Reconnect as the same member and verify zero pending scans before clearing storage or closing the session. Queued scans are encrypted and rechecked on the server. Staff must review rejected or late submissions. Limit one active scanner window per device.
+- **New year.** Back up and close open sessions. In Settings, map original groups to their destinations, choose whom to archive and start the new year. Add new group names through an update before rollover. Keep historical group names and field names in the project.
+- **Privacy.** Review the notice and retention period with the institution. De-identification removes the archived student's profile and replaces their identifiers in attendance. Review free-text notes, previous files and vendor retention separately. Optional retention deletes up to four expired closed sessions per day and ages out audit entries. Inspect backlogs after large changes.
 
-- The builder uses React, JavaScript, IndexedDB and a bundled WebAssembly SQLite simulation. The shared attendance engine runs inside a transaction both in preview and on the deployed server.
-- Firebase Spark hosts the generated web app and supplies Google sign-in. A Cloudflare Worker on Workers Free verifies the Firebase ID token. A private SQLite-backed Durable Object handles authorization, role definitions, roster snapshots, attendance, ownership and audit events. Firestore is unused.
-- The generator packages an independent frontend, backend, configuration, code, checks, scripts and deployment guide. It puts only public design settings in the hosting folder. Its private folder contains the owner email and editable project. Cloud secrets are added interactively at deployment.
-- Eight attendance presets share the same group and session engine. Their defaults vary. Use a group per class, subject or event and unique session names. Start and finalize each session manually. A session freezes its roster, start time, cutoff, checkout setting and grace period. Time-out is an explicit scan. A closed session requires a recorded correction.
-- Ten presentation presets share components. Roles can select dashboard widgets, a start page and permitted modules. Scope is institution-wide or an explicit group list. The owner retains exclusive role changes, assignment changes, backups and transfers. Staff invitations last 48 hours. A transfer needs acceptance within 48 hours and removes the former owner. Privileged actions require a Google login within five minutes. Sign out and back in if prompted.
-- The deployed app can cache its shell on a trusted device. Prepare one scanner session at a time. Offline fingerprints and queued scans are encrypted locally with a passphrase. Sync while the session remains open. The app checks on reconnect while its offline scanner is unlocked and the staff account is signed in. Rejected records remain for review. Server time and device time are distinct. An offline device cannot learn about revocation until reconnection.
-- The optional scheduler runs every 15 minutes. The default identity test uses a dedicated consented account every 30 days. It requests a Google token and checks the account subject using the Firebase Google provider's web client. The assistant checks the downloaded client ID against the ID you supply. Confirm both match Firebase. Maintenance identities are blocked from the API. Optional alerts use a user-supplied webhook. No owner's password is collected. Google can revoke tokens. Scheduling cannot guarantee perpetual availability.
-- Only use Spark and Workers Free accounts without paid add-ons. Check both service dashboards. Provider quotas are shared across projects or services in some cases. The assistant does not change or enforce billing plans. The local scan estimate covers potential scan calls, not total database reads, writes, bandwidth or CPU.
+### Availability, updates and recovery
 
-## Testing and known boundaries
+The free deployment uses the persistent Firebase Hosting live channel, Firebase Google authentication and a Worker with one SQLite-backed Durable Object per school. No paid add-on or billing activation is included. Keep the provider accounts on free plans. Health shows local estimates and scheduled checks. Provider dashboards remain authoritative.
 
-Use **docs/START-HERE.html** for the deployment walkthrough. Use **docs/VERIFICATION.md** for checks and known limits. This build has no certification of compliance or universal uptime guarantee. Use a pilot before handling student data.
+The maintenance option schedules hosting checks, daily discovery and a consented Google identity test every 14, 30 or 60 days. The dedicated Google account is denied tracker access. A private webhook can receive failure alerts. The owner has no recurring login job. Revoked consent, disabled accounts, service changes, exhausted quotas or a stopped scheduler can still need intervention.
 
-## Build and test from source
+Use **Projects → Updates & recovery** to view up to five exported drafts on this device. Import the last private project to upgrade from 0.1. Keep the same IDs, cloud accounts and Worker. Live roles and ownership are stored in the database. Save an encrypted backup before upgrading. Follow **docs/START-HERE.html** for rollback and recovery. Browser data can be cleared or isolated by path or profile. Keep the editable file and backups separately.
 
-Use Node.js 24 and npm. Dependencies are pinned. The build embeds the prebuilt production tracker and deployment resources in the offline HTML.
+## Build and test
+
+Use Node.js 24 and npm. From a clean extraction run the following commands.
 
 ```sh
 npm ci
-npm run build
-npm test
-npx playwright install chromium
-npm run test:browser
-npm run test:cloud
+npx playwright install chromium firefox webkit
+npm run qa
+npm audit
 ```
 
-The browser test uses fictional data and creates smoke.zip. The cloud test opens that file and uses an isolated local Worker with simulated Google responses. Set CHROME to a local Chromium executable and AF_ZIP to an alternate disposable test ZIP path if desired. The cloud test creates no provider resources. Browser tests and source rebuilds require initial development dependencies. End users only need the included standalone HTML.
+The QA script builds the offline file, runs the Node tests, exports a fictional tracker in Chromium, verifies its deployment files, runs a local Worker and exercises the offline PWA. Set WRANGLER to the absolute path of a local Wrangler executable to include its offline deployment dry run. Set ENGINE to firefox or webkit for additional runs of `npm run test:browser`. AF_ZIP overrides the sample output path. CHROME can select a Chromium executable. Test data and test keys stay local.
 
-The full source ZIP includes an optional Tauri 2 wrapper and a Windows build workflow. On Windows install Rust stable MSVC, C++ build tools, WebView2 and Node 24, then run npm ci and npm run desktop. Internet is needed for build dependencies and the embedded WebView2 installer. Native installers require separate Windows testing and signing. The portable HTML and Windows scripts can be used without the Rust build. Generated projects include web sources for rebuilding the web package. Use the full AttendForge source distribution for native builds.
+The full release includes Windows launcher sources. From a Linux cross-build environment with MinGW-w64, windres and NSIS 3.11 installed, run `sh windows/build.sh` after the web build. The optional Tauri wrapper and its separate manual workflow are source-only alternatives. The included setup uses the native Windows launcher. Windows tooling is in the full release ZIP.
 
-## Important directories
+## Source guide
 
-| Location | Purpose |
-|---|---|
-| src/builder.jsx | Wizard, projects and preview |
-| src/ui.jsx | Permissions, widgets and shared inputs |
-| src/model.js | Shared configuration, validation and summaries |
-| src/preview.js | Fictional local SQLite simulation |
-| src/tracker.jsx | Roster, sessions, reports, QR cards, staff and settings |
-| src/live.jsx | Firebase web login and service requests |
-| src/scanner.jsx | Camera, QR image, encrypted offline capture and backup helpers |
-| src/generate.js | Source and deployment ZIP assembler |
-| cloud/engine.js | Transactional authorization and attendance operations |
-| cloud/worker.js | Token validation, CORS, SQLite and scheduler entry points |
-| cloud/maintenance.js | Hosting, OAuth and alert checks |
-| cloud/setup.mjs | Interactive publishing and OAuth consent |
-| cloud/sw.js | Public shell caching |
-| tests/ | Local test suites |
-| src-tauri/ | Optional Windows desktop wrapper |
-
+| Location                                            | Purpose                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------- |
+| src/builder.jsx, src/design.jsx                     | Offline wizard, drafts, policy panels and identification card designer  |
+| src/ui.jsx, src/model.js, src/policy.js             | Components, roles, validation, scoring and permissions                  |
+| src/preview.js, src/tracker.jsx, src/management.jsx | Sample SQLite database, live screens, reports, rollover and recovery    |
+| src/scanner.jsx, src/live.jsx                       | Camera input, encrypted queues, Firebase login and service requests     |
+| src/generate.js, build.mjs                          | Tracker packaging, checksums, prebuilt assets and standalone builder    |
+| cloud/engine.js, cloud/operations.js                | Authorization, enrollment, sessions, migrations and backup transactions |
+| cloud/worker.js, cloud/maintenance.js               | Authentication, storage, usage, recurring jobs and alerts               |
+| cloud/setup.mjs, cloud/sw.js                        | Publishing, OAuth consent, update assistance and offline shell          |
+| tests, docs                                         | Verification and operator guidance                                      |
