@@ -35,6 +35,7 @@ export const defaults = () => ({
   feedback: 'Quiet',
   autoBackup: true,
   warning: 75,
+  sessionsPerDay: 1,
 })
 export const baseStatus = ['Present', 'Late', 'Absent', 'Excused', 'Half day', 'Early departure']
 export const dateOk = (d) =>
@@ -285,4 +286,24 @@ export function creditFor(policy, row) {
   if (duration <= 0) return null
   const time = Math.round(Math.min(1, (row.minutes ?? 0) / duration) * 1000) / 10
   return policy.formula === 'Time present' ? time : Math.min(status, time)
+}
+
+// Planning heuristic. The 1,200-person fixture measured 26,473 writes for 2,400 scans.
+// Actual billing and non-scan overhead must be checked in the provider consoles.
+export function estimateUsage(p) {
+  const sessions = p.sessionsPerDay ?? 1
+  if (
+    !Number.isSafeInteger(sessions) ||
+    sessions < 1 ||
+    sessions > 1440 ||
+    !Number.isSafeInteger(p.attendance) ||
+    p.attendance < 1 ||
+    p.attendance > 1000000000
+  )
+    return null
+  const checkout = p.checkout || p.schedules?.some((s) => s.checkout)
+  const scans = p.attendance * sessions * (checkout ? 2 : 1)
+  const writes = scans * 12
+  const percent = Math.max(scans / quota.requests, writes / quota.writes) * 100
+  return { scans, writes, high: percent >= (p.warning ?? 75), exceeded: percent >= 100 }
 }
