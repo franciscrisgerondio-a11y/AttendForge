@@ -1,103 +1,110 @@
-AttendForge 0.2.0   |   Local release verification   |   20 December 2026
+AttendForge 0.3.0  |  Local release verification
+20 December 2026, Manila  |  Linux x64, Node 24.24.0
 
-Scope
-Linux x64, Node.js 24.24.0, Playwright browser engines, local workerd and SQLite.
-All school records, app identities, provider responses and credentials in tests are fictional.
-No live publishing or access to school systems. The generated PWA test loads the app from a local web server and uses a separate test harness with the shared tracker and a simulated session for scanner preparation.
+Use fictional data for the next stage. Read docs/VERIFICATION.md before any live use.
+No live Firebase deployment, Cloudflare service, real OAuth grant, outgoing alert
+or student data was used. The included setup targets free plans only.
 
-Reproducibility
-Clean npm ci with the local dependency cache and npm run build reproduced the same standalone HTML byte for byte.
-npm audit reported no known vulnerabilities in the locked JavaScript dependency snapshot.
-Windows x64 cross-build using MinGW-w64 and NSIS 3.11. 7-Zip archive verification passed. Extracted HTML, third-party notices and launcher matched build inputs byte for byte.
-No native Windows run. The installer and launcher are unsigned. This check does not verify the optional Tauri wrapper or the deployment toolchains.
+Build and integrity
+• A clean npm ci and build produced the identical offline HTML.
+• npm audit found zero known issues in the locked npm dependency graph at test time.
+  This does not audit deployment tools, Windows binaries, provider settings or business logic.
+• All three generated ZIPs passed CRC, source comparisons and deployment file checksums.
+• The Windows x64 installer cross-compiled with MinGW-w64 and NSIS. 7-Zip extracted
+  the exact launcher, standalone HTML and notices. The installer is unsigned.
+  A Windows session is still needed for runtime, update and removal tests.
 
-Source artifact digests (SHA-256)
-c95d4b1bc971dd115c46a2d3c9ae0b48f9d84a2c6392ba98a18351d34e7a1205  AttendForge.html
-40ec294cba048ec274d906e0f8c545c04994c7106d907530bb1f896ea1bf5ce6  AttendForge-Setup-0.2.0.exe
-7f552be31957e64d2a35fc136b2b901444ab8bd585fba15bffde0c7491ff8680  package-lock.json
+Offline builder
+Chromium, Firefox and WebKit passed all six wizard accessibility samples, free usage
+warning behavior, role changes, theming, image-based QR scanning, CSV downloads,
+source and public file isolation, autosave, legacy import and mobile width checks.
 
-Node test output
-✔ non-destructive legacy migration builds exactly one visit and keeps the owner (42.205302ms)
-✔ recurring sessions respect yearly holidays, half days, local times, replay and sync window (9.406442ms)
-✔ replayed offline event, multiple visits and weighted grading stay consistent (8.343131ms)
-✔ custom credits and exclusions are frozen when the session opens (5.417586ms)
-✔ typed fields, delegated roles, nested branches and restricted directory (6.867771ms)
-✔ expired passes cannot scan or prepare, replacement invalidates prior pass (9.337408ms)
-✔ year change preserves history, archives graduates and separates enrollment (7.695158ms)
-✔ privacy removes only the selected identity and purges expired closed sessions (6.05951ms)
-✔ backup pages and staged restore capture visits, fields, roles and year atomically (13.143111ms)
-✔ 1,200 students, 1,200 individual scans and 7,200 paged attendance records (863.754289ms)
-✔ point-in-time rollback needs owner, fresh backup, permit and unchanged access (2.606902ms)
-✔ optional time formula uses planned duration and never awards an incomplete stay (5.48049ms)
-✔ version 1 archive can be recovered without changing the new owner (4.145317ms)
-✔ legacy sessions retain original full late credit after policy changes (2.227979ms)
-✔ invalid policies fail validation before generation (0.966896ms)
-✔ simultaneous year mapping moves each original group once (8.331203ms)
-✔ offline vault and backup require a matching passphrase and reject corrupted data (752.340545ms)
-✔ owner activation requires designated identity and one-time code (23.822964ms)
-✔ invitation binds email, expires, consumes once and respects scopes (9.154637ms)
-✔ scanner receives no directory and cannot export, edit or read reports (5.384247ms)
-✔ protected single owner, fresh reauthentication and outgoing owner removed (4.070336ms)
-✔ duplicate scan rejection, time-out and roster snapshot survive transfers (8.123346ms)
-✔ offline scans recheck staff, time, revoked QR and session status (6.486255ms)
-✔ reject unsafe role configuration and atomic import rollback (2.468437ms)
-✔ role edits propagate and cancel stale invitations (2.43077ms)
-✔ backup restores only to an empty tracker with matching identity (8.560794ms)
-✔ scheduled OAuth test uses the same client, confirms subject and observes interval (4.803104ms)
-✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown (1.111041ms)
-✔ scope changes, disabled roles and audit access remain enforced (5.262627ms)
-✔ computation excludes pending, suspended and excused sessions correctly (1.982204ms)
-ℹ tests 30
-ℹ suites 0
-ℹ pass 30
-ℹ fail 0
-ℹ cancelled 0
-ℹ skipped 0
-ℹ todo 0
-ℹ duration_ms 1114.541724
-
-Chromium offline wizard
-Project setup automated accessibility sample passed
-Attendance automated accessibility sample passed
-Roles & access automated accessibility sample passed
-Brand & layout automated accessibility sample passed
-Maintenance automated accessibility sample passed
-Review & export automated accessibility sample passed
-Legacy project import with new card defaults passed.
-Offline workflow, roles, styles, QR image scan, CSV, ZIP isolation, autosave and mobile width passed.
-
-Firefox offline wizard
-Project setup automated accessibility sample passed
-Attendance automated accessibility sample passed
-Roles & access automated accessibility sample passed
-Brand & layout automated accessibility sample passed
-Maintenance automated accessibility sample passed
-Review & export automated accessibility sample passed
-Legacy project import with new card defaults passed.
-Offline workflow, roles, styles, QR image scan, CSV, ZIP isolation, autosave and mobile width passed.
-
-WebKit offline wizard
-Project setup automated accessibility sample passed
-Attendance automated accessibility sample passed
-Roles & access automated accessibility sample passed
-Brand & layout automated accessibility sample passed
-Maintenance automated accessibility sample passed
-Review & export automated accessibility sample passed
-Legacy project import with new card defaults passed.
-Offline workflow, roles, styles, QR image scan, CSV, ZIP isolation, autosave and mobile width passed.
-
-Setup checks and Wrangler 4.176.0
-Generated Worker configuration and Wrangler dry run passed.
-Local preflight, headers, public/private boundary, update protection and checksum checks passed.
-
-Local Worker
-SQL usage counters, repeated scheduled invocations, 32 simultaneous scans and one saved visit passed.
-Worker on local workerd passed mocked Google JWT, activation, rollback and concurrent write tests.
-
-Chromium PWA and accessibility samples
+Generated tracker and PWA
+Touch simulation Pixel 7 portrait, landscape, QR image and search passed.
+Touch simulation iPhone 13 portrait, landscape, QR image and search passed.
+All 20 rendered PDF codes at 150 dpi decoded in order and matched the original passes.
+Verified 20 printed cards entries across 5 pages.
+Verified 140 printed report entries across 5 pages.
+Keyboard, dialog focus, reduced motion and PDF rendering passed.
+All ten dashboard layouts in both light and dark modes passed automated accessibility samples.
 Ten layouts fit three viewports.
 Generated PWA cold launch, simulated camera, encrypted queue recovery and reconnect passed.
 Nine tracker accessibility samples passed.
 
-Limitations
-The 1,200 student test measures functional behavior in local SQLite. It is not an estimate of paid or free cloud capacity. The workerd burst tests simultaneous submissions of the same pass. Synthetic camera frames test decoding and queueing, not physical device behavior. Automated accessibility checks sample specific screens and themes. The school needs to complete the live checklist in docs/VERIFICATION.md, including Google consent, hosted recovery, monthly maintenance, data protection, independent security and accessibility review, Windows testing and a supervised pilot.
+Deployment and offline Worker simulation
+The initial setup callback ran on localhost. Provider responses, CLI publishing,
+the alert recipient and subsequent time progression were simulated. The Wrangler
+dry run used the actual generated Worker. No private deployment was published.
+Generated Worker configuration and Wrangler dry run passed.
+First deployment with real local consent callback, simulated Google responses, distinct identity requirement and credential isolation passed.
+Simulated update, live verification, stale release detection and monitor setup with isolated secret passed.
+Local preflight, headers, public/private boundary, update protection and checksum checks passed.
+SQL usage counters, repeated scheduled invocations, 32 simultaneous scans and one saved visit passed.
+Worker on local workerd passed mocked Google JWT, activation, rollback and concurrent write tests.
+
+School rehearsal
+Timings below describe a local runtime. They cannot predict live latency or CPU use.
+Counters are application SQL estimates and exclude other apps and provider overhead.
+Local Worker detected a stale schedule, recovered and completed one mocked Google exchange.
+1,200 students, 24 local staff clients, 2,400 arrival/departure events, 240 device timestamps, 24 safe replay attempts.
+Local elapsed 4.1 s. Median 29.3 ms. p95 46.2 ms.
+Scan phase delta {"requests":2425,"reads":35046,"writes":26473}
+Local recovery into separate empty storage in 305.3 ms. Encrypted backup 1364789 characters.
+Source SQL usage snapshot {"requests":2538,"reads":65029,"writes":39084,"bytes":1675264}
+Recovery SQL usage snapshot {"requests":53,"reads":34511,"writes":20784,"bytes":1232896}
+All restored rows, visit records, credentials, staff roles and enrollments matched. Local runtime only.
+
+Automated Node tests
+✔ non-destructive legacy migration builds exactly one visit and keeps the owner
+✔ recurring sessions respect yearly holidays, half days, local times, replay and sync window
+✔ replayed offline event, multiple visits and weighted grading stay consistent
+✔ custom credits and exclusions are frozen when the session opens
+✔ typed fields, delegated roles, nested branches and restricted directory
+✔ expired passes cannot scan or prepare, replacement invalidates prior pass
+✔ year change preserves history, archives graduates and separates enrollment
+✔ privacy removes only the selected identity and purges expired closed sessions
+✔ backup pages and staged restore capture visits, fields, roles and year atomically
+✔ 1,200 students, 1,200 individual scans and 7,200 paged attendance records
+✔ point-in-time rollback needs owner, fresh backup, permit and unchanged access
+✔ optional time formula uses planned duration and never awards an incomplete stay
+✔ version 1 archive can be recovered without changing the new owner
+✔ legacy sessions retain original full late credit after policy changes
+✔ invalid policies fail validation before generation
+✔ simultaneous year mapping moves each original group once
+✔ offline vault and backup require a matching passphrase and reject corrupted data
+✔ independent mail monitor installs exactly one trigger and delays outage email until two failures
+✔ monitor limits messages to known problem classes, retries exhausted mail quota and honors its lock
+✔ external status cannot make a stale heartbeat current and reports no private information
+✔ simulated 191 days with zero student traffic, including missed UTC midnights
+✔ revocation holds an alert through retry cooldown and recovers on a later grant
+✔ offline recovery saves progress every 25 entries and preserves the receipt for an uncertain delivery
+✔ a rejected arrival blocks its dependent departure and permits other students to sync
+✔ legacy drafts, checkout slots and session counts give a scan-only quota estimate
+✔ credential checks fail closed on redirects without forwarding or logging credentials
+✔ owner activation requires designated identity and one-time code
+✔ invitation binds email, expires, consumes once and respects scopes
+✔ scanner receives no directory and cannot export, edit or read reports
+✔ protected single owner, fresh reauthentication and outgoing owner removed
+✔ duplicate scan rejection, time-out and roster snapshot survive transfers
+✔ offline scans recheck staff, time, revoked QR and session status
+✔ reject unsafe role configuration and atomic import rollback
+✔ role edits propagate and cancel stale invitations
+✔ backup restores only to an empty tracker with matching identity
+✔ scheduled OAuth test uses the same client, confirms subject and observes interval
+✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown
+✔ scope changes, disabled roles and audit access remain enforced
+✔ computation excludes pending, suspended and excused sessions correctly
+ℹ tests 39
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+Limits
+The unattended maintenance test simulated 191 days and seven successful token
+exchanges using test responses. No multi-month live result or uptime guarantee
+is implied. Verify quotas, real accounts and alerts, Windows, physical phones,
+backup recovery and rollback with authorized accounts. Independent security,
+manual accessibility and institutional review are necessary before the pilot.
