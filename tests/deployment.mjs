@@ -60,6 +60,86 @@ try {
   rejected(['--update', '--check'], /renames student fields/)
   saveProfile({ groups: [], fields: [] })
   assert.match(run('setup.mjs', '--update', '--check'), /passed/)
+  writeFileSync(file('wrangler.json'), JSON.stringify(plan))
+  writeFileSync(file('simulation.mjs'), readFileSync('tests/setup-simulation.mjs'))
+  const project = plan.vars.PROJECT,
+    endpoint = 'https://' + plan.name + '.local-school.workers.dev'
+  writeFileSync(
+    file('private/fixture-client.json'),
+    JSON.stringify({
+      web: { client_id: 'local.apps.googleusercontent.com', client_secret: 'test-client-secret' },
+    }),
+  )
+  const fresh = (kind) =>
+    spawnSync(process.execPath, ['--import', './simulation.mjs', 'setup.mjs'], {
+      cwd: folder,
+      env: { ...process.env, FIXTURE_CONSENT: kind },
+      encoding: 'utf8',
+      timeout: 13000,
+    })
+  const deny = fresh('owner')
+  assert.notEqual(deny.status, 0)
+  assert.match(deny.stderr, /Use a separate verified account/)
+  const first = fresh('dedicated')
+  assert.equal(first.status, 0, first.stderr)
+  assert.match(first.stdout, /Local callback passed/)
+  assert.match(first.stdout, /one-use owner activation code/)
+  assert.match(first.stdout, /checks passed/)
+  for (const key of ['test-client-secret', 'test-offline-access', 'fake-access']) {
+    assert.ok(!first.stdout.includes(key))
+    for (const path of [
+      'dist/service.json',
+      'dist/health.json',
+      'private/deployment.json',
+      'wrangler.json',
+    ])
+      assert.ok(!readFileSync(file(path), 'utf8').includes(key))
+  }
+  console.log(
+    'First deployment with real local consent callback, simulated Google responses, distinct identity requirement and credential isolation passed.',
+  )
+  saveProfile({
+    project,
+    endpoint,
+    apiKey: 'local_only_abcdefghijklmnopq',
+    appId: '1:100:web:test',
+    client: 'local.apps.googleusercontent.com',
+    groups: [],
+    fields: [],
+  })
+  const simulate = (arg) => run('--import', './simulation.mjs', 'setup.mjs', arg)
+  assert.match(simulate('--update'), /checks passed/)
+  const log = () => JSON.parse(readFileSync(file('command-test.json')))
+  assert.deepEqual(log(), [
+    'login',
+    'login',
+    'deploy',
+    'secret bulk',
+    'deploy --only hosting --project ' + project,
+  ])
+  assert.match(simulate('--verify'), /boundary verified/)
+  const stale = spawnSync(process.execPath, ['--import', './simulation.mjs', 'setup.mjs', '--verify'], {
+    cwd: folder,
+    encoding: 'utf8',
+    timeout: 12000,
+    env: { ...process.env, FIXTURE_STALE: '1' },
+  })
+  assert.notEqual(stale.status, 0)
+  assert.match(stale.stderr, /Hosting version/)
+  assert.match(simulate('--monitor'), /installMonitor/)
+  assert.deepEqual(log(), ['login', 'secret bulk'])
+  const monitorKey = readFileSync(file('test-monitor-key'), 'utf8')
+  const monitor = readFileSync(file('private/AttendForgeMonitor.gs'), 'utf8')
+  assert.ok(monitor.includes(monitorKey) && monitor.includes(endpoint))
+  assert.ok(!monitor.includes('owner@example.org'))
+  for (const f of Object.keys(z.files)
+    .filter((f) => f.startsWith('dist/') && !f.endsWith('/'))
+    .concat('dist/health.json', 'dist/service.json', 'private/deployment.json', 'wrangler.json')) {
+    assert.ok(!readFileSync(file(f), 'utf8').includes(monitorKey))
+  }
+  console.log(
+    'Simulated update, live verification, stale release detection and monitor setup with isolated secret passed.',
+  )
   writeFileSync(file('dist/settings.json'), '{}')
   rejected(['--check'], /Unexpected public file/)
   rmSync(file('dist/settings.json'))
