@@ -1,4 +1,4 @@
-# AttendForge 0.2.0 release verification
+# AttendForge 0.3.0 release verification
 
 Local release candidate. Complete the live checks with fictional records before using student data. The full package includes Local-test-results.txt.
 
@@ -15,6 +15,19 @@ Local release candidate. Complete the live checks with fictional records before 
 | Availability       | Scheduled events in workerd, mocked provider replies, interval checks, failure redaction and alert cooldown                                                    | Confirm real token exchange, alerts and the next scheduled period                  |
 | Browser and device | Network-disabled builder, QR image and CSV export, generated PWA cold start, synthetic camera, encrypted queue and reconnect                                   | Physical Android, iOS, school browsers and Windows install and removal             |
 | Accessibility      | Automated rules tagged WCAG 2.0, 2.1 and 2.2 A or AA on six wizard steps and nine tracker areas. Layout width checks at 320, 390 and 1280 pixels               | Keyboard, screen reader, zoom, contrast, motion, theme and print review            |
+
+## Local launch rehearsal
+
+- A generated Worker runs in Miniflare with 1,200 fictional students and 24 staff clients. The test checks arrivals, departures, 240 device timestamps and 24 replay attempts. It restores a passphrase-protected backup into a second empty database and compares records. Use the counts in Local-test-results.txt to plan a live trial.
+- The scan phase recorded 26,473 SQL row writes across 2,400 events. The wizard rounds the local ratio up to 12 writes per event. This is an estimate and cannot enforce account limits. A schedule with checkout counts a second scan for each session. Check other traffic separately. Staying within these estimates does not establish real-world capacity.
+- Time advances across 191 simulated calendar days with mocked Google responses, a 30-day interval, no visits and no midnight triggers. Other tests exercise stale scheduler detection, revocation, webhook cooldown, monitor locking, mail quotas and recovery. A simulated first deployment tests the local consent callback and separate-account requirement with fictional Google responses. A simulated update checks release verification, monitor credentials and public files without publishing.
+- Extended checks cover simulated phone rotation and touch interaction, keyboard focus, reduced motion and accessibility samples for 10 layouts in two color modes. Print checks render PDFs and match 20 QR cards to their original data at 150 dpi and count 140 attendance entries. Device profiles do not test real camera hardware or assistive technology.
+
+## Windows release rehearsal
+
+On a clean disposable Windows x64 test account, inspect the unsigned installer according to school policy. With Node 24 installed, from the full release folder run **node windows/test-install.mjs --disposable-profile**. It refuses an existing installation and checks silent setup, reinstallation, uninstall, the shortcut, version registration, packaged files and preservation of a fictional project. It changes only the test profile. If it fails, inspect the disposable profile before retrying.
+
+Separately, manually install 0.2 in a fresh test profile. Save a fictional project outside the installation directory. Install 0.3 in place, start from the menu, import the project, verify the roles and generate a ZIP offline. Remove the app using Windows Settings. Check the shortcut is gone, and that the saved file still opens in the standalone builder. An archive integrity check cannot validate the Windows runtime.
 
 ## Security review scope
 
@@ -47,10 +60,19 @@ The table maps release controls to areas of the [OWASP Application Security Veri
 - Application counters measure SQL cursor activity and calls reaching this database. They include scheduled work and omit some rejected requests, other projects, service overhead, CPU, hosting storage and transfer. Reset is at UTC midnight for daily counters. Confirm free limits in provider consoles.
 - The web restore stages uploads of at most 20 million JSON characters and commits atomically. Provider database, request, memory and CPU limits may be lower. Test the largest expected backup. The same named project, original owner UID and an empty student roster and session list are needed for v2 imports. Review any restored staff permissions before reopening.
 - Recovery points use Cloudflare's rolling history. The tracker lists up to 28 days and invalidates its selectable points following sensitive access, privacy or credential changes. Provider history has a separate lifetime. An interrupted restore requires inspection before retrying. Keep encrypted copies independently.
-- A consented token exchange verifies one account and OAuth client. It cannot establish that every human can sign in. Google may revoke the grant. The scheduler cannot report its own complete outage. Use an independent, approved free monitoring channel when available.
+- A consented token exchange verifies one account and OAuth client. It cannot establish that every human can sign in. Google may revoke the grant. The scheduler cannot report its own complete outage. Set up the supplied private Apps Script monitor and verify setup, outage and recovery email. It uses a separate schedule but remains dependent on Google services.
 - No production provider credentials, real maintenance cycle, live capacity measurement, real Windows installation, physical QR run, independent security assessment or school pilot was available for this release.
 
+## Pilot decision
+
+Use fictional data first. Record tester, device, time, build, expected and observed totals, errors, provider readings and the person responsible for each follow-up. Keep identifying information and credentials out of the report. Run an arrival and departure window with real devices, including a disconnection. Reconcile the roster, dashboard, CSV and backup with a manual count. Check the usage dashboard and both provider consoles.
+
+Stop if a record is missing, duplicated, visible to unauthorized staff or unrecoverable, if an alert fails or if planned volume threatens a free limit. Preserve queues, switch to a supervised paper roll, investigate and retest before reopening. Obtain the school's privacy and security approval before a limited student pilot. Resolve findings and repeat the checks before general release.
+
 ## Provider references
+
+- [Google Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas)
+- [Time-based triggers](https://developers.google.com/apps-script/reference/script/clock-trigger-builder)
 
 - [Google OAuth client management](https://support.google.com/cloud/answer/15549257)
 - [Google offline authorization](https://developers.google.com/identity/protocols/oauth2/web-server)
