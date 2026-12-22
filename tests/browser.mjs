@@ -45,6 +45,13 @@ try {
     )
     console.log(step, 'automated accessibility sample passed')
   }
+  await click('Maintenance', p.locator('.steps'))
+  await field('Expected students per day', '1200')
+  await field('Sessions per student per day', '8')
+  await p.getByText(/reaches or exceeds a free limit/).waitFor()
+  await field('Expected students per day', '500')
+  await field('Sessions per student per day', '1')
+  await p.getByText(/reaches or exceeds a free limit/).waitFor({ state: 'detached' })
   await click('Attendance', p.locator('.steps'))
   const expand = async (name) => p.locator('.controls summary').filter({ hasText: name }).click()
   await expand('Academic year')
@@ -138,6 +145,8 @@ try {
     )
   }
   assert.ok((await z.file('templates/student-import.csv').async('text')).includes('House'))
+  assert.ok(z.file('Monitor-Windows.cmd') && z.file('Verify-Windows.cmd'))
+  assert.ok((await z.file('START-HERE.html').async('text')).includes('installMonitor'))
   assert.ok(z.file('Update-Windows.cmd') && z.file('Check-Windows.cmd'))
   await p
     .locator('.toast')
