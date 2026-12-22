@@ -186,6 +186,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         out.health = q(
           'SELECT * FROM monitor WHERE rowid IN (SELECT rowid FROM monitor ORDER BY rowid DESC LIMIT 60) OR rowid IN (SELECT max(rowid) FROM monitor GROUP BY kind) ORDER BY rowid DESC',
         )
+        out.heartbeat = get('heartbeat')
         out.lastBackup = get('lastBackup')
         out.recovery = q('SELECT t FROM recovery ORDER BY t DESC')
         out.version = get('schemaVersion')
