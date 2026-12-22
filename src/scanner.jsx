@@ -1,3 +1,4 @@
+import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
 import { Camera, ImageUp, LockKeyhole, RefreshCw } from 'lucide-react'
 import jsQR from 'jsqr'
@@ -204,23 +205,9 @@ export function Offline({ p, api, uid, close }) {
     return task(async () => {
       if (!uid || !box || !box.q.length) return
       check(box.uid === uid, 'Sign in as the staff member who prepared this device.')
-      let q = []
-      for (const item of box.q) {
-        try {
-          await api({
-            action: 'scan',
-            value: item.value,
-            sid: box.s.id,
-            out: item.out,
-            device: item.device,
-            event: item.event,
-          })
-        } catch (e) {
-          q.push({ ...item, error: e.message })
-        }
-      }
-      await persist({ ...box, q })
-      notify(q.length ? 'Review unsent scans below.' : 'All scans synchronized.')
+      notify('Synchronizing… Keep this tab open.')
+      const left = await drainQueue(box, api, persist, () => navigator.onLine)
+      notify(left ? 'Review unsent scans below.' : 'All scans synchronized.')
     })
   }
   useEffect(() => {
@@ -228,7 +215,10 @@ export function Offline({ p, api, uid, close }) {
     return () => window.removeEventListener('online', sync)
   })
   useEffect(() => {
-    if (box && uid && navigator.onLine && box.q.length) setTimeout(sync, 1)
+    if (box && uid && navigator.onLine && box.q.length) {
+      const timer = setTimeout(sync, 1)
+      return () => clearTimeout(timer)
+    }
   }, [!!box, uid])
   return (
     <div className="card stack">
@@ -236,7 +226,11 @@ export function Offline({ p, api, uid, close }) {
         <h2>
           <LockKeyhole /> Offline scanner
         </h2>
-        <button onClick={close}>Lock & return</button>
+        <button
+          onClick={() => (busy.current ? notify('Wait for the current save to finish.') : close())}
+        >
+          Lock & return
+        </button>
       </div>
       {!box ? (
         <>
