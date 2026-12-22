@@ -11,7 +11,7 @@ import {
   onAuthStateChanged,
   signOut,
 } from 'firebase/auth'
-import { Tracker, Logo, brandStyle } from './tracker.jsx'
+import { Tracker, Logo, Entry } from './tracker.jsx'
 import { Offline } from './scanner.jsx'
 const root = createRoot(document.querySelector('#root'))
 async function start() {
@@ -70,15 +70,15 @@ async function start() {
     }
     if (offline)
       return (
-        <div className="gate">
+        <Entry p={p}>
           <Offline p={p} api={api} uid={user?.uid} close={() => L(false)} />
-        </div>
+        </Entry>
       )
     if (user && !invite) return <Tracker key={user.uid} p={p} api={api} logout={logout} />
     return (
-      <main className="signin" style={brandStyle(p)}>
+      <Entry p={p}>
         {p.banner && <img className="banner" src={p.banner} alt="" />}
-        <div className="card stack gate">
+        <div className="card stack">
           <Logo p={p} />
           <h1>{p.title}</h1>
           <p>{invite ? 'Staff invitation · sign in as the intended recipient.' : 'Staff access'}</p>
@@ -122,7 +122,7 @@ async function start() {
           {error && <p role="alert">{error}</p>}
           <small>{p.privacy}</small>
         </div>
-      </main>
+      </Entry>
     )
   }
   root.render(<Site />)
