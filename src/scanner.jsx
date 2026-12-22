@@ -71,7 +71,13 @@ export function CameraBox({ onCode, notify }) {
           <Camera />
           {active ? 'Stop camera' : 'Start camera'}
         </button>
-        <button onClick={() => flip(!front)}>{front ? 'Front' : 'Rear'} camera</button>
+        <button
+          onClick={() => flip(!front)}
+          aria-pressed={front}
+          title="Switch between front and rear cameras"
+        >
+          {front ? 'Use rear camera' : 'Use front camera'}
+        </button>
         <label className="btn">
           <ImageUp /> QR image
           <input
@@ -232,6 +238,11 @@ export function Offline({ p, api, uid, close }) {
           Lock & return
         </button>
       </div>
+      {msg && (
+        <div role="status" className="note scanStatus">
+          {msg}
+        </div>
+      )}
       {!box ? (
         <>
           <Field label="Offline passphrase" type="password" value={pass} onChange={setPass} />
@@ -290,11 +301,19 @@ export function Offline({ p, api, uid, close }) {
           ) : (
             <p>Sign in and reopen this scanner to sync.</p>
           )}
-          {box.q.map((x, i) => (
-            <small key={i}>
-              {new Date(x.device).toLocaleTimeString()} · {x.out ? 'Out' : 'In'} · {x.error || 'Pending'}
-            </small>
-          ))}
+          {box.q.length > 0 && (
+            <details className="queuedScans" open={box.q.some((x) => x.error)}>
+              <summary>Review unsent scans ({box.q.length})</summary>
+              <div className="stack slim" role="region" aria-label="Unsent scans" tabIndex={0}>
+                {box.q.map((x, i) => (
+                  <small key={x.event || i}>
+                    {new Date(x.device).toLocaleTimeString()} · {x.out ? 'Out' : 'In'} ·{' '}
+                    {x.error || 'Pending'}
+                  </small>
+                ))}
+              </div>
+            </details>
+          )}
           <button
             className="danger"
             onClick={async () => {
@@ -319,7 +338,6 @@ export function Offline({ p, api, uid, close }) {
           </button>
         </>
       )}
-      <strong role="status">{msg}</strong>
     </div>
   )
 }
