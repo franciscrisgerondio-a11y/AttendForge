@@ -1451,3 +1451,33 @@ summary {
     width: 89mm;
   }
 }
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+:is(.track, .builder) :focus-visible {
+  outline: 3px solid #1261c7;
+  outline-offset: 2px;
+}
+.track.Dark :focus-visible {
+  outline-color: #87c9ff;
+}
+.track nav button:focus-visible,
+.steps nav button:focus-visible {
+  outline-offset: -3px;
+}
+:is(.track, .steps) nav :is(.current, .chosen):focus-visible {
+  outline: 3px double currentColor;
+  outline-offset: -4px;
+}
+@media (forced-colors: active) {
+  button:focus-visible,
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+  }
+}
