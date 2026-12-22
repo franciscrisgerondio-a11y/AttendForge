@@ -29,6 +29,7 @@ const bundle = {
   'dist/app.css': css,
   'dist/sw.js': read('cloud/sw.js'),
   'worker.mjs': await pack('cloud/worker.js', { external: ['cloudflare:workers'], format: 'esm' }),
+  'monitor.gs': read('cloud/monitor.gs'),
   'setup.mjs': read('cloud/setup.mjs'),
   'START-HERE.html': read('docs/START-HERE.html'),
 }
