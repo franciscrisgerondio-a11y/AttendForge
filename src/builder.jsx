@@ -1,4 +1,4 @@
-import { defaults, verifyPolicy } from './policy.js'
+import { defaults, verifyPolicy, estimateUsage } from './policy.js'
 import { PolicyEditor, CardDesigner } from './design.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -74,6 +74,7 @@ const historyKey = (id) => 'attendforge/history/' + id
 const pkey = 'attendforge/draft/'
 const defaultTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 function Config({ p, set, step, preview, notify, exportZip, busy }) {
+  const estimate = estimateUsage(p)
   const f = (key, label, options, extra = {}) => (
     <Field
       label={label}
@@ -329,6 +330,20 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
             </small>
           </>
         )}
+        <details className="cardDesigner">
+          <summary>Independent uptime alerts</summary>
+          <div className="stack">
+            <p>
+              After deployment, run Monitor-Windows.cmd to create a private Google Apps Script. Authorize
+              it once to check hosting, the Worker and the scheduler every 15 minutes. It emails the
+              installer after two missed checks and again on recovery.
+            </p>
+            <small>
+              The monitor can read service health only. It never needs student records or the owner’s
+              Google password.
+            </small>
+          </div>
+        </details>
         <section className="stack">
           <h3>Free tier estimate</h3>
           {f('warning', 'Usage alert threshold (%)', null, { type: 'number', min: 25, max: 100 })}
@@ -337,14 +352,33 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
             attendance schedules use the same trigger even when identity maintenance is off.
           </small>
           {f('attendance', 'Expected students per day', null, { type: 'number', min: 1 })}
-          <p>
-            {(p.attendance * (p.checkout ? 2 : 1)).toLocaleString()} expected scans per day. The Worker
-            has a free allowance of 100,000 requests per day across the account. Scans are only part of
-            the traffic.
-          </p>
+          {f('sessionsPerDay', 'Sessions per student per day', null, {
+            type: 'number',
+            min: 1,
+            max: 1440,
+          })}
+          {estimate ? (
+            <div aria-live="polite" className={estimate.high ? 'note warn' : 'note'}>
+              <strong>{estimate.scans.toLocaleString()} scans per day</strong>
+              <p>
+                About {estimate.writes.toLocaleString()} SQL row writes from scans alone. Allow for
+                100,000 writes and 100,000 Worker requests daily across the free account.
+              </p>
+              {estimate.high && (
+                <strong>
+                  {estimate.exceeded
+                    ? 'The estimate reaches or exceeds a free limit. Reduce volume before deployment.'
+                    : 'This estimate reaches your warning threshold. Check available capacity before deployment.'}
+                </strong>
+              )}
+            </div>
+          ) : (
+            <small role="alert">Enter a positive whole number of students and 1–1,440 sessions.</small>
+          )}
           <small>
-            Database operations, CPU, reports and bandwidth have separate limits. Verify actual use
-            during your pilot.
+            Plan for 12 writes per scan based on a local test. Any checkout schedule counts two scans per
+            session. Extra visits, enrollment, reports, retries and other apps use additional capacity.
+            Verify CPU, usage and bandwidth during your pilot.
           </small>
         </section>
       </>
@@ -648,9 +682,14 @@ function App() {
             <small className="caps">Tracker builder</small>
             <h3>{p.title || 'Untitled project'}</h3>
           </div>
-          <nav>
+          <nav aria-label="Setup steps">
             {steps.map(([label, Icon], i) => (
-              <button key={label} className={step === i ? 'chosen' : ''} onClick={() => S(i)}>
+              <button
+                key={label}
+                aria-current={step === i ? 'step' : undefined}
+                className={step === i ? 'chosen' : ''}
+                onClick={() => S(i)}
+              >
                 <Icon />
                 {label}
               </button>
@@ -789,7 +828,7 @@ function App() {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 0.2.0</summary>
+              <summary>Updates & recovery · 0.3.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
