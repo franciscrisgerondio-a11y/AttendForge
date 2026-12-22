@@ -43,6 +43,7 @@ for (const path of [
   'firebase.json',
   'worker.mjs',
   'setup.mjs',
+  'monitor.gs',
 ]) {
   if (
     !fs.lstatSync(path).isFile() ||
@@ -150,7 +151,22 @@ async function authorize(client_id) {
       srv.close()
       reject(Error('Consent expired'))
     }, 300000)
+    srv.once('error', () => {
+      clearTimeout(timer)
+      reject(
+        Error(
+          'Could not start local Google consent. Close other setup windows and check the loopback port.',
+        ),
+      )
+    })
     srv.on('request', (req, res) => {
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Referrer-Policy', 'no-referrer')
+      if (req.method !== 'GET' || req.headers.host !== '127.0.0.1:49217') {
+        res.writeHead(400)
+        res.end()
+        return
+      }
       const url = new URL(req.url, callback)
       if (url.pathname !== '/consent' || url.searchParams.get('state') !== state) {
         res.writeHead(400)
@@ -172,6 +188,8 @@ async function authorize(client_id) {
   })
   const tokens = await (
     await fetch('https://oauth2.googleapis.com/token', {
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
       method: 'POST',
       body: new URLSearchParams({
         client_id,
@@ -183,14 +201,21 @@ async function authorize(client_id) {
       }),
     })
   ).json()
-  if (!tokens.refresh_token)
+  if (!tokens.refresh_token || !tokens.access_token)
     throw Error('Google did not issue offline access. Review the consent settings.')
   const me = await (
     await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
       headers: { Authorization: 'Bearer ' + tokens.access_token },
     })
   ).json()
-  if (!me.sub || !me.email_verified || me.email.toLowerCase() === settings.owner.toLowerCase())
+  if (
+    !me.sub ||
+    me.email_verified !== true ||
+    !me.email ||
+    me.email.toLowerCase() === settings.owner.toLowerCase()
+  )
     throw Error('Use a separate verified account.')
   console.log('Authorized. Remove the temporary loopback redirect URI after setup.')
   return {
@@ -199,6 +224,78 @@ async function authorize(client_id) {
     MAINT_SUB: me.sub,
     MAINT_EMAIL: me.email.toLowerCase(),
   }
+}
+function readTarget() {
+  const profile = JSON.parse(fs.readFileSync(profilePath))
+  const cf = JSON.parse(fs.readFileSync('wrangler.json'))
+  if (
+    profile.id !== settings.id ||
+    cf.name !== 'af-' + settings.id.slice(0, 12) ||
+    cf.vars.PROJECT !== profile.project ||
+    !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(profile.project) ||
+    !new RegExp('^https://' + cf.name + '[.][a-z0-9-]+[.]workers[.]dev$').test(profile.endpoint)
+  )
+    throw Error('Use the deployed project folder with its original service addresses.')
+  return {
+    project: profile.project,
+    origin: 'https://' + profile.project + '.firebaseapp.com',
+    endpoint: profile.endpoint,
+  }
+}
+async function monitor() {
+  const deploy = readTarget()
+  if (
+    (await ask('This replaces the read-only monitor key. Type ' + deploy.project + ' to continue')) !==
+    deploy.project
+  )
+    throw Error('Cancelled')
+  cmd('cf', ['login'])
+  const key = random()
+  const clean = fs.readFileSync('monitor.gs', 'utf8')
+  const marker = /\/\*CONFIG\*\/\s*null/
+  if (!marker.test(clean)) throw Error('Invalid monitor template.')
+  cmd('cf', ['secret', 'bulk'], JSON.stringify({ STATUS_KEY: key }))
+  fs.writeFileSync(
+    'private/AttendForgeMonitor.gs',
+    clean.replace(marker, JSON.stringify({ ...deploy, key })),
+    { mode: 0o600 },
+  )
+  console.log(
+    'Keep private/AttendForgeMonitor.gs private. Paste the entire file into a new private Google Apps Script project and run installMonitor. Open START-HERE.html for instructions.',
+  )
+}
+async function verifyLive() {
+  const { project, origin, endpoint } = readTarget()
+  const check = async (url, options = {}) =>
+    fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(9000), ...options })
+  const [web, landing, config, anonymous] = await Promise.all([
+    check(origin + '/health.json'),
+    check(origin + '/'),
+    check(origin + '/service.json'),
+    check(endpoint + '/api', {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: '{}',
+    }),
+  ])
+  const h = await web.json(),
+    service = await config.json()
+  if (
+    !web.ok ||
+    h.project !== project ||
+    h.release !== JSON.parse(fs.readFileSync('dist/health.json')).release ||
+    !landing.ok ||
+    !(await landing.text()).includes('src="app.js"') ||
+    !config.ok ||
+    service.endpoint !== endpoint ||
+    service.projectId !== project ||
+    anonymous.status !== 401 ||
+    anonymous.headers.get('access-control-allow-origin') !== origin
+  )
+    throw Error('Hosting version, service binding or sign-in boundary needs attention.')
+  console.log(
+    'Live release, public app configuration and API sign-in boundary verified. Test real Google sign-in and review Health separately.',
+  )
 }
 async function enableRecovery() {
   const profile = JSON.parse(fs.readFileSync(profilePath)),
@@ -229,7 +326,9 @@ async function enableRecovery() {
   console.log('Give this temporary code privately to the verified owner.', code)
 }
 try {
-  if (process.argv.includes('--allow-recovery')) await enableRecovery()
+  if (process.argv.includes('--monitor')) await monitor()
+  else if (process.argv.includes('--verify')) await verifyLive()
+  else if (process.argv.includes('--allow-recovery')) await enableRecovery()
   else {
     const project = saved?.project || (await ask('Firebase project ID for this institution'))
     if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) throw Error('Invalid Firebase project ID')
@@ -332,7 +431,9 @@ try {
       throw Error(
         'Published but hosting or API verification failed. Check both provider dashboards before admitting users.',
       )
-    console.log('Hosting and API access checks passed.')
+    console.log(
+      'Hosting and API access checks passed. Run node setup.mjs --monitor to set up independent email alerts. Run node setup.mjs --verify to check a published release.',
+    )
     console.log(
       'Open ' +
         origin +
