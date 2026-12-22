@@ -1,3 +1,5 @@
+import { ornaments } from './ornaments.js'
+import { compile } from './theme-engine.js'
 import JSZip from 'jszip'
 import { validate, check, id, themeRatio } from './model.js'
 import { save } from './ui.jsx'
@@ -25,12 +27,21 @@ export async function processImage(file, banner = false) {
     const k = v.join(' ')
     palette.set(k, (palette.get(k) || 0) + 1)
   }
-  const best = [...palette.entries()].sort((a, b) => b[1] - a[1])[0]
+  const ranked = [...palette.entries()].sort((a, b) => b[1] - a[1]),
+    best = ranked[0]
   if (!best) return { data }
   let rgb = best[0].split(' ').map(Number),
     hex = () => '#' + rgb.map((x) => x.toString(16).padStart(2, '0')).join('')
+  const second = ranked
+    .slice(1)
+    .map(([color]) => color.split(' ').map(Number))
+    .find((v) => Math.hypot(...v.map((x, i) => x - rgb[i])) > 65)
   while (themeRatio(hex()) < 4.5) rgb = rgb.map((x) => Math.floor(x * 0.91))
-  return { data, brand: hex() }
+  return {
+    data,
+    brand: hex(),
+    secondary: second && '#' + second.map((x) => x.toString(16).padStart(2, '0')).join(''),
+  }
 }
 async function icon(p) {
   const c = document.createElement('canvas')
@@ -139,8 +150,19 @@ export async function projectZip(p) {
     'interval',
   ]
   const take = (names) => Object.fromEntries(names.map((k) => [k, p[k]]))
-  for (const [f, v] of Object.entries(bundle)) zip.file(f, v)
-  json('dist/school.json', take(pub))
+  for (const [f, v] of Object.entries(bundle)) if (!f.startsWith('editorFonts/')) zip.file(f, v)
+  const appearance = compile(p)
+  const appearances = [appearance.base, ...Object.values(appearance.screens)]
+  const inUse = new Set(appearances.map((x) => x.font))
+  const css =
+    bundle['dist/app.css'] +
+    ornaments(appearances.map((x) => x.id)) +
+    Object.entries(bundle)
+      .filter(([file]) => file.startsWith('editorFonts/') && inUse.has(file.slice(12)))
+      .map(([, value]) => value)
+      .join('')
+  zip.file('dist/app.css', css)
+  json('dist/school.json', { ...take(pub), appearance })
   check(
     new TextEncoder().encode(JSON.stringify(take(priv))).length <= 59500,
     'Settings exceed the free secret budget. Reduce group and role definitions.',
@@ -153,7 +175,7 @@ export async function projectZip(p) {
     start_url: '/',
     display: 'standalone',
     theme_color: p.brand,
-    background_color: '#ffffff',
+    background_color: appearance.base.legacy ? '#ffffff' : appearance.base.vars['--page'],
     icons: [{ src: 'icon.png', sizes: '512x512', type: 'image/png' }],
   })
   zip.file('dist/icon.png', await icon(p), { base64: true })
@@ -164,7 +186,10 @@ export async function projectZip(p) {
   )
   json('validation/release.json', {
     version: 2,
-    build: '0.3.1',
+    build: '0.6.0',
+    design: appearance.base.id,
+    screenDesigns: Object.keys(appearance.screens),
+    fonts: [...inUse],
     generated: new Date().toISOString(),
     contrast: themeRatio(p.brand),
     roles: p.roles.length,
