@@ -164,7 +164,7 @@ export async function projectZip(p) {
   )
   json('validation/release.json', {
     version: 2,
-    build: '0.3.0',
+    build: '0.3.1',
     generated: new Date().toISOString(),
     contrast: themeRatio(p.brand),
     roles: p.roles.length,
