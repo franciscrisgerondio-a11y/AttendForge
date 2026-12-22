@@ -64,6 +64,26 @@
         height: 17px;
         margin-right: 10px;
       }
+      body {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 520px) {
+        h1 {
+          font-size: 28px;
+        }
+        article {
+          padding: 16px;
+        }
+        ol,
+        ul {
+          padding-inline-start: 20px;
+        }
+        summary,
+        label {
+          padding-block: 5px;
+          line-height: 1.65;
+        }
+      }
       @media print {
         article {
           break-inside: avoid;
