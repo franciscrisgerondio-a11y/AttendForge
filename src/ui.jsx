@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
+  ChevronLeft,
+  ChevronRight,
   X,
   Check,
   Shield,
@@ -63,6 +65,90 @@ export function Toggle({ value, onChange, children, disabled }) {
     </label>
   )
 }
+// The setup steps and tracker share an overflow-aware navigation strip.
+// Offset measurements stay in layout pixels even inside a scaled preview.
+export function Navigation({ label, selected, children }) {
+  const bar = useRef(null)
+  const [edges, setEdges] = useState(0)
+  const scroll = (list, delta) => {
+    const next = [...list.children].find((b) =>
+      delta > 0
+        ? b.offsetLeft >= list.scrollLeft + list.clientWidth - 1
+        : b.offsetLeft >= list.scrollLeft - list.clientWidth - 8,
+    )
+    if (next) list.scrollLeft = next.offsetLeft
+  }
+  React.useLayoutEffect(() => {
+    const el = bar.current
+    const strip = el.parentElement
+    const update = () =>
+      setEdges(
+        strip.hasAttribute('data-pages')
+          ? (el.scrollLeft > 1 ? 1 : 0) | (el.scrollLeft + el.clientWidth < el.scrollWidth - 1 ? 2 : 0)
+          : 0,
+      )
+    const reveal = () => {
+      const current = el.querySelector('[aria-current]')
+      if (current && strip.hasAttribute('data-pages')) {
+        if (current.offsetLeft < el.scrollLeft) el.scrollLeft = current.offsetLeft
+        else if (current.offsetLeft + current.offsetWidth > el.scrollLeft + el.clientWidth)
+          el.scrollLeft = current.offsetLeft + current.offsetWidth - el.clientWidth
+      }
+      update()
+    }
+    // Reserve two arrow buttons only when the row cannot fit its labels.
+    const resize = () => {
+      const width = strip.clientWidth
+      const compact = width < 630
+      const unit = label === 'Setup steps' ? (compact ? 110 : 160) : compact ? 78 : 128
+      const pages =
+        getComputedStyle(el).flexDirection === 'row' && width > 0 && el.childElementCount * unit > width
+      strip.toggleAttribute('data-pages', pages)
+      strip.toggleAttribute('data-stacked', compact && getComputedStyle(el).flexDirection === 'row')
+      const slots = Math.max(1, Math.floor((width - 72) / unit))
+      strip.style.setProperty('--slot', pages ? 'calc((100% + 4px) / ' + slots + ' - 4px)' : 'auto')
+      reveal()
+    }
+    let frame = 0
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(resize)
+    })
+    ro.observe(strip)
+    ro.observe(el)
+    el.addEventListener('scroll', update, { passive: true })
+    resize()
+    return () => {
+      cancelAnimationFrame(frame)
+      ro.disconnect()
+      el.removeEventListener('scroll', update)
+    }
+  }, [selected, React.Children.count(children), label])
+  return (
+    <div className="navStrip">
+      <button
+        className="stripArrow"
+        aria-label={'Scroll ' + label + ' left'}
+        disabled={!(edges & 1)}
+        onClick={() => scroll(bar.current, -1)}
+      >
+        <ChevronLeft />
+      </button>
+      <nav ref={bar} aria-label={label}>
+        {children}
+      </nav>
+      <button
+        className="stripArrow"
+        aria-label={'Scroll ' + label + ' right'}
+        disabled={!(edges & 2)}
+        onClick={() => scroll(bar.current, 1)}
+      >
+        <ChevronRight />
+      </button>
+    </div>
+  )
+}
+
 export function Modal({ title, children, close, wide = false }) {
   const titleId = React.useId()
   const ref = useRef()
@@ -138,7 +224,12 @@ export function Roles({ p, set, preview, live = false }) {
       {matrix && (
         <Modal title="Permission matrix" wide close={() => show(false)}>
           <p>Edit the selected role below. All changes stay in the draft until you generate or save.</p>
-          <div className="scroll">
+          <div
+            className="scroll comparison"
+            tabIndex={0}
+            role="region"
+            aria-label="Permission comparison"
+          >
             <table>
               <thead>
                 <tr>
@@ -146,7 +237,11 @@ export function Roles({ p, set, preview, live = false }) {
                   <th>{p.ownerLabel}</th>
                   {p.roles.map((x) => (
                     <th key={x.id}>
-                      <button onClick={() => select(x.id)} className={x === r ? 'chosen' : ''}>
+                      <button
+                        aria-pressed={x === r}
+                        onClick={() => select(x.id)}
+                        className={x === r ? 'chosen' : ''}
+                      >
                         {x.name}
                       </button>
                     </th>
@@ -192,7 +287,12 @@ export function Roles({ p, set, preview, live = false }) {
       )}
       <div className="row wrap">
         {p.roles.map((x) => (
-          <button key={x.id} className={x === r ? 'chosen' : ''} onClick={() => select(x.id)}>
+          <button
+            key={x.id}
+            aria-pressed={x === r}
+            className={x === r ? 'chosen' : ''}
+            onClick={() => select(x.id)}
+          >
             <i style={{ background: x.color }} />
             {x.name || 'Untitled'}
             {!x.enabled ? ' · Off' : ''}
@@ -270,6 +370,7 @@ export function Roles({ p, set, preview, live = false }) {
               <button
                 aria-label={'Role color ' + c}
                 key={c}
+                aria-pressed={c === r.color}
                 className="swatch"
                 style={{ background: c }}
                 onClick={() => update({ color: c })}
@@ -282,6 +383,7 @@ export function Roles({ p, set, preview, live = false }) {
             {Object.entries(icons).map(([k, C]) => (
               <button
                 aria-label={'Role icon ' + k}
+                aria-pressed={k === r.icon}
                 key={k}
                 className={k === r.icon ? 'chosen' : ''}
                 onClick={() => update({ icon: k })}
