@@ -1,6 +1,6 @@
 {
   "name": "attendforge",
-  "version": "0.3.1",
+  "version": "0.6.0",
   "description": "Offline attendance tracker generator and cloud service",
   "scripts": {
     "test": "node --test tests/*.test.js",
@@ -8,17 +8,22 @@
     "desktop": "tauri build",
     "test:browser": "node tests/browser.mjs",
     "test:cloud": "node tests/cloud.mjs",
-    "qa": "npm run build && npm test && npm run test:browser && npm run test:deployment && npm run test:cloud && npm run test:school && npm run test:pwa",
+    "qa": "npm run build && npm test && npm run test:browser && npm run test:deployment && npm run test:cloud && npm run test:school && npm run test:pwa && npm run test:designs && npm run test:skins",
     "test:pwa": "node tests/pwa.mjs",
     "test:deployment": "node tests/deployment.mjs",
     "test:school": "node tests/school.mjs",
+    "test:designs": "node tests/designs.mjs",
+    "test:skins": "node tests/pwa.mjs --skins",
     "test:ui": "node tests/pwa.mjs --responsive"
   },
   "keywords": [],
   "author": "",
   "type": "module",
   "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.2",
     "@fontsource-variable/inter": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/press-start-2p": "5.3.1",
     "@tauri-apps/api": "2.13.0",
     "firebase": "13.5.1",
     "idb-keyval": "6.3.0",
