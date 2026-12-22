@@ -1,4 +1,4 @@
-AttendForge 0.3.0  |  Local release verification
+AttendForge 0.3.1  |  Local release verification
 20 December 2026, Manila  |  Linux x64, Node 24.24.0
 
 Use fictional data for the next stage. Read docs/VERIFICATION.md before any live use.
@@ -19,12 +19,24 @@ Chromium, Firefox and WebKit passed all six wizard accessibility samples, free u
 warning behavior, role changes, theming, image-based QR scanning, CSV downloads,
 source and public file isolation, autosave, legacy import and mobile width checks.
 
+Responsive UI verification
+chromium  244 view checks passed.
+webkit  241 view checks passed.
+firefox  241 view checks passed.
+The 726 automated view checks include six setup steps, all nine owner pages, ten
+tracker templates, long branding, dialogs, pagination, sign-in, offline unlock,
+the deployment instructions and phone rotation. Chromium adds forced colors.
+The tests exercise screen widths from 320 to 1,920 CSS pixels, including
+660 and 661 pixels at the phone navigation breakpoint. Checks include the
+active navigation item, button boundaries and page width. These are repeated
+layout assertions in browser engines, not 726 different hardware devices.
+
 Generated tracker and PWA
 Touch simulation Pixel 7 portrait, landscape, QR image and search passed.
 Touch simulation iPhone 13 portrait, landscape, QR image and search passed.
 All 20 rendered PDF codes at 150 dpi decoded in order and matched the original passes.
 Verified 20 printed cards entries across 5 pages.
-Verified 140 printed report entries across 5 pages.
+Verified 140 printed report entries across 6 pages.
 Keyboard, dialog focus, reduced motion and PDF rendering passed.
 All ten dashboard layouts in both light and dark modes passed automated accessibility samples.
 Ten layouts fit three viewports.
@@ -47,11 +59,11 @@ Timings below describe a local runtime. They cannot predict live latency or CPU 
 Counters are application SQL estimates and exclude other apps and provider overhead.
 Local Worker detected a stale schedule, recovered and completed one mocked Google exchange.
 1,200 students, 24 local staff clients, 2,400 arrival/departure events, 240 device timestamps, 24 safe replay attempts.
-Local elapsed 4.1 s. Median 29.3 ms. p95 46.2 ms.
+Local elapsed 4.1 s. Median 34.6 ms. p95 57.7 ms.
 Scan phase delta {"requests":2425,"reads":35046,"writes":26473}
-Local recovery into separate empty storage in 305.3 ms. Encrypted backup 1364789 characters.
-Source SQL usage snapshot {"requests":2538,"reads":65029,"writes":39084,"bytes":1675264}
-Recovery SQL usage snapshot {"requests":53,"reads":34511,"writes":20784,"bytes":1232896}
+Local recovery into separate empty storage in 453.2 ms. Encrypted backup 1364789 characters.
+Source SQL usage snapshot {"requests":2538,"reads":65029,"writes":39084,"bytes":1667072}
+Recovery SQL usage snapshot {"requests":53,"reads":34511,"writes":20784,"bytes":1228800}
 All restored rows, visit records, credentials, staff roles and enrollments matched. Local runtime only.
 
 Automated Node tests
