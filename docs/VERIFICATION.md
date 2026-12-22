@@ -1,4 +1,4 @@
-# AttendForge 0.3.0 release verification
+# AttendForge 0.3.1 release verification
 
 Local release candidate. Complete the live checks with fictional records before using student data. The full package includes Local-test-results.txt.
 
@@ -22,6 +22,12 @@ Local release candidate. Complete the live checks with fictional records before 
 - The scan phase recorded 26,473 SQL row writes across 2,400 events. The wizard rounds the local ratio up to 12 writes per event. This is an estimate and cannot enforce account limits. A schedule with checkout counts a second scan for each session. Check other traffic separately. Staying within these estimates does not establish real-world capacity.
 - Time advances across 191 simulated calendar days with mocked Google responses, a 30-day interval, no visits and no midnight triggers. Other tests exercise stale scheduler detection, revocation, webhook cooldown, monitor locking, mail quotas and recovery. A simulated first deployment tests the local consent callback and separate-account requirement with fictional Google responses. A simulated update checks release verification, monitor credentials and public files without publishing.
 - Extended checks cover simulated phone rotation and touch interaction, keyboard focus, reduced motion and accessibility samples for 10 layouts in two color modes. Print checks render PDFs and match 20 QR cards to their original data at 150 dpi and count 140 attendance entries. Device profiles do not test real camera hardware or assistive technology.
+
+## Responsive checks in 0.3.1
+
+The layout suite checks the six wizard steps, all nine owner pages, ten templates, long school names, portrait and landscape layouts, sign-in, offline unlock, project and QR dialogs, role comparison, report pagination and the deployment guide. Widths span 320 to 1,920 CSS pixels, including the break between the phone and tablet layouts. Chromium includes extra checks with forced colors and dark-theme accessibility samples. A programmatically resized browser is only an approximation of each physical device.
+
+Before rollout, try the school's actual theme and longest names. On a phone, rotate while editing a field, open and dismiss the keyboard, page to the last navigation item, select a student and check the printed code. On a tablet, test split-screen multitasking, the scanner and dialogs. On a laptop, test a small window, 200% zoom, keyboard-only use, preferred contrast and a screen reader. Check the intended printers in A4 and Letter mode.
 
 ## Windows release rehearsal
 
