@@ -163,8 +163,7 @@
         </li>
         <li>
           Optionally provide a private HTTPS webhook accepting a JSON <code>content</code> field. Use a
-          receiver already available for free. Without one, results are visible only in the tracker and
-          provider dashboards.
+          receiver already available for free. For email alerts, configure the separate monitor below.
         </li>
         <li>
           Copy the one-use activation code privately for the designated owner. Paste the Worker address
@@ -215,9 +214,9 @@
       </p>
       <p>
         <label
-          ><input type="checkbox" />Check Health after 15 minutes and after the first UTC midnight.
-          Confirm a successful Google token exchange in both the tracker and Google Auth Platform. Review
-          the first monthly run.</label
+          ><input type="checkbox" />Check Health after the first scheduled run. Allow time for trigger
+          propagation. Confirm a successful Google token exchange in both the tracker and Google Auth
+          Platform. Review the next run after your selected 14, 30 or 60 days.</label
         >
       </p>
       <p>
@@ -228,15 +227,68 @@
       </p>
     </article>
     <article>
+      <h2>5 &nbsp; Verify the site and enable independent email alerts</h2>
+      <p>
+        Use the original deployment folder. All steps here use free services. Do not connect billing. If
+        a school policy blocks Apps Script, ask its administrator for an approved monitoring account.
+      </p>
+      <ol>
+        <li>
+          Run <b>Verify-Windows.cmd</b> or <code>node setup.mjs --verify</code>. This checks the
+          published configuration and release and verifies that unsigned API calls are denied. Check the
+          actual sign-in and dashboard separately.
+        </li>
+        <li>
+          Run <b>Monitor-Windows.cmd</b> or <code>node setup.mjs --monitor</code>. Confirm the project
+          and sign in to Cloudflare. This rotates a service-health key. The key has no access to student
+          data.
+        </li>
+        <li>
+          From an approved account that can receive email, create a new private project at
+          <a href="https://script.google.com/">Google Apps Script</a>. Replace the editor contents with
+          the entire <code>private/AttendForgeMonitor.gs</code> file. Keep this file and project private.
+          No web app publication is needed.
+        </li>
+        <li>
+          Save and run <code>installMonitor</code> once. Review and authorize the mail, trigger, identity
+          and external request permissions. Check the installer's inbox for a setup email and verify one
+          15-minute trigger for <code>checkAttendForge</code>. Check the Executions page after the next
+          run.
+        </li>
+        <li>
+          Two consecutive failed checks trigger an email. A scheduled heartbeat over 45 minutes old
+          counts as a failure when scheduling is enabled. Reminders are limited to one per six hours,
+          followed by a recovery email when checks pass. Review Health before resuming scanning. Google
+          outages, quota exhaustion or a disabled monitor can prevent email delivery.
+        </li>
+      </ol>
+      <p>
+        To move or retire the monitor, the old installer should run <code>removeMonitor</code>. Rotate or
+        remove the Worker secret <code>STATUS_KEY</code>. After key rotation replace the script with the
+        newly generated file and run <code>installMonitor</code> again. Keep only one active monitor.
+      </p>
+      <details>
+        <summary>Test failure and recovery without stopping the site</summary>
+        <p>
+          During a fictional pilot, keep a private copy of the generated script. Temporarily replace just
+          the key value in the private editor with an invalid test value. Save and run
+          <code>checkAttendForge</code> twice. Confirm a warning about the status credential arrives.
+          Restore the exact original script, save, run that check again and confirm recovery. Resolve any
+          other service issues first. Never post a key in a message or public file.
+        </p>
+      </details>
+    </article>
+    <article>
       <h2>Operations and recovery</h2>
       <details open>
         <summary>Maintenance and uptime</summary>
         <p>
           The website uses the Firebase live channel. The Worker checks hosting every 15 minutes, writes
           a health record, checks Google's discovery endpoint daily and verifies the token grant at the
-          selected interval. Transient requests retry twice. Persistent errors generate an optional
-          webhook alert with a six-hour cooldown while database storage is available. Verify the Cron
-          Trigger in Cloudflare after publishing. A stopped scheduler cannot report its own failure.
+          selected interval. The first eligible trigger also catches up overdue checks. Google failures
+          retry after six hours. Transient requests retry up to twice. Persistent errors generate an
+          optional webhook alert with a six-hour cooldown while database storage is available. Verify the
+          Cron Trigger in Cloudflare after publishing. A stopped scheduler cannot report its own failure.
           Check a missing heartbeat independently. Provider limits, credential revocation, Google policy
           changes and outages can interrupt service.
         </p>
@@ -250,7 +302,13 @@
       <details>
         <summary>Updates and rollback</summary>
         <p>
-          For a 0.2 update, copy <code>private/deployment.json</code> from the previous deployed folder
+          Before updating, sync pending devices, save an encrypted backup and export a fresh package
+          using the original project. Version 0.3 corrects a scheduled request setting that could prevent
+          hosting and Google checks in 0.2. Updating the builder alone does not update the published
+          Worker.
+        </p>
+        <p>
+          For 0.2 and later, copy <code>private/deployment.json</code> from the previous deployed folder
           into the new private folder. Run <b>Update-Windows.cmd</b> or
           <code>node setup.mjs --update</code>. Confirm the same Firebase project ID and Cloudflare
           account. This profile contains the deployment targets, public Firebase identifiers and group
@@ -347,8 +405,10 @@
           >, <a href="https://developers.cloudflare.com/workers/platform/limits/">Worker limits</a> and
           <a href="https://developers.cloudflare.com/durable-objects/platform/pricing/">SQLite usage</a>
           in your provider consoles. The free tier can stop serving requests if exceeded. The builder
-          estimate covers scan volume. The Health dashboard estimates tracker database usage and
-          refreshes each minute while visible. Check hosting bandwidth, CPU and shared quotas separately.
+          estimates 12 SQL writes per scan from a local simulation. Repeated visits, sessions, imports,
+          backups, retries and other activity can push usage above this estimate. The Health dashboard
+          estimates tracker database usage and refreshes each minute while visible. Check hosting
+          bandwidth, CPU and shared quotas separately.
         </p>
       </details>
     </article>
