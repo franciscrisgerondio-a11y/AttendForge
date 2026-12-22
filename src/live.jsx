@@ -48,7 +48,8 @@ async function start() {
       if (!uid || auth.currentUser?.uid !== uid) throw Error('Sign in again.')
       return api(body, false)
     }
-    if (result.error) throw Error(result.error)
+    if (result.error)
+      throw Object.assign(Error(result.error), { rejected: res.ok && result.throttled !== true })
     if (!res.ok) throw Error('Service unavailable.')
     return result.data
   }
