@@ -79,6 +79,7 @@ export function Year({ state, send }) {
 }
 export function Meter({ api, p, state }) {
   const [stats, S] = useState(null),
+    [recent, historyRows] = useState([]),
     [err, E] = useState(''),
     [selected, choose] = useState(''),
     [message, show] = useState('')
@@ -90,6 +91,7 @@ export function Meter({ api, p, state }) {
         let v = await api({ action: 'usage' })
         if (!done) {
           S(v.current)
+          historyRows((v.usage || []).filter((row) => row.day !== v.current?.day))
           E('')
         }
       } catch (e) {
@@ -116,7 +118,7 @@ export function Meter({ api, p, state }) {
                 <strong>
                   {
                     {
-                      requests: 'Authenticated API calls',
+                      requests: 'Measured database calls',
                       reads: 'SQL rows read',
                       writes: 'SQL rows written',
                       bytes: 'Database bytes',
@@ -141,6 +143,36 @@ export function Meter({ api, p, state }) {
         Storage persists. Check the Cloudflare and Firebase consoles for shared limits, retries, other
         requests, CPU and bandwidth.
       </small>
+      {err && stats && <p role="alert">Usage may be out of date. {err}</p>}
+      {recent.length > 0 && (
+        <details>
+          <summary>Previous days of activity</summary>
+          <div style={{ overflowX: 'auto' }}>
+            <table>
+              <caption>Tracker activity by UTC date</caption>
+              <thead>
+                <tr>
+                  {['Date', 'Calls', 'Rows read', 'Rows written'].map((k) => (
+                    <th scope="col" key={k}>
+                      {k}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {recent.map((row) => (
+                  <tr key={row.day}>
+                    <th scope="row">{row.day}</th>
+                    {['requests', 'reads', 'writes'].map((k) => (
+                      <td key={k}>{row[k].toLocaleString()}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       <h3>Database recovery</h3>
       <p>
         Schema {state.version} · {state.recovery?.length || 0} daily bookmarks
