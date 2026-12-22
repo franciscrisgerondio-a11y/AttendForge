@@ -174,10 +174,10 @@ test('scheduled OAuth test uses the same client, confirms subject and observes i
       MAINT_REFRESH: 'sample',
       MAINT_SUB: 'expected',
       OAUTH_SECRET: 'private',
-      TEST_NOW: true,
     }
   const db = {
     observe: (k, s, t) => obs.push({ k, s, t }),
+    lastAttempt: (k) => obs.filter((x) => x.k === k).at(-1)?.t || 0,
     latest: (k) => obs.filter((x) => x.k === k && x.s === 'OK').at(-1)?.t || 0,
   }
   const http = async (url, opts) => {
@@ -207,13 +207,15 @@ test('revocation alerts omit secrets and the scheduler respects the webhook cool
     MAINT_REFRESH: 'private-refresh',
     MAINT_SUB: 'expected',
     OAUTH_SECRET: 'secret-key',
-    TEST_NOW: true,
     ALERT_URL: 'https://alert.example.org',
   }
   const sent = [],
-    saved = {}
+    saved = {},
+    attempts = {}
   const db = {
+    lastAttempt: (k) => attempts[k] || 0,
     observe: (k, s, t) => {
+      attempts[k] = t
       if (s === 'OK') saved[k] = t
     },
     latest: (k) => saved[k] || 0,
