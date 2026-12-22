@@ -64,16 +64,29 @@ export function Toggle({ value, onChange, children, disabled }) {
   )
 }
 export function Modal({ title, children, close, wide = false }) {
+  const titleId = React.useId()
   const ref = useRef()
-  useEffect(() => {
-    const d = ref.current
+  React.useLayoutEffect(() => {
+    const d = ref.current,
+      opener = document.activeElement
     d.showModal()
-    return () => d.close()
+    return () => {
+      d.close()
+      if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true })
+    }
   }, [])
   return (
-    <dialog ref={ref} className={wide ? 'wide' : ''} onCancel={close}>
+    <dialog
+      aria-labelledby={titleId}
+      ref={ref}
+      className={wide ? 'wide' : ''}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+    >
       <div className="row between modalhead">
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button onClick={close} aria-label="Close">
           <X />
         </button>
