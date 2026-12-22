@@ -152,7 +152,9 @@ function Table({ headers, rows }) {
         <thead>
           <tr>
             {headers.map((h, i) => (
-              <th key={i}>{h}</th>
+              <th key={i} scope="col">
+                {h || <span className="visuallyHidden">Actions</span>}
+              </th>
             ))}
           </tr>
         </thead>
@@ -894,11 +896,21 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       <div className="card stack">
         <Meter api={api} p={p} state={state} />
         <h3>Automated maintenance</h3>
-        {state.health.length > 0 && Date.now() - state.health[0].t > 3600000 && p.maintenance && (
+        {state.heartbeat && <p>Last scheduled run · {new Date(state.heartbeat.at).toLocaleString()}</p>}
+        {!!state.heartbeat?.alerts?.length && (
+          <p className="note warn" role="alert">
+            Check {state.heartbeat.alerts.join(', ')}
+          </p>
+        )}
+        {state.heartbeat && Date.now() - state.heartbeat.at > 45 * 60000 && (
           <div className="note warn">
             No recent scheduled checks. Review the Cloudflare Cron Trigger.
           </div>
         )}
+        <small>
+          Use Monitor-Windows.cmd in your deployed folder to set up independent outage and recovery
+          emails. These run separately from the Worker.
+        </small>
         {['Hosting', 'Google configuration', 'Google token exchange', 'Alert sent'].map((k) => {
           const item = state.health.find((x) => x.kind === k)
           return item ? (
@@ -996,11 +1008,16 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     <div className={shellClass(p)} style={brandStyle(p)}>
       <aside>
         <Logo p={p} />
-        <nav>
+        <nav aria-label="Tracker navigation">
           {nav.map((n) => {
             const Icon = symbols[sections.indexOf(n)]
             return (
-              <button key={n} className={n === page ? 'current' : ''} onClick={() => change(n)}>
+              <button
+                key={n}
+                aria-current={n === page ? 'page' : undefined}
+                className={n === page ? 'current' : ''}
+                onClick={() => change(n)}
+              >
                 <Icon />
                 {n}
               </button>
