@@ -35,7 +35,7 @@ const lab = (
         "const root=createRoot(document.getElementById('root'))",
         "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
         "const api=async b=>{const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
-        "window.layout=(layout,mode)=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic'}} api={api} logout={()=>{}}/>); window.layout(p.layout,'Light')}",
+        "window.layout=(layout,mode,changes={})=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>); window.layout(p.layout,'Light')}",
         'start()',
       ].join('\n'),
       loader: 'jsx',
@@ -82,127 +82,138 @@ await once(srv, 'listening')
 const origin = 'http://127.0.0.1:' + srv.address().port
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
 try {
-  if (process.env.EXTENDED_UI) {
-    await mobile(origin, browser)
-    await access(origin, browser)
+  const matrixEngine =
+    process.env.UI_ENGINE ||
+    (process.argv.includes('--responsive')
+      ? process.argv[process.argv.indexOf('--responsive') + 1] || 'chromium'
+      : null)
+  if (matrixEngine) {
+    const { responsive } = await import('./responsive.mjs')
+    await responsive(origin, browser, matrixEngine)
   }
-  const ctx = await browser.newContext()
-  await ctx.route('**/*', (route) =>
-    route
-      .request()
-      .url()
-      .startsWith(origin + '/')
-      ? route.continue()
-      : route.abort(),
-  )
-  const p = await ctx.newPage()
-  const errors = []
-  p.on('pageerror', (e) => errors.push(e.message))
-  p.setDefaultTimeout(8000)
-  const click = (label) => p.getByRole('button', { name: label, exact: true }).first().click()
-  const pass = 'local test passphrase'
-  const vault = async (page) => {
-    await page.getByLabel('Offline passphrase').fill(pass)
-    await page.getByRole('button', { name: 'Unlock' }).click()
-  }
-  await p.goto(origin)
-  await p.getByText('Sign in with Google').waitFor()
-  await p.evaluate(async () => {
-    await navigator.serviceWorker.ready
-  })
-  await p.goto(origin + '/lab')
-  await p.getByText('Attendance trend').waitFor()
-  for (const width of [1280, 390, 320]) {
-    await p.setViewportSize({ width, height: 844 })
-    for (const [i, layout] of layouts.entries()) {
-      await p.evaluate(([name, dark]) => window.layout(name, dark ? 'Dark' : 'Light'), [layout, i % 2])
-      await p.locator('.track.' + layout.replaceAll(' ', '_')).waitFor()
-      assert.ok(
-        await p.evaluate(() => document.body.scrollWidth <= innerWidth),
-        layout + ' width ' + width,
-      )
+  if (!matrixEngine || process.env.EXTENDED_UI) {
+    if (process.env.EXTENDED_UI) {
+      await mobile(origin, browser)
+      await access(origin, browser)
     }
+    const ctx = await browser.newContext()
+    await ctx.route('**/*', (route) =>
+      route
+        .request()
+        .url()
+        .startsWith(origin + '/')
+        ? route.continue()
+        : route.abort(),
+    )
+    const p = await ctx.newPage()
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.setDefaultTimeout(8000)
+    const click = (label) => p.getByRole('button', { name: label, exact: true }).first().click()
+    const pass = 'local test passphrase'
+    const vault = async (page) => {
+      await page.getByLabel('Offline passphrase').fill(pass)
+      await page.getByRole('button', { name: 'Unlock' }).click()
+    }
+    await p.goto(origin)
+    await p.getByText('Sign in with Google').waitFor()
+    await p.evaluate(async () => {
+      await navigator.serviceWorker.ready
+    })
+    await p.goto(origin + '/lab')
+    await p.getByText('Attendance trend').waitFor()
+    for (const width of [1280, 390, 320]) {
+      await p.setViewportSize({ width, height: 844 })
+      for (const [i, layout] of layouts.entries()) {
+        await p.evaluate(([name, dark]) => window.layout(name, dark ? 'Dark' : 'Light'), [layout, i % 2])
+        await p.locator('.track.' + layout.replaceAll(' ', '_')).waitFor()
+        assert.ok(
+          await p.evaluate(() => document.body.scrollWidth <= innerWidth),
+          layout + ' width ' + width,
+        )
+      }
+    }
+    console.log('Ten layouts fit three viewports.')
+    await p.setViewportSize({ width: 1240, height: 860 })
+    await p.evaluate(() => window.layout('Academy', 'Light'))
+    await p.locator('.track.Academy').waitFor()
+    for (const page of [
+      'Overview',
+      'Students',
+      'Scanner',
+      'Sessions',
+      'Reports',
+      'Team',
+      'Activity',
+      'Health',
+      'Settings',
+    ]) {
+      await click(page)
+      await p.getByRole('heading', { name: page, exact: true }).first().waitFor()
+      const result = await new AxeBuilder({ page: p })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+      for (const v of result.violations)
+        errors.push(page + ' ' + v.id + ' ' + v.nodes[0].target + ' ' + v.nodes[0].failureSummary)
+    }
+    await click('Students')
+    await p.locator('tr').filter({ hasText: 'S-120' }).getByRole('button', { name: 'QR' }).click()
+    const png = await p.locator('.cards .idbody>img').getAttribute('src')
+    await click('Close')
+    await click('Scanner')
+    const respond = (d) => d.accept(d.type() === 'prompt' ? pass : undefined)
+    p.on('dialog', respond)
+    await click('Prepare offline session')
+    await p.waitForFunction(() => !document.querySelector('[aria-label="Refresh data"]').disabled)
+    await click('Open offline scanner')
+    await vault(p)
+    await p.getByText(/0 pending/).waitFor()
+    await ctx.setOffline(true)
+    await p.evaluate(async (src) => {
+      const qr = new Image()
+      qr.src = src
+      await qr.decode()
+      const c = document.createElement('canvas')
+      c.width = 480
+      c.height = 480
+      const draw = () => c.getContext('2d').drawImage(qr, 0, 0, 480, 480)
+      draw()
+      const track = c.captureStream(12)
+      window.synthetic = track
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => track })
+      window.pump = setInterval(draw, 100)
+    }, png)
+    await click('Start camera')
+    await p.getByText(/1 pending/).waitFor()
+    await click('Stop camera')
+    await p.waitForFunction(() => window.synthetic.getTracks().every((t) => t.readyState === 'ended'))
+    await p.evaluate(() => clearInterval(window.pump))
+    await click('Lock & return')
+    const cold = await ctx.newPage()
+    await cold.goto(origin + '/')
+    await vault(cold)
+    await cold.getByText(/1 pending/).waitFor()
+    await cold.close()
+    await ctx.setOffline(false)
+    await click('Open offline scanner')
+    await vault(p)
+    await p.getByText('All scans synchronized.').waitFor()
+    await p.getByText(/0 pending/).waitFor()
+    await click('Clear local session')
+    await click('Reports')
+    await p.getByLabel('Search', { exact: true }).fill('Sarah Choi')
+    await p.locator('tr').filter({ hasText: 'Sarah Choi' }).first().waitFor()
+    assert.equal(await p.locator('tr').filter({ hasText: 'Sarah Choi' }).count(), 7)
+    assert.equal(
+      await p.locator('tr').filter({ hasText: 'Sarah Choi' }).filter({ hasText: 'Pending' }).count(),
+      0,
+    )
+    console.log(
+      'Generated PWA cold launch, simulated camera, encrypted queue recovery and reconnect passed.',
+    )
+    assert.deepEqual(errors, [])
+    console.log('Nine tracker accessibility samples passed.')
   }
-  console.log('Ten layouts fit three viewports.')
-  await p.setViewportSize({ width: 1240, height: 860 })
-  await p.evaluate(() => window.layout('Academy', 'Light'))
-  await p.locator('.track.Academy').waitFor()
-  for (const page of [
-    'Overview',
-    'Students',
-    'Scanner',
-    'Sessions',
-    'Reports',
-    'Team',
-    'Activity',
-    'Health',
-    'Settings',
-  ]) {
-    await click(page)
-    await p.getByRole('heading', { name: page, exact: true }).first().waitFor()
-    const result = await new AxeBuilder({ page: p })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze()
-    for (const v of result.violations)
-      errors.push(page + ' ' + v.id + ' ' + v.nodes[0].target + ' ' + v.nodes[0].failureSummary)
-  }
-  await click('Students')
-  await p.locator('tr').filter({ hasText: 'S-120' }).getByRole('button', { name: 'QR' }).click()
-  const png = await p.locator('.cards .idbody>img').getAttribute('src')
-  await click('Close')
-  await click('Scanner')
-  const respond = (d) => d.accept(d.type() === 'prompt' ? pass : undefined)
-  p.on('dialog', respond)
-  await click('Prepare offline session')
-  await p.waitForFunction(() => !document.querySelector('[aria-label="Refresh data"]').disabled)
-  await click('Open offline scanner')
-  await vault(p)
-  await p.getByText(/0 pending/).waitFor()
-  await ctx.setOffline(true)
-  await p.evaluate(async (src) => {
-    const qr = new Image()
-    qr.src = src
-    await qr.decode()
-    const c = document.createElement('canvas')
-    c.width = 480
-    c.height = 480
-    const draw = () => c.getContext('2d').drawImage(qr, 0, 0, 480, 480)
-    draw()
-    const track = c.captureStream(12)
-    window.synthetic = track
-    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => track })
-    window.pump = setInterval(draw, 100)
-  }, png)
-  await click('Start camera')
-  await p.getByText(/1 pending/).waitFor()
-  await click('Stop camera')
-  await p.waitForFunction(() => window.synthetic.getTracks().every((t) => t.readyState === 'ended'))
-  await p.evaluate(() => clearInterval(window.pump))
-  await click('Lock & return')
-  const cold = await ctx.newPage()
-  await cold.goto(origin + '/')
-  await vault(cold)
-  await cold.getByText(/1 pending/).waitFor()
-  await cold.close()
-  await ctx.setOffline(false)
-  await click('Open offline scanner')
-  await vault(p)
-  await p.getByText('All scans synchronized.').waitFor()
-  await p.getByText(/0 pending/).waitFor()
-  await click('Clear local session')
-  await click('Reports')
-  await p.getByLabel('Search', { exact: true }).fill('Sarah Choi')
-  await p.locator('tr').filter({ hasText: 'Sarah Choi' }).first().waitFor()
-  assert.equal(await p.locator('tr').filter({ hasText: 'Sarah Choi' }).count(), 7)
-  assert.equal(
-    await p.locator('tr').filter({ hasText: 'Sarah Choi' }).filter({ hasText: 'Pending' }).count(),
-    0,
-  )
-  console.log(
-    'Generated PWA cold launch, simulated camera, encrypted queue recovery and reconnect passed.',
-  )
-  assert.deepEqual(errors, [])
-  console.log('Nine tracker accessibility samples passed.')
 } finally {
   await browser.close()
   srv.closeAllConnections()
