@@ -43,7 +43,7 @@ import {
 } from 'lucide-react'
 import { get, set as put, del, entries } from 'idb-keyval'
 import { initial, types, layouts, colors, validate, themeRatio, validRoles, id, check } from './model.js'
-import { Roles, Modal, Field, Toggle, Mark, save } from './ui.jsx'
+import { Roles, Navigation, Modal, Field, Toggle, Mark, save } from './ui.jsx'
 import { Tracker, Logo, brandStyle } from './tracker.jsx'
 import { projectZip, processImage } from './generate.js'
 import { simulate } from './preview.js'
@@ -215,6 +215,7 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
             <button
               key={c}
               aria-label={'Use ' + c}
+              aria-pressed={p.brand === c}
               className="swatch"
               style={{ background: c }}
               onClick={() => set({ brand: c })}
@@ -238,6 +239,7 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
           {layouts.map((x, i) => (
             <button
               key={x}
+              aria-pressed={p.layout === x}
               className={'layoutbtn ' + (x === p.layout ? 'chosen' : '')}
               onClick={() => set({ layout: x, nav: 'Automatic' })}
             >
@@ -502,17 +504,38 @@ function Sample({ p, device, rid, exit, large }) {
     p.minDuration,
   ])
   useEffect(() => {
-    const ro = new ResizeObserver(([e]) => Z([e.contentRect.width, e.contentRect.height]))
+    let frame = 0
+    const ro = new ResizeObserver(([e]) => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => Z([e.contentRect.width, e.contentRect.height]))
+    })
     ro.observe(box.current)
-    return () => ro.disconnect()
+    return () => {
+      cancelAnimationFrame(frame)
+      ro.disconnect()
+    }
   }, [])
-  const w = large && device === 0 ? size[0] : [1000, 760, 390][device],
-    scale = Math.min(1, size[0] / w)
+  const w = Math.max(
+      1,
+      device === 0
+        ? large
+          ? Math.max(960, size[0])
+          : 1000
+        : device === 1
+          ? 760
+          : Math.min(390, size[0]),
+    ),
+    scale = Math.max(0.01, Math.min(1, size[0] / w))
   return (
     <div ref={box} className="viewport">
       <div
         className="viewportinner"
-        style={{ width: w, height: size[1] / scale, transform: 'scale(' + scale + ')' }}
+        style={{
+          width: w,
+          '--pane-height': size[1] / scale + 'px',
+          height: size[1] / scale,
+          transform: 'scale(' + scale + ')',
+        }}
       >
         {api ? (
           <Tracker p={p} preview api={api} logout={exit} />
@@ -523,10 +546,11 @@ function Sample({ p, device, rid, exit, large }) {
     </div>
   )
 }
+const autoDevice = () => (window.innerWidth <= 540 ? 2 : window.innerWidth <= 1130 ? 1 : 0)
 function App() {
   const [p, U] = useState(initial),
     [step, S] = useState(0),
-    [device, D] = useState(0),
+    [device, D] = useState(autoDevice),
     [rid, V] = useState('owner'),
     [full, F] = useState(false),
     [msg, M] = useState(''),
@@ -535,6 +559,36 @@ function App() {
     [status, W] = useState('Local draft'),
     [busy, B] = useState(false),
     [loaded, R] = useState(false)
+  const deviceChosen = useRef(false)
+  useEffect(() => {
+    const onResize = () => {
+      if (!deviceChosen.current) D(autoDevice())
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  const expandButton = useRef(null)
+  const lastFocused = useRef(null)
+  const wasFull = useRef(false)
+  React.useLayoutEffect(() => {
+    if (!full) {
+      if (wasFull.current && lastFocused.current?.isConnected)
+        lastFocused.current.focus({ preventScroll: true })
+      wasFull.current = false
+      return
+    }
+    lastFocused.current = document.activeElement
+    wasFull.current = true
+    expandButton.current?.focus({ preventScroll: true })
+    const escape = (e) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        e.preventDefault()
+        F(false)
+      }
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [full])
   const timer = useRef(null)
   const notify = (m) => {
     M(m)
@@ -635,26 +689,34 @@ function App() {
           <button
             key={i}
             aria-label={['Desktop', 'Tablet', 'Phone'][i] + ' preview'}
+            aria-pressed={device === i}
             className={device === i ? 'chosen' : ''}
-            onClick={() => D(i)}
+            onClick={() => {
+              deviceChosen.current = true
+              D(i)
+            }}
           >
             <Icon />
           </button>
         ))}
       </div>
-      <button aria-label={full ? 'Close preview' : 'Expand preview'} onClick={() => F(!full)}>
+      <button
+        ref={expandButton}
+        aria-label={full ? 'Close preview' : 'Expand preview'}
+        onClick={() => F(!full)}
+      >
         {full ? <ArrowLeft /> : <Expand />}
       </button>
     </div>
   )
   return (
     <div className="builder">
-      <header className="top">
+      <header className="top" inert={full}>
         <div className="row">
           <Mark />
           <b>AttendForge</b>
           <span className="sep" />
-          <button className="ghost" onClick={openProjects}>
+          <button className="ghost" aria-label="Projects" title="Projects" onClick={openProjects}>
             <Folder /> Projects <ChevronDown />
           </button>
         </div>
@@ -677,12 +739,12 @@ function App() {
         </div>
       </header>
       <div className="workspace">
-        <aside className="steps">
+        <aside className="steps" inert={full}>
           <div>
             <small className="caps">Tracker builder</small>
             <h3>{p.title || 'Untitled project'}</h3>
           </div>
-          <nav aria-label="Setup steps">
+          <Navigation label="Setup steps" selected={step}>
             {steps.map(([label, Icon], i) => (
               <button
                 key={label}
@@ -694,12 +756,12 @@ function App() {
                 {label}
               </button>
             ))}
-          </nav>
+          </Navigation>
           <div className="local">
             <span className="dot" /> Offline builder<small>Projects stay on this device.</small>
           </div>
         </aside>
-        <section className="wizard">
+        <section className="wizard" inert={full}>
           <div className="controls">
             <small className="caps">Step {step + 1} of 6</small>
             <h1>{steps[step][0]}</h1>
@@ -729,7 +791,7 @@ function App() {
             )}
           </footer>
         </section>
-        <section className={'studio ' + (full ? 'expanded' : '')}>
+        <section aria-label="Live preview" className={'studio ' + (full ? 'expanded' : '')}>
           <div className="row between studiobar">
             <strong>
               <span className="dot" />
@@ -828,11 +890,11 @@ function App() {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 0.3.0</summary>
+              <summary>Updates & recovery · 0.3.1</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
-                  Settings from 0.1 upgrade locally. Keep the same project ID, groups, field names and
+                  Earlier settings upgrade locally. Keep the same project ID, groups, field names and
                   deployment account. The server preserves the active owner, live roles and attendance.
                 </p>
                 <small>
@@ -863,7 +925,7 @@ function App() {
               </div>
             </details>
             {projects.map(({ data, at }) => (
-              <div key={data.id} className="row between">
+              <div key={data.id} className="row between projectItem">
                 <button className="review" onClick={() => load(data)}>
                   <div>
                     <strong>{data.title || 'Untitled'}</strong>
@@ -872,6 +934,7 @@ function App() {
                 </button>
                 <button
                   aria-label="Duplicate"
+                  title="Duplicate project"
                   onClick={() =>
                     load({ ...data, title: data.title + ' copy', id: id(), owner: '', ownerName: '' })
                   }
@@ -880,6 +943,7 @@ function App() {
                 </button>
                 <button
                   aria-label="Delete"
+                  title="Delete project"
                   disabled={data.id === p.id}
                   onClick={async () => {
                     if (confirm('Delete this local draft?')) {
