@@ -35,7 +35,7 @@ import {
 import QRCode from 'qrcode'
 import Papa from 'papaparse'
 import { summary, clock, check, available, sections, csvSafe, minutes, validRoles } from './model.js'
-import { Field, Modal, Roles, Toggle, save, icons } from './ui.jsx'
+import { Field, Navigation, Modal, Roles, Toggle, save, icons } from './ui.jsx'
 import { CameraBox, Offline, prepare, seal, unseal } from './scanner.jsx'
 const symbols = [
   LayoutGrid,
@@ -71,6 +71,16 @@ export function brandStyle(p) {
           : 'Inter,Arial,sans-serif',
   }
 }
+export function Entry({ p, children }) {
+  return (
+    <main
+      className={'entry ' + p.mode + ' ' + p.buttons + (p.motion ? '' : ' still')}
+      style={brandStyle(p)}
+    >
+      <div className="gate">{children}</div>
+    </main>
+  )
+}
 export function Logo({ p }) {
   return (
     <div className="row org">
@@ -85,17 +95,19 @@ export function Logo({ p }) {
     </div>
   )
 }
+function navigationMode(p) {
+  return p.nav === 'Automatic'
+    ? ['Campus', 'Minimal', 'Classic', 'Event'].includes(p.layout)
+      ? 'Top'
+      : p.layout === 'Mobile first'
+        ? 'Bottom'
+        : p.layout === 'Kiosk'
+          ? 'Compact'
+          : 'Side'
+    : p.nav
+}
 export function shellClass(p) {
-  const nav =
-    p.nav === 'Automatic'
-      ? ['Campus', 'Minimal', 'Classic', 'Event'].includes(p.layout)
-        ? 'Top'
-        : p.layout === 'Mobile first'
-          ? 'Bottom'
-          : p.layout === 'Kiosk'
-            ? 'Compact'
-            : 'Side'
-      : p.nav
+  const nav = navigationMode(p)
   return [
     'track',
     nav,
@@ -120,6 +132,14 @@ const toFile = (rows) =>
 function Table({ headers, rows }) {
   const [idx, setIdx] = useState(0),
     [printing, print] = useState(false)
+  const table = useRef(null)
+  const goto = (n) => {
+    setIdx(n)
+    if (table.current) {
+      table.current.scrollLeft = 0
+      table.current.scrollIntoView({ block: 'start', inline: 'nearest' })
+    }
+  }
   const pages = Math.max(1, Math.ceil(rows.length / 100)),
     pos = Math.min(idx, pages - 1)
   useEffect(() => {
@@ -134,35 +154,44 @@ function Table({ headers, rows }) {
   }, [])
 
   return (
-    <div className="scroll">
+    <div ref={table} className="scroll dataScroll">
       {pages > 1 && (
-        <div className="row between noprint">
-          <button disabled={!pos} onClick={() => setIdx(pos - 1)}>
+        <div className="row between noprint pagination">
+          <button disabled={!pos} onClick={() => goto(pos - 1)}>
             Previous
           </button>
           <span>
             {pos + 1} of {pages}
           </span>
-          <button disabled={pos === pages - 1} onClick={() => setIdx(pos + 1)}>
+          <button disabled={pos === pages - 1} onClick={() => goto(pos + 1)}>
             Next
           </button>
         </div>
       )}
-      <table>
-        <thead>
-          <tr>
+      <table role="table">
+        <thead role="rowgroup">
+          <tr role="row">
             {headers.map((h, i) => (
-              <th key={i} scope="col">
+              <th role="columnheader" key={i} scope="col">
                 {h || <span className="visuallyHidden">Actions</span>}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {(printing ? rows : rows.slice(pos * 100, pos * 100 + 100)).map((row, i) => (
-            <tr key={i}>
+            <tr key={i} role="row">
               {row.map((v, j) => (
-                <td key={j}>{v ?? '—'}</td>
+                <td
+                  role="cell"
+                  key={j}
+                  className={!headers[j] || headers[j] === 'Actions' ? 'actionsCell' : ''}
+                >
+                  {headers[j] && headers[j] !== 'Actions' && (
+                    <span className="columnLabel" aria-hidden="true" data-label={headers[j]} />
+                  )}
+                  {v ?? (headers[j] ? '—' : null)}
+                </td>
               ))}
             </tr>
           ))}
@@ -248,7 +277,7 @@ function Analytics({ rows, p, role }) {
         <div className="card stack">
           <h3>Attendance trend</h3>
           {sorted.length ? (
-            <div className="chart">
+            <div className="chart" role="region" aria-label="Attendance trend by date" tabIndex={0}>
               {sorted.map(([k, rs]) => {
                 let s = summary(rs, p.excused)
                 return (
@@ -327,7 +356,11 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     [from, H] = useState(new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)),
     [to, T] = useState(today)
   const can = (k) => state?.role?.perm.includes(k)
+  const main = useRef(null)
   const change = (page) => {
+    const pane = main.current?.closest('.viewportinner')
+    if (pane) pane.scrollTop = 0
+    else window.scrollTo(0, 0)
     P(page)
     M('')
     Q('')
@@ -426,25 +459,27 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
   }, [page, from, to, rev, api, state?.role?.id])
   if (!state?.role)
     return (
-      <div className="gate card stack">
-        <Logo p={p} />
-        {state?.locked && (
-          <>
-            <Field
-              label="One-time owner activation code"
-              type="password"
-              value={form.code}
-              onChange={(code) => fields({ code })}
-            />
-            <button className="primary" onClick={() => send('activate', { code: form.code })}>
-              Activate
-            </button>
-          </>
-        )}
-        <p role="alert">{msg || (!state ? 'Checking access…' : 'Owner activation required')}</p>
-        <button onClick={reload}>Retry</button>
-        <button onClick={logout}>Sign out</button>
-      </div>
+      <Entry p={p}>
+        <div className="card stack">
+          <Logo p={p} />
+          {state?.locked && (
+            <>
+              <Field
+                label="One-time owner activation code"
+                type="password"
+                value={form.code}
+                onChange={(code) => fields({ code })}
+              />
+              <button className="primary" onClick={() => send('activate', { code: form.code })}>
+                Activate
+              </button>
+            </>
+          )}
+          <p role="alert">{msg || (!state ? 'Checking access…' : 'Owner activation required')}</p>
+          <button onClick={reload}>Retry</button>
+          <button onClick={logout}>Sign out</button>
+        </div>
+      </Entry>
     )
   const { role, groups, students = [], sessions = [], staff = [], transfer } = state,
     nav = available(role)
@@ -1003,12 +1038,17 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       </div>
     ),
   }
-  if (local) return <Offline p={p} api={api} uid={state.uid} close={() => L(false)} />
+  if (local)
+    return (
+      <Entry p={p}>
+        <Offline p={p} api={api} uid={state.uid} close={() => L(false)} />
+      </Entry>
+    )
   return (
     <div className={shellClass(p)} style={brandStyle(p)}>
       <aside>
         <Logo p={p} />
-        <nav aria-label="Tracker navigation">
+        <Navigation label="Tracker navigation" selected={page}>
           {nav.map((n) => {
             const Icon = symbols[sections.indexOf(n)]
             return (
@@ -1023,13 +1063,18 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
               </button>
             )
           })}
-        </nav>
-        <button onClick={logout}>
+        </Navigation>
+        <button onClick={logout} title={preview ? 'Exit preview' : 'Sign out'}>
           <LogOut />
           {preview ? 'Exit preview' : 'Sign out'}
         </button>
       </aside>
-      <main>
+      <main ref={main}>
+        {navigationMode(p) === 'Bottom' && (
+          <div className="mobileBrand">
+            <Logo p={p} />
+          </div>
+        )}
         {p.banner && page === 'Overview' && <img className="banner" src={p.banner} alt="" />}
         <div className="printOnly">
           <Logo p={p} />
@@ -1037,7 +1082,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
             {from} – {to} · {filter || 'All groups'}
           </p>
         </div>
-        <div className="row between">
+        <div className="row between trackerHeading">
           <div>
             <small className="row" title={role.description}>
               <RoleIcon color={role.color} />
