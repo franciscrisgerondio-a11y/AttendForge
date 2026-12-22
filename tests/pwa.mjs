@@ -1,3 +1,4 @@
+import { mobile, access } from './interaction.mjs'
 import { build } from 'esbuild'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
@@ -81,6 +82,10 @@ await once(srv, 'listening')
 const origin = 'http://127.0.0.1:' + srv.address().port
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
 try {
+  if (process.env.EXTENDED_UI) {
+    await mobile(origin, browser)
+    await access(origin, browser)
+  }
   const ctx = await browser.newContext()
   await ctx.route('**/*', (route) =>
     route
