@@ -62,6 +62,7 @@ button,
   font-weight: 570;
   font-size: 13px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   transition:
     border-color 0.14s,
     box-shadow 0.14s;
@@ -99,6 +100,17 @@ button.ghost {
 button.danger {
   color: #b72e36;
 }
+.Dark button.danger {
+  color: #ff9eac;
+}
+.Dark button.chosen:hover:not(:disabled) {
+  color: #e9efff;
+}
+.Dark input::placeholder,
+.Dark textarea::placeholder {
+  color: #b6c3d7;
+  opacity: 1;
+}
 svg {
   width: 18px;
   height: 18px;
@@ -114,6 +126,7 @@ textarea {
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;
+  max-width: 100%;
   line-height: 1.4;
 }
 textarea {
@@ -134,6 +147,7 @@ input[type='color'] {
   border: 1px solid var(--line);
 }
 input[type='range'] {
+  margin: 0;
   padding: 0;
 }
 input,
@@ -184,7 +198,13 @@ strong {
 }
 b,
 strong,
+h1,
+h2,
 h3,
+label,
+summary,
+.note,
+.toast,
 td,
 small,
 p {
@@ -252,6 +272,10 @@ legend {
 }
 dialog {
   width: min(94vw, 510px);
+  max-height: calc(100dvh - 28px);
+  overscroll-behavior: contain;
+  overflow: auto;
+  scroll-padding-top: 74px;
   border: none;
   border-radius: 18px;
   padding: 24px;
@@ -267,7 +291,20 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 .modalhead {
-  margin-bottom: 18px;
+  margin: -6px 0 14px;
+  padding: 6px 0;
+  background: var(--paper);
+  position: sticky;
+  top: -1px;
+  z-index: 5;
+}
+.modalhead button,
+.trackerHeading button,
+form.row button {
+  flex: none;
+}
+body:has(dialog[open], .studio.expanded) {
+  overflow: hidden;
 }
 .note,
 .toast {
@@ -326,7 +363,7 @@ dialog::backdrop {
 }
 .workspace {
   display: grid;
-  grid-template-columns: clamp(188px, 15.8vw, 242px) clamp(335px, 29vw, 438px) 1fr;
+  grid-template-columns: clamp(188px, 15.8vw, 242px) clamp(335px, 29vw, 438px) minmax(0, 1fr);
   height: calc(100dvh - 70px);
   overflow: hidden;
   background: white;
@@ -344,7 +381,7 @@ dialog::backdrop {
   background: #fafbfd;
   overflow: auto;
 }
-.steps > div {
+.steps > div:not(.navStrip) {
   padding: 0 11px;
 }
 .caps {
@@ -358,9 +395,72 @@ dialog::backdrop {
   line-height: 1.35;
   font-size: 15px;
 }
-.steps nav {
+.navStrip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.steps .navStrip {
   margin-top: 29px;
-  display: grid;
+}
+.navStrip nav {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.navStrip nav::-webkit-scrollbar {
+  display: none;
+}
+.navStrip nav button {
+  flex: none;
+}
+.navStrip .stripArrow {
+  flex: 0 0 36px;
+  padding: 6px;
+  border: 0;
+  min-height: 40px;
+  color: var(--ink);
+  background: transparent;
+}
+.navStrip:not([data-pages]) .stripArrow {
+  display: none;
+}
+.navStrip[data-pages] nav {
+  gap: 4px;
+  scroll-snap-type: x mandatory;
+}
+.navStrip[data-pages] nav button {
+  flex: none;
+  width: var(--slot);
+  scroll-snap-align: start;
+  justify-content: center;
+  padding-inline: 6px;
+  gap: 6px;
+}
+:is(.track, .steps) .navStrip[data-stacked] nav button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 3px;
+  font-size: 12px;
+  line-height: 1.35;
+  min-height: 52px;
+}
+.navStrip .stripArrow:disabled {
+  opacity: 0.28;
+}
+.navStrip .stripArrow:focus-visible {
+  outline-offset: -3px;
+}
+.navStrip[data-stacked]:not([data-pages]) nav {
+  justify-content: space-around;
+}
+.steps nav {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 .steps nav button {
@@ -444,6 +544,15 @@ dialog::backdrop {
   justify-content: space-between;
   text-align: left;
   padding: 13px;
+}
+.projectItem > button:not(.review) {
+  flex: none;
+  width: 42px;
+  min-height: 42px;
+  padding: 8px;
+}
+.projectItem .review {
+  flex: 1;
 }
 .review small {
   margin-top: 5px;
@@ -664,7 +773,9 @@ dialog::backdrop {
   color: var(--ink);
   container-type: inline-size;
 }
-.track.Dark {
+.track.Dark,
+.entry.Dark {
+  color-scheme: dark;
   --paper: #18263c;
   --page: #101a2c;
   --line: #394b65;
@@ -705,6 +816,10 @@ dialog::backdrop {
   width: 24px;
   height: 24px;
 }
+.track .navStrip {
+  flex: 1;
+  align-items: flex-start;
+}
 .track nav {
   display: flex;
   flex-direction: column;
@@ -727,6 +842,9 @@ dialog::backdrop {
   gap: var(--gap);
   max-width: 1750px;
   margin-inline: auto;
+}
+.trackerHeading > div {
+  min-width: 0;
 }
 .track main h1 {
   margin-top: 5px;
@@ -772,6 +890,7 @@ dialog::backdrop {
   margin-bottom: 12px;
 }
 .chip {
+  display: inline-block;
   border-radius: 20px;
   padding: 4px 9px;
   font-size: 12px;
@@ -821,6 +940,177 @@ dialog::backdrop {
 .chart > div:not(:last-child) b {
   opacity: 0.68;
 }
+.comparison {
+  max-height: calc(100dvh - 175px);
+  min-height: 100px;
+}
+.comparison table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.comparison th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.comparison :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 102px;
+  max-width: 155px;
+  background: var(--paper);
+  box-shadow: 1px 0 var(--line);
+}
+.comparison th:first-child {
+  z-index: 3;
+  background: var(--page);
+}
+.comparison th button {
+  white-space: normal;
+  min-width: 112px;
+  max-width: 160px;
+}
+.comparison button {
+  border-radius: min(9px, var(--btn));
+}
+.dataScroll {
+  container: records / inline-size;
+}
+.columnLabel {
+  display: none;
+}
+.columnLabel::before {
+  content: attr(data-label);
+}
+.dataScroll th {
+  position: relative;
+}
+.dataScroll .pagination {
+  margin-bottom: 12px;
+}
+.dataScroll .pagination span {
+  white-space: nowrap;
+}
+@media screen {
+  .dataScroll table {
+    width: max-content;
+    min-width: 100%;
+    table-layout: auto;
+  }
+  .dataScroll .actionsCell .row {
+    gap: 5px;
+  }
+  .dataScroll td {
+    max-width: 240px;
+  }
+  .dataScroll .actionsCell {
+    max-width: 340px;
+  }
+  .dataScroll td .chip {
+    max-width: 100%;
+  }
+  .dataScroll .actionsCell:empty {
+    padding: 0;
+  }
+  .track .pagination {
+    position: sticky;
+    left: 0;
+    width: 100%;
+  }
+  .track:not(.Top):not(.Bottom) aside {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+  .viewportinner .track:not(.Top):not(.Bottom) aside {
+    height: var(--pane-height);
+  }
+  .track:not(.Top):not(.Bottom) aside .navStrip {
+    flex-shrink: 0;
+    min-height: max-content;
+  }
+  @container records (max-width:540px) {
+    .dataScroll table,
+    .dataScroll tbody {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+    .dataScroll thead {
+      position: absolute;
+      left: 0;
+      top: 0;
+      clip-path: inset(50%);
+      height: 1px;
+      width: 1px;
+      overflow: hidden;
+    }
+    .dataScroll tbody {
+      display: grid;
+      gap: 10px;
+    }
+    .dataScroll tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 12px;
+      gap: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: min(12px, var(--curve));
+    }
+    .dataScroll td,
+    .Grid .dataScroll td,
+    .Executive .dataScroll td,
+    .Classic .dataScroll td {
+      display: block;
+      max-width: none;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      text-align: left;
+      line-height: 1.4;
+    }
+    .dataScroll .columnLabel {
+      display: block;
+      font-size: 11px;
+      font-weight: 560;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .dataScroll .actionsCell {
+      grid-column: 1/-1;
+      max-width: none;
+    }
+    .dataScroll .actionsCell:not(:empty) {
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+    .dataScroll .actionsCell:empty,
+    .dataScroll .actionsCell:has(> .row:empty) {
+      display: none;
+    }
+    .dataScroll .pagination {
+      gap: 5px;
+    }
+    .dataScroll .pagination button {
+      padding-inline: 8px;
+    }
+  }
+  @container (max-width:660px) {
+    .track:not(.Top):not(.Bottom) aside,
+    .viewportinner .track:not(.Top):not(.Bottom) aside {
+      position: static;
+      height: auto;
+      overflow: visible;
+      align-self: stretch;
+    }
+    .track:not(.Top):not(.Bottom) aside .navStrip {
+      min-height: 0;
+    }
+  }
+}
 .scroll {
   overflow: auto;
   max-width: 100%;
@@ -863,7 +1153,7 @@ th {
   background: #091629;
   border-radius: 16px;
 }
-.track .note {
+.track main > .note {
   position: sticky;
   top: 6px;
   z-index: 2;
@@ -897,19 +1187,80 @@ th {
 .pass .org {
   font-size: 12px;
 }
-.gate {
-  width: min(92vw, 470px);
-  margin: 12vh auto;
+.entry {
+  min-height: 100dvh;
+  padding: max(20px, 7vh) 14px;
+  background: var(--page);
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
+.viewportinner .entry {
+  min-height: 100%;
+}
+.entry .banner {
+  display: block;
+  border-radius: var(--curve);
+  margin-bottom: var(--gap);
+}
+.gate {
+  width: min(100%, 470px);
+  margin: 0 auto;
+  min-width: 0;
+}
+#root > .gate {
+  margin: 10vh auto;
+  width: min(92%, 470px);
+}
+.entry .gate {
+  box-shadow: 0 10px 34px #16274310;
+}
+.entry .gate h1,
+.entry .gate .org {
+  overflow-wrap: anywhere;
+}
+.entry .gate h1 {
+  font-size: clamp(21px, 5vw, 26px);
+}
+.entry .gate .card {
+  margin: 0;
+}
+.entry .between {
+  flex-wrap: wrap;
+}
+.entry .queuedScans {
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: var(--curve);
+}
+.entry .queuedScans summary {
+  margin: 0;
+}
+.entry .queuedScans div {
+  max-height: min(35dvh, 320px);
+  overflow: auto;
+  margin-top: 10px;
+}
+.entry .scanStatus {
+  position: sticky;
+  top: 6px;
+  z-index: 2;
+  font-weight: 560;
+}
+
+.entry video {
+  width: 100%;
+  max-height: 50dvh;
+}
+
 .banner {
   width: 100%;
   max-height: 200px;
   object-fit: cover;
 }
-.signin .gate {
-  margin-top: 8vh;
-}
-.google {
+
+.google,
+.google:hover:not(:disabled) {
+  background: white;
   border: 1px solid #747775;
   color: #1f1f1f;
   font-size: 14px;
@@ -935,6 +1286,9 @@ th {
 .track.Bottom {
   flex-direction: column;
 }
+.mobileBrand {
+  display: none;
+}
 .track.Bottom aside {
   order: 1;
   position: sticky;
@@ -949,6 +1303,21 @@ th {
   align-items: center;
   padding: 12px 18px;
   gap: 10px;
+}
+.track.Top .navStrip,
+.track.Bottom .navStrip {
+  align-items: center;
+}
+.track.Top .org,
+.track.Bottom .org {
+  max-width: min(29%, 320px);
+}
+.track.Top nav button,
+.track.Bottom nav button {
+  white-space: nowrap;
+}
+.track .navStrip[data-pages] nav button {
+  justify-content: center;
 }
 .track.Top nav,
 .track.Bottom nav {
@@ -994,16 +1363,19 @@ th {
 .Classic .card {
   border-radius: 2px;
 }
-.Event main > div:first-child {
+.Event main > .trackerHeading {
   background: var(--accent);
   padding: 24px;
   border-radius: var(--curve);
   color: white;
 }
-.Event main > div:first-child small {
+.Event main > .trackerHeading small {
   color: white;
 }
-.Event main > div:first-child button {
+.Event main > .trackerHeading svg {
+  color: inherit;
+}
+.Event main > .trackerHeading button {
   color: var(--ink);
 }
 .Campus aside {
@@ -1014,7 +1386,7 @@ th {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .track aside {
-    max-width: 160px;
+    max-width: 172px;
   }
   .track.Top aside,
   .track.Bottom aside {
@@ -1036,9 +1408,12 @@ th {
     justify-content: space-between;
     align-items: center;
   }
-  .track aside nav {
+  .track .navStrip {
     flex: 0 0 100%;
     order: 2;
+    align-items: center;
+  }
+  .track aside nav {
     flex-direction: row;
     overflow: auto;
   }
@@ -1051,15 +1426,114 @@ th {
   .track .card {
     padding: 12px;
   }
-  .track .org {
-    max-width: 60%;
+  .track .org,
+  .track.Top .org,
+  .track.Bottom .org {
+    max-width: calc(100% - 132px);
   }
+  .track aside > button {
+    padding: 8px;
+    gap: 6px;
+  }
+  .track.Compact .org strong {
+    display: block;
+  }
+  .track.Compact nav button {
+    flex-direction: row;
+  }
+  .track.Bottom aside {
+    position: sticky;
+    bottom: 0;
+    border-top: 1px solid var(--line);
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .track .navStrip nav button {
+    min-height: 42px;
+  }
+  .track .navStrip nav {
+    gap: 4px;
+  }
+  .track.Bottom aside .org {
+    display: none;
+  }
+  .track.Bottom main .mobileBrand {
+    display: flex;
+  }
+  .track.Bottom main .mobileBrand .org {
+    max-width: 100%;
+  }
+  .track.Bottom aside .navStrip {
+    flex: 1;
+    order: 0;
+  }
+  .track.Bottom aside > button {
+    flex: none;
+    font-size: 0;
+    gap: 0;
+    width: 40px;
+    height: 40px;
+  }
+  .track .trackerHeading > div {
+    min-width: 0;
+  }
+  .track .trackerHeading {
+    gap: 8px;
+  }
+  .track .trackerHeading h1 {
+    font-size: 23px;
+  }
+  .track .trackerHeading small {
+    line-height: 1.4;
+  }
+  .track .org strong {
+    overflow-wrap: anywhere;
+  }
+  .track .card.stack form.row {
+    flex-wrap: wrap;
+  }
+  .track .card.stack form.row input {
+    flex: 1 1 175px;
+  }
+  .track .card.stack form.row button {
+    flex: 1 0 auto;
+  }
+  .track .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .track .card.stack {
+    gap: min(16px, var(--gap));
+  }
+  .track .filters .field:first-child,
+  .track .filters .field:nth-child(2) {
+    min-width: min(155px, 100%);
+  }
+  .track .filters .field:first-child input,
+  .track .filters .field:nth-child(2) input {
+    padding: 8px 5px;
+  }
+  .track .filters .field:last-child {
+    flex: 1 0 100%;
+  }
+  .track .org strong {
+    min-width: 0;
+    font-size: 14px;
+  }
+  .track .chart {
+    gap: 6px;
+  }
+  .track .chart > div {
+    min-width: 40px;
+  }
+  .track .chart small {
+    font-size: 11px;
+  }
+
   .track .stats strong {
     font-size: 23px;
   }
 }
 @media (max-width: 660px) {
-  .track {
+  #root > .track {
     flex-direction: column;
   }
   .status,
@@ -1109,23 +1583,27 @@ th {
 @media (max-width: 1130px) {
   .workspace {
     grid-template-columns: 330px 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .steps {
     grid-column: 1/-1;
     padding: 8px;
-    overflow-x: auto;
+    overflow: hidden;
   }
-  .steps > div {
+  .steps .navStrip {
+    margin: 0;
+    width: 100%;
+  }
+  .steps > div:not(.navStrip) {
     display: none;
   }
   .steps nav {
-    display: flex;
+    flex-direction: row;
     margin: 0;
   }
   .steps nav button {
     white-space: nowrap;
-    min-height: 36px;
+    min-height: 40px;
   }
   .status {
     display: none;
@@ -1144,7 +1622,7 @@ th {
     flex: none;
   }
   .wizard {
-    min-height: 550px;
+    min-height: min(550px, calc(100dvh - 120px));
   }
   .studio {
     height: 740px;
@@ -1154,6 +1632,7 @@ th {
   }
   .wizard footer {
     position: sticky;
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
     bottom: 0;
     background: white;
     z-index: 3;
@@ -1163,6 +1642,9 @@ th {
   }
   .stage {
     padding: 6px;
+  }
+  html {
+    scroll-padding-block: 72px 78px;
   }
   .top {
     position: sticky;
@@ -1232,7 +1714,7 @@ th {
 }
 
 .studiobar > .row {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .studiobar select {
   width: 132px;
@@ -1479,5 +1961,193 @@ summary {
   button:focus-visible,
   :focus-visible {
     outline: 3px solid Highlight !important;
+  }
+}
+
+@media screen and (max-width: 520px) {
+  .top .row {
+    flex-shrink: 0;
+  }
+  .top .row:first-child {
+    flex: 1;
+  }
+  .top .ghost {
+    min-width: 34px;
+  }
+  .top .row:first-child b {
+    overflow-wrap: normal;
+  }
+  .top button {
+    min-height: 40px;
+  }
+  .top button.primary {
+    gap: 5px;
+  }
+  .studiobar > .row {
+    justify-content: space-between;
+    flex: 1 0 100%;
+  }
+  .studiobar select {
+    width: auto;
+    flex: 1 1 90px;
+    max-width: none;
+  }
+  .studiobar {
+    padding: 8px 10px;
+    gap: 7px;
+  }
+  .studiobar strong {
+    font-size: 12px;
+    padding-left: 4px;
+  }
+  .device button,
+  .studiobar button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .legend {
+    gap: 4px;
+  }
+  .legend small {
+    flex: 1;
+  }
+  .legend button {
+    padding-inline: 6px;
+  }
+  .expanded .legend {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .expanded .studiobar {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  dialog,
+  dialog.wide {
+    padding: 16px;
+    max-width: calc(100% - 16px);
+    width: calc(100% - 20px);
+  }
+  .modalhead {
+    top: -16px;
+    padding-block: 10px;
+    margin: -16px 0 14px;
+  }
+  .cards {
+    justify-content: center;
+  }
+  .pair:has(input[type='time'], input[type='date']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settingsList .pair,
+  .cardDesigner .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .days {
+    flex-wrap: wrap;
+  }
+  .entry {
+    padding-block: 22px;
+  }
+  .gate.card,
+  .entry .card {
+    padding: 16px;
+  }
+  .gate .row:has(input) {
+    flex-wrap: wrap;
+  }
+  .gate .row:has(input) input:not([type='checkbox']) {
+    flex: 1 1 170px;
+  }
+  .gate .row:has(input) button {
+    flex: 1 0 auto;
+  }
+  .toast {
+    inset: auto 12px 80px;
+    max-width: none;
+    pointer-events: none;
+  }
+}
+@media screen and (max-height: 500px) {
+  .studio.expanded .legend,
+  .studio.expanded .studiobar > strong {
+    display: none;
+  }
+  .studio.expanded .studiobar {
+    padding: 4px 12px;
+    justify-content: flex-end;
+  }
+  .studio.expanded .stage {
+    padding: 0;
+  }
+  .top {
+    height: 50px;
+  }
+  .workspace {
+    height: calc(100dvh - 50px);
+  }
+  .wizard footer {
+    padding-block: 6px;
+  }
+  .track.Bottom aside {
+    padding-block: 5px;
+  }
+  .track main > .note,
+  .entry .scanStatus {
+    position: static;
+  }
+  .comparison {
+    max-height: calc(100dvh - 144px);
+  }
+  .entry {
+    padding-block: 14px;
+  }
+}
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='color'], [type='range']),
+  select,
+  textarea,
+  .filters input,
+  .filters select,
+  .studiobar select {
+    font-size: 16px;
+  }
+  button:not(.swatch),
+  .btn,
+  .toggle,
+  .navStrip .stripArrow {
+    min-height: 42px;
+  }
+  .field input:not([type='checkbox'], [type='color']),
+  .field select {
+    min-height: 44px;
+  }
+  .days button {
+    min-height: 38px;
+  }
+}
+@media print {
+  .track,
+  .track.Dark {
+    --ink: #000;
+    --muted: #343434;
+    --page: white;
+    --paper: white;
+    --line: #ccc;
+    color-scheme: light;
+  }
+  .track .dataScroll {
+    container-type: normal;
+  }
+  .track .actionsCell,
+  .track .dataScroll th:has(.visuallyHidden),
+  .track.Bottom main .mobileBrand {
+    display: none;
+  }
+  .track .dataScroll tr {
+    break-inside: avoid;
+  }
+  .track .trackerHeading,
+  .track .trackerHeading small {
+    color: black !important;
+    background: white !important;
   }
 }
