@@ -1,10 +1,10 @@
-import { tick, migrate, getValue, recoveryTarget } from './operations.js'
+import { tick, migrate, getValue, putValue, recoveryTarget } from './operations.js'
 import { quota } from '../src/policy.js'
 import { digest } from '../src/model.js'
 import { DurableObject } from 'cloudflare:workers'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { run, schema } from './engine.js'
-import { maintenance } from './maintenance.js'
+import { maintenance, anonymousStatus } from './maintenance.js'
 const jwks = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
 )
@@ -143,6 +143,18 @@ export class Tracker extends DurableObject {
       at - 90 * 86400000,
     )
   }
+  lastAttempt(kind) {
+    return this.q('SELECT max(t) AS t FROM monitor WHERE kind=?', kind)[0]?.t || 0
+  }
+  complete(at, alerts) {
+    const before = getValue(this.q, 'heartbeat')
+    if (!before || before.at <= at) putValue(this.q, 'heartbeat', { at, alerts: [...new Set(alerts)] })
+  }
+  healthCheck() {
+    const answer = anonymousStatus(this.config(), getValue(this.q, 'heartbeat'), Date.now())
+    this.count()
+    return answer
+  }
   latest(kind) {
     return (
       this.q("SELECT t FROM monitor WHERE kind=? AND status='OK' ORDER BY rowid DESC LIMIT 1", kind)[0]
@@ -161,6 +173,19 @@ export default {
         'X-Content-Type-Options': 'nosniff',
       }
     const fail = (error, status = 403) => Response.json({ error }, { status, headers })
+    if (req.method === 'GET' && new URL(req.url).pathname === '/status') {
+      const privateHeaders = {
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      }
+      if (!env.STATUS_KEY || req.headers.get('Authorization') !== 'Bearer ' + env.STATUS_KEY)
+        return new Response(null, { status: 404, headers: privateHeaders })
+      try {
+        return Response.json(await object(env).healthCheck(), { headers: privateHeaders })
+      } catch {
+        return new Response(null, { status: 503, headers: privateHeaders })
+      }
+    }
     if (req.headers.get('Origin') !== origin || new URL(req.url).pathname != '/api')
       return fail('Invalid origin')
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers })
@@ -238,7 +263,14 @@ export default {
         } catch {
           alerts.push('Scheduled database work')
         }
-        if (env.CLIENT_ID) await maintenance(env, db, event.scheduledTime, fetch, alerts)
+        if (env.CLIENT_ID) {
+          try {
+            alerts = await maintenance(env, db, event.scheduledTime, fetch, alerts)
+          } catch {
+            alerts.push('Maintenance')
+          }
+        }
+        await db.complete(event.scheduledTime, alerts)
       })(),
     )
   },
