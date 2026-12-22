@@ -1,15 +1,18 @@
-# AttendForge 0.2.0
+# AttendForge 0.3.0
 
 Design your attendance tracker offline, try it with a sample roster and export a private deployment package. This release candidate targets Firebase Spark and Cloudflare Workers Free. The builder, preview and package generation work without a network. Publishing, Google sign-in, synchronization and cloud maintenance require internet access.
 
+**Updating an earlier tracker?** The local Cloudflare runtime rejected the redirect setting used in scheduled checks in 0.2. This could prevent hosting and Google checks. Version 0.3 uses a supported setting and still rejects redirects. Back up the tracker, import your saved project, regenerate the package and follow **Updates and rollback** in the new START-HERE.html. Replacing only the builder leaves the old Worker running.
+
 ## Start here
 
-1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.2.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
+1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.3.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
 2. Enter the school, time zone and main administrator’s Google email. Set the attendance type and groups. Expand the schedule, scoring and student field panels as needed.
 3. Edit staff permissions before export. Compare roles and preview each role. Upload a logo and banner, choose a layout and design the cards. Use a fictional roster for the first installation.
 4. Choose **Save project** to keep an editable copy. **Review & export → Generate tracker ZIP** produces your school's site, Worker, configuration, deployment assistant, source, import template and checksums. Keep this package private.
 5. Extract the generated ZIP. Open **START-HERE.html**. Set up the two free services, run **Check-Windows.cmd** and then **Deploy-Windows.cmd**. On macOS or Linux run `node setup.mjs --check` and then `node setup.mjs` with Node 24. Publish only from a trusted machine and approved accounts.
-6. The owner signs in and enters the one-use activation code. Follow **docs/VERIFICATION.md** before handling real student data.
+6. The owner signs in and enters the one-use activation code. Verify the published release with **Verify-Windows.cmd** or **node setup.mjs --verify** and check **Health** after the first scheduled run.
+7. Set up independent email alerts using **START-HERE.html**. Complete **docs/VERIFICATION.md** with fictional records before handling real student data.
 
 ### Try it now
 
@@ -34,7 +37,9 @@ The free deployment uses the persistent Firebase Hosting live channel, Firebase 
 
 The maintenance option schedules hosting checks, daily discovery and a consented Google identity test every 14, 30 or 60 days. The dedicated Google account is denied tracker access. A private webhook can receive failure alerts. The owner has no recurring login job. Revoked consent, disabled accounts, service changes, exhausted quotas or a stopped scheduler can still need intervention.
 
-Use **Projects → Updates & recovery** to view up to five exported drafts on this device. Import the last private project to upgrade from 0.1. Keep the same IDs, cloud accounts and Worker. Live roles and ownership are stored in the database. Save an encrypted backup before upgrading. Follow **docs/START-HERE.html** for rollback and recovery. Browser data can be cleared or isolated by path or profile. Keep the editable file and backups separately.
+The first eligible scheduled run catches up overdue checks. A failed Google check has a six-hour retry interval. Independent email alerts use a private Google Apps Script with a separate key limited to anonymous service status. Keep this script private. The monitor relies on Google and its own trigger. Monitor installation and live testing require authorized accounts.
+
+Use **Projects → Updates & recovery** to view up to five exported drafts on this device. Import the last private project to upgrade from 0.1 or 0.2. Keep the same IDs, cloud accounts and Worker. Live roles and ownership are stored in the database. Save an encrypted backup before upgrading. Follow **docs/START-HERE.html** for rollback and recovery. Browser data can be cleared or isolated by path or profile. Keep the editable file and backups separately.
 
 ## Build and test
 
@@ -47,7 +52,9 @@ npm run qa
 npm audit
 ```
 
-The QA script builds the offline file, runs the Node tests, exports a fictional tracker in Chromium, verifies its deployment files, runs a local Worker and exercises the offline PWA. Set WRANGLER to the absolute path of a local Wrangler executable to include its offline deployment dry run. Set ENGINE to firefox or webkit for additional runs of `npm run test:browser`. AF_ZIP overrides the sample output path. CHROME can select a Chromium executable. Test data and test keys stay local.
+The QA script builds the offline file, runs the Node tests, exports a fictional tracker in Chromium, verifies its deployment files, runs a local Worker, records 2,400 scans across 24 clients, restores an encrypted backup in isolated storage and exercises the offline PWA. Set WRANGLER to the absolute path of a local Wrangler executable to include its offline deployment dry run. Set ENGINE to firefox or webkit for additional runs of `npm run test:browser`. AF_ZIP overrides the sample output path. CHROME can select a Chromium executable. Test data and test keys stay local.
+
+For mobile, keyboard and theme checks set EXTENDED_UI=1. Also set PDF_CHECKS=1 with Python 3 and PyMuPDF installed to check report rows and decode QR cards from rendered PDFs. Use these settings with the Chromium PWA test and install the WebKit browser. The tests use synthetic identities and stub third-party responses. No email or live service is needed.
 
 The full release includes Windows launcher sources. From a Linux cross-build environment with MinGW-w64, windres and NSIS 3.11 installed, run `sh windows/build.sh` after the web build. The optional Tauri wrapper and its separate manual workflow are source-only alternatives. The included setup uses the native Windows launcher. Windows tooling is in the full release ZIP.
 
@@ -63,4 +70,6 @@ The full release includes Windows launcher sources. From a Linux cross-build env
 | cloud/engine.js, cloud/operations.js                | Authorization, enrollment, sessions, migrations and backup transactions |
 | cloud/worker.js, cloud/maintenance.js               | Authentication, storage, usage, recurring jobs and alerts               |
 | cloud/setup.mjs, cloud/sw.js                        | Publishing, OAuth consent, update assistance and offline shell          |
+| cloud/monitor.gs                                    | Private external uptime checks and recovery mail                        |
+| src/sync.js                                         | Checkpointing and safe replay of offline scans                          |
 | tests, docs                                         | Verification and operator guidance                                      |
