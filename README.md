@@ -1,12 +1,18 @@
-# AttendForge 0.3.0
+# AttendForge 0.3.1
 
 Design your attendance tracker offline, try it with a sample roster and export a private deployment package. This release candidate targets Firebase Spark and Cloudflare Workers Free. The builder, preview and package generation work without a network. Publishing, Google sign-in, synchronization and cloud maintenance require internet access.
 
 **Updating an earlier tracker?** The local Cloudflare runtime rejected the redirect setting used in scheduled checks in 0.2. This could prevent hosting and Google checks. Version 0.3 uses a supported setting and still rejects redirects. Back up the tracker, import your saved project, regenerate the package and follow **Updates and rollback** in the new START-HERE.html. Replacing only the builder leaves the old Worker running.
 
+## Interface update in 0.3.1
+
+The builder adapts its preview to the screen until you choose a device. On phones and tablets use the arrows beside navigation or swipe across the tabs. A selected page stays visible after rotation. Small screens show labeled records and actions together. The permission comparison keeps its first column visible. Press Escape to leave the expanded preview. The sign-in and offline screens use your theme.
+
+Existing trackers need a regenerated package to receive UI fixes. Save a backup, import the school's private project and follow the update section in the generated START-HERE.html. Existing installation IDs and permissions stay in use.
+
 ## Start here
 
-1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.3.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
+1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.3.1.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
 2. Enter the school, time zone and main administrator’s Google email. Set the attendance type and groups. Expand the schedule, scoring and student field panels as needed.
 3. Edit staff permissions before export. Compare roles and preview each role. Upload a logo and banner, choose a layout and design the cards. Use a fictional roster for the first installation.
 4. Choose **Save project** to keep an editable copy. **Review & export → Generate tracker ZIP** produces your school's site, Worker, configuration, deployment assistant, source, import template and checksums. Keep this package private.
@@ -55,6 +61,8 @@ npm audit
 The QA script builds the offline file, runs the Node tests, exports a fictional tracker in Chromium, verifies its deployment files, runs a local Worker, records 2,400 scans across 24 clients, restores an encrypted backup in isolated storage and exercises the offline PWA. Set WRANGLER to the absolute path of a local Wrangler executable to include its offline deployment dry run. Set ENGINE to firefox or webkit for additional runs of `npm run test:browser`. AF_ZIP overrides the sample output path. CHROME can select a Chromium executable. Test data and test keys stay local.
 
 For mobile, keyboard and theme checks set EXTENDED_UI=1. Also set PDF_CHECKS=1 with Python 3 and PyMuPDF installed to check report rows and decode QR cards from rendered PDFs. Use these settings with the Chromium PWA test and install the WebKit browser. The tests use synthetic identities and stub third-party responses. No email or live service is needed.
+
+After the ordinary QA run, use **npm run test:ui -- chromium**, **npm run test:ui -- firefox** and **npm run test:ui -- webkit** to repeat the screen checks. They use the most recent sample ZIP, with the same AF_ZIP value if overridden. The tests inspect text and controls within each layout and exercise keyboard and paging behavior. The physical device and assistive technology checklist remains in docs/VERIFICATION.md.
 
 The full release includes Windows launcher sources. From a Linux cross-build environment with MinGW-w64, windres and NSIS 3.11 installed, run `sh windows/build.sh` after the web build. The optional Tauri wrapper and its separate manual workflow are source-only alternatives. The included setup uses the native Windows launcher. Windows tooling is in the full release ZIP.
 
