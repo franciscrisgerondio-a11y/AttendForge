@@ -1,5 +1,8 @@
+import { Studio } from './studio.jsx'
+import { defaultStudio, byId } from './themes.js'
+import { checkTheme, compile } from './theme-engine.js'
 import { defaults, verifyPolicy, estimateUsage } from './policy.js'
-import { PolicyEditor, CardDesigner } from './design.jsx'
+import { PolicyEditor } from './design.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -42,10 +45,10 @@ import {
   LockKeyhole,
 } from 'lucide-react'
 import { get, set as put, del, entries } from 'idb-keyval'
-import { initial, types, layouts, colors, validate, themeRatio, validRoles, id, check } from './model.js'
+import { initial, types, validate, validRoles, id, check } from './model.js'
 import { Roles, Navigation, Modal, Field, Toggle, Mark, save } from './ui.jsx'
-import { Tracker, Logo, brandStyle } from './tracker.jsx'
-import { projectZip, processImage } from './generate.js'
+import { Tracker } from './tracker.jsx'
+import { projectZip } from './generate.js'
 import { simulate } from './preview.js'
 const steps = [
   ['Project setup', PanelsTopLeft, 'Name your tracker and choose who owns it.'],
@@ -55,25 +58,10 @@ const steps = [
   ['Maintenance', Activity, 'Run scheduled checks even when no one visits.'],
   ['Review & export', PackageCheck, 'Check your settings and generate the deployment files.'],
 ]
-const styles = {
-  density: ['Medium', 'Small', 'Large'],
-  inputStyle: ['Box', 'Underlined', 'Filled'],
-  feedback: ['Quiet', 'Vibrate', 'Sound'],
-  buttons: ['Solid', 'Outline', 'Soft', 'Elevated'],
-  shape: ['Rounded', 'Square', 'Pill'],
-  nav: ['Automatic', 'Side', 'Top', 'Bottom', 'Compact'],
-  border: ['Thin', 'Bold', 'None'],
-  shadow: ['Subtle', 'Strong', 'None'],
-  font: ['Inter', 'System', 'Serif'],
-  table: ['Striped', 'Plain', 'Grid'],
-  spacing: ['Comfortable', 'Compact', 'Spacious'],
-  mode: ['Light', 'Dark'],
-}
-const themes = ['card', 'brand', 'logo', 'banner', 'layout', 'radius', 'motion', ...Object.keys(styles)]
 const historyKey = (id) => 'attendforge/history/' + id
 const pkey = 'attendforge/draft/'
 const defaultTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-function Config({ p, set, step, preview, notify, exportZip, busy }) {
+function Config({ history, p, set, step, preview, notify, exportZip, busy }) {
   const estimate = estimateUsage(p)
   const f = (key, label, options, extra = {}) => (
     <Field
@@ -182,117 +170,7 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
       </>
     )
   if (step === 2) return <Roles p={p} set={set} preview={preview} />
-  if (step === 3)
-    return (
-      <>
-        <div className="pair">
-          {['logo', 'banner'].map((k) => (
-            <div key={k} className="stack slim">
-              <label className="upload">
-                {p[k] ? <img alt={k} src={p[k]} /> : <ImagePlus />}
-                {k === 'logo' ? 'Upload logo' : 'Login banner'}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  hidden
-                  onChange={async (e) => {
-                    try {
-                      const img = await processImage(e.target.files[0], k === 'banner')
-                      set({ [k]: img.data, ...(k === 'logo' && img.brand ? { brand: img.brand } : {}) })
-                    } catch (e) {
-                      notify(e.message)
-                    }
-                  }}
-                />
-              </label>
-              {p[k] && <button onClick={() => set({ [k]: '' })}>Remove</button>}
-            </div>
-          ))}
-        </div>
-        <small>PNG, JPG or WebP · up to 5 MB. A logo can supply your primary color.</small>
-        <div className="row wrap">
-          {colors.map((c) => (
-            <button
-              key={c}
-              aria-label={'Use ' + c}
-              aria-pressed={p.brand === c}
-              className="swatch"
-              style={{ background: c }}
-              onClick={() => set({ brand: c })}
-            >
-              {p.brand === c && <Check />}
-            </button>
-          ))}
-          <input
-            type="color"
-            aria-label="Custom brand color"
-            value={p.brand}
-            onChange={(e) => set({ brand: e.target.value })}
-          />
-        </div>
-        <small>
-          White text contrast {themeRatio(p.brand).toFixed(2)} to 1 ·{' '}
-          {themeRatio(p.brand) >= 4.5 ? 'Pass' : 'Choose a darker shade'}
-        </small>
-        <h3>Layout templates</h3>
-        <div className="pair">
-          {layouts.map((x, i) => (
-            <button
-              key={x}
-              aria-pressed={p.layout === x}
-              className={'layoutbtn ' + (x === p.layout ? 'chosen' : '')}
-              onClick={() => set({ layout: x, nav: 'Automatic' })}
-            >
-              <span className={'skeleton sk' + i}>
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-              {x}
-            </button>
-          ))}
-        </div>
-        <h3>Component styles</h3>
-        {t('motion', 'Enable interface transitions')}
-        <CardDesigner p={p} set={set} />
-        <div className="pair">
-          {Object.entries(styles).map(([k, v]) => (
-            <div key={k}>
-              {f(k, k === 'inputStyle' ? 'Input style' : k[0].toUpperCase() + k.slice(1), v)}
-            </div>
-          ))}
-        </div>
-        {f('radius', 'Card radius · ' + p.radius + ' px', null, { type: 'range', min: 0, max: 26 })}
-        <div className="row wrap">
-          <button
-            onClick={() =>
-              save('Theme.json', JSON.stringify(Object.fromEntries(themes.map((k) => [k, p[k]]))))
-            }
-          >
-            Save theme
-          </button>
-          <label className="btn">
-            Load theme
-            <input
-              type="file"
-              hidden
-              accept=".json"
-              onChange={async (e) => {
-                try {
-                  let theme = { ...defaults(), ...JSON.parse(await e.target.files[0].text()) }
-                  checkTheme(theme)
-                  verifyPolicy({ ...initial(), card: theme.card })
-                  set(Object.fromEntries(themes.map((k) => [k, theme[k]])))
-                } catch (e) {
-                  notify(e.message)
-                }
-              }}
-            />
-          </label>
-        </div>
-      </>
-    )
+  if (step === 3) return <Studio {...{ p, set, notify, Sample, history }} />
   if (step === 4)
     return (
       <>
@@ -408,7 +286,10 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
           p.roles.length + ' staff roles',
           p.roles.filter((r) => r.enabled).length + ' enabled · 1 protected owner',
         ],
-        [p.layout, p.buttons + ' buttons · ' + p.nav + ' navigation'],
+        [
+          p.layout + ' · ' + (byId(p.studio.id)?.name || 'Original'),
+          p.buttons + ' buttons · ' + p.nav + ' navigation',
+        ],
         ['Maintenance', p.maintenance ? 'Consent required at setup' : 'Off'],
       ].map(([k, v], i) => (
         <button className="review" key={i} onClick={() => set({ step: i })}>
@@ -430,17 +311,6 @@ function Config({ p, set, step, preview, notify, exportZip, busy }) {
       </small>
     </>
   )
-}
-function checkTheme(p) {
-  check(
-    layouts.includes(p.layout) &&
-      Object.entries(styles).every(([k, v]) => v.includes(p[k])) &&
-      Number.isFinite(+p.radius) &&
-      /^#[0-9a-f]{6}$/i.test(p.brand),
-    'Invalid theme settings.',
-  )
-  for (let k of ['logo', 'banner'])
-    check(!p[k] || /^data:image\/(png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(p[k]), 'Invalid image')
 }
 function Sample({ p, device, rid, exit, large }) {
   const [api, A] = useState(null),
@@ -538,7 +408,7 @@ function Sample({ p, device, rid, exit, large }) {
         }}
       >
         {api ? (
-          <Tracker p={p} preview api={api} logout={exit} />
+          <Tracker p={{ ...p, appearance: compile(p) }} preview api={api} logout={exit} />
         ) : (
           <p>{err || 'Preparing sample data…'}</p>
         )}
@@ -548,7 +418,8 @@ function Sample({ p, device, rid, exit, large }) {
 }
 const autoDevice = () => (window.innerWidth <= 540 ? 2 : window.innerWidth <= 1130 ? 1 : 0)
 function App() {
-  const [p, U] = useState(initial),
+  const edits = useRef({ past: [], future: [] })
+  const [p, U] = useState(() => ({ ...initial(), studio: defaultStudio() })),
     [step, S] = useState(0),
     [device, D] = useState(autoDevice),
     [rid, V] = useState('owner'),
@@ -599,7 +470,11 @@ function App() {
     get('last')
       .then((k) => (k ? get(k) : null))
       .then((x) => {
-        if (x?.data) U({ ...defaults(), ...x.data })
+        if (x?.data) {
+          const draft = { ...defaults(), studio: defaultStudio(), ...x.data }
+          checkTheme(draft)
+          U(draft)
+        }
       })
       .catch(() => W('Save project to keep changes'))
       .finally(() => R(true))
@@ -648,7 +523,8 @@ function App() {
     }
   }
   function load(v) {
-    U({ ...defaults(), ...v })
+    edits.current = { past: [], future: [] }
+    U({ ...defaults(), studio: defaultStudio(), ...v })
     S(0)
     V('owner')
     J(null)
@@ -767,7 +643,18 @@ function App() {
             <h1>{steps[step][0]}</h1>
             <p>{steps[step][2]}</p>
             <div className="stack">
-              <Config {...{ p, set: update, preview, step, notify, busy, exportZip: generate }} />
+              <Config
+                {...{
+                  history: edits.current,
+                  p,
+                  set: update,
+                  preview,
+                  step,
+                  notify,
+                  busy,
+                  exportZip: generate,
+                }}
+              />
             </div>
           </div>
           <footer className="row between">
@@ -848,8 +735,12 @@ function App() {
                   hidden
                   onChange={async (e) => {
                     try {
-                      check(e.target.files[0].size < 4000000, 'Project too large')
-                      const data = { ...defaults(), ...JSON.parse(await e.target.files[0].text()) }
+                      check(e.target.files[0].size < 8000000, 'Project too large')
+                      const data = {
+                        ...defaults(),
+                        studio: defaultStudio(),
+                        ...JSON.parse(await e.target.files[0].text()),
+                      }
                       check(
                         data.version === 1 &&
                           typeof data.id === 'string' &&
@@ -890,7 +781,7 @@ function App() {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 0.3.1</summary>
+              <summary>Updates & recovery · 0.6.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
