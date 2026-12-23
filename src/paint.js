@@ -1,3 +1,4 @@
+import { artwork } from './motifs.js'
 // Construct each surface from fixed paints and checked colors. No imported CSS or scripts.
 const svg = (w, h, body) =>
   'url("data:image/svg+xml,' +
@@ -319,6 +320,21 @@ export function paint(p, d, c) {
   const [fg, face, borderRule, bs] = faces[p.buttons] || ['white', a]
   const cover = texture(d.background, a, b, paper, ink)
   const title = family[p.font]
+  const drawing = artwork(id === 'original' ? 'flat2' : id, p1, b, ink, paper)
+  const rail = [
+    'flat',
+    'tactile',
+    'swiss',
+    'material',
+    'maximal',
+    'aero',
+    'riso',
+    'future',
+    'pixel',
+    'bauhaus',
+    'pop',
+  ].includes(id)
+  const bgPower = d.intensity / 100
   const vars = {
     '--accent': a,
     '--af-link': p1,
@@ -331,7 +347,14 @@ export function paint(p, d, c) {
     '--af-b': b,
     '--af-edge': edge,
     '--af-bg': cover,
-    '--af-mix': String(d.intensity / 100),
+    '--af-mix': String(bgPower),
+    '--af-art': drawing ? svg(216, 68, drawing) : 'none',
+    '--af-rail': rail ? a : paper,
+    '--af-rail-text': rail ? '#ffffff' : muted,
+    '--af-current': rail ? '#ffffff' : a,
+    '--af-current-text': rail ? a : '#ffffff',
+    '--af-companion': p2,
+
     '--af-shadow': shadow[p.shadow],
     '--shadow': shadow[p.shadow],
     '--af-face': face,
@@ -351,7 +374,7 @@ export function paint(p, d, c) {
     '--af-fill': d.opacity + '%',
     '--af-bars':
       d.chart === 'Gradient'
-        ? grad
+        ? 'linear-gradient(140deg,' + p1 + ',' + high + ')'
         : d.chart === 'Striped'
           ? 'repeating-linear-gradient(45deg,' + p1 + ' 0 4px,' + high + ' 4px 7px)'
           : p1,
@@ -362,6 +385,7 @@ export function paint(p, d, c) {
   }
   const attrs = {
     'data-skin': id,
+    'data-script': p.font,
     'data-bg': d.background,
     'data-icons': d.icons,
     'data-navlabel': d.navIcons,
