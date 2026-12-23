@@ -67,7 +67,7 @@ export function Toggle({ value, onChange, children, disabled }) {
 }
 // The setup steps and tracker share an overflow-aware navigation strip.
 // Offset measurements stay in layout pixels even inside a scaled preview.
-export function Navigation({ label, selected, children }) {
+export function Navigation({ label, selected, children, layout }) {
   const bar = useRef(null)
   const [edges, setEdges] = useState(0)
   const scroll = (list, delta) => {
@@ -123,7 +123,7 @@ export function Navigation({ label, selected, children }) {
       ro.disconnect()
       el.removeEventListener('scroll', update)
     }
-  }, [selected, React.Children.count(children), label])
+  }, [selected, React.Children.count(children), label, layout])
   return (
     <div className="navStrip">
       <button
