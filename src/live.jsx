@@ -14,11 +14,32 @@ import {
 import { Tracker, Logo, Entry } from './tracker.jsx'
 import { Offline } from './scanner.jsx'
 const root = createRoot(document.querySelector('#root'))
+let branding
 async function start() {
-  const [p, service] = await Promise.all(
-    ['school', 'service'].map((k) => fetch('./' + k + '.json').then((r) => r.json())),
+  const readConfig = async (name) => {
+    const r = await fetch('./' + name + '.json', { signal: AbortSignal.timeout(18000) })
+    if (!r.ok) throw Error('Configuration unavailable')
+    return r.json()
+  }
+  // A failed service request can finish before the larger branding response.
+  // Consume its rejection now, then display a single settled error screen.
+  const serviceRequest = readConfig('service').catch(() => null)
+  const p = await readConfig('school')
+  if (!p || typeof p.title !== 'string' || typeof p.school !== 'string')
+    throw Error('Invalid school file')
+  branding = p
+  root.render(
+    <Entry p={p} screen="Loading">
+      <div className="card stack">
+        <Logo p={p} />
+        <p role="status">Loading tracker…</p>
+      </div>
+    </Entry>,
   )
+  const service = await serviceRequest
+  if (!service?.authDomain) throw Error('Service unavailable')
   document.title = p.title
+  document.documentElement.style.setProperty('--accent', p.brand)
   if (location.hostname !== service.authDomain) {
     location.replace('https://' + service.authDomain + '/' + location.hash)
     return
@@ -70,13 +91,13 @@ async function start() {
     }
     if (offline)
       return (
-        <Entry p={p}>
+        <Entry p={p} screen="Offline scanner">
           <Offline p={p} api={api} uid={user?.uid} close={() => L(false)} />
         </Entry>
       )
     if (user && !invite) return <Tracker key={user.uid} p={p} api={api} logout={logout} />
     return (
-      <Entry p={p}>
+      <Entry p={p} screen={error ? 'Error' : 'Sign in'}>
         {p.banner && <img className="banner" src={p.banner} alt="" />}
         <div className="card stack">
           <Logo p={p} />
@@ -127,11 +148,21 @@ async function start() {
   }
   root.render(<Site />)
 }
-start().catch(() =>
-  root.render(
-    <div className="gate card">
+start().catch(() => {
+  const failure = (
+    <div className="card stack" role="alert">
+      {branding && <Logo p={branding} />}
       Setup unavailable. Check your deployment and internet connection.{' '}
       <button onClick={() => location.reload()}>Retry</button>
-    </div>,
-  ),
-)
+    </div>
+  )
+  root.render(
+    branding ? (
+      <Entry p={branding} screen="Error">
+        {failure}
+      </Entry>
+    ) : (
+      <main className="gate">{failure}</main>
+    ),
+  )
+})
