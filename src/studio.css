@@ -455,3 +455,51 @@ button.miniButton:focus-visible {
     padding-inline: 6px;
   }
 }
+
+.mini .miniRail {
+  background: var(--af-rail);
+  color: var(--af-rail-text);
+}
+.miniRail svg {
+  color: var(--af-rail-text);
+}
+.miniRail b {
+  background: var(--af-current);
+  color: var(--af-current-text);
+}
+.miniHead {
+  border-radius: min(var(--curve), 6px);
+  background: var(--paper);
+  padding-inline: 6px;
+  box-shadow: var(--af-shadow);
+}
+.miniHead > div {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(11px * var(--af-display));
+}
+.miniHead::after {
+  content: '';
+  flex: none;
+  width: 30%;
+  height: 22px;
+  background: var(--af-art) center right/contain no-repeat;
+}
+.miniHead span {
+  display: none;
+}
+.mini[data-id='original'] .miniHead::after {
+  display: none;
+}
+.mini[data-id='original'] .miniHead span {
+  display: inline;
+}
+.mini .miniPlot {
+  border-radius: min(var(--curve), 9px);
+}
+.mini .miniTiles > div {
+  border-radius: min(var(--curve), 9px);
+}
+.mini .miniTiles > div:nth-child(2) > i {
+  color: var(--af-alt);
+}
