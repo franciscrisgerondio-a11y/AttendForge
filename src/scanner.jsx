@@ -111,7 +111,8 @@ export function CameraBox({ onCode, notify }) {
       >
         <input
           aria-label="QR credential"
-          placeholder="USB scanner or QR value"
+          aria-description="Use a USB scanner or paste the QR value"
+          placeholder="Scan or paste"
           value={code}
           onChange={(e) => enter(e.target.value)}
         />
