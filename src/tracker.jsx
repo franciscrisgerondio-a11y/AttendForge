@@ -31,6 +31,7 @@ import {
   LogOut,
   RotateCw,
   ChevronRight,
+  ChevronDown,
   UserRoundPlus,
 } from 'lucide-react'
 import QRCode from 'qrcode'
@@ -77,6 +78,11 @@ export function Entry({ p, children, screen = 'Sign in' }) {
   return (
     <main className={'entry ' + p.mode + ' ' + p.buttons + (p.motion ? '' : ' still')} {...visual}>
       <div className="gate">
+        {screen === 'Offline scanner' && (
+          <div className="offlineBrand">
+            <Logo p={p} />
+          </div>
+        )}
         {children}
         {p.appearance?.whiteLabel === false && <small className="powered">Built with AttendForge</small>}
       </div>
@@ -492,19 +498,37 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     owner = role.id === 'owner',
     gopt = groups.map((x) => x)
   const pick = (
-    <Field
-      label="Open session"
-      value={sid}
-      options={
-        active.length
-          ? active.map((s) => ({ value: s.id, label: s.name + ' · ' + s.g + ' · ' + s.day }))
-          : ['No open sessions']
-      }
-      onChange={(v) => {
-        I(v)
-        O(false)
-      }}
-    />
+    <label className="field">
+      <span>Open session</span>
+      <span className="sessionChoice">
+        <span className="sessionSummary" aria-hidden="true">
+          <span>
+            {s ? s.name : active.length ? 'Select a session' : 'No open sessions'}
+            {s && (
+              <small>
+                {s.g} · {s.day}
+              </small>
+            )}
+          </span>
+          <ChevronDown size={18} />
+        </span>
+        <select
+          value={sid || ''}
+          onChange={(e) => {
+            I(e.target.value)
+            O(false)
+          }}
+          disabled={!active.length}
+        >
+          {!s && <option value="">{active.length ? 'Select a session' : 'No open sessions'}</option>}
+          {active.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name} · {item.g} · {item.day}
+            </option>
+          ))}
+        </select>
+      </span>
+    </label>
   )
   const filtered = students.filter((x) =>
     (x.name + ' ' + x.id + ' ' + x.g).toLowerCase().includes(q.toLowerCase()),
@@ -544,7 +568,8 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
   const search = (
     <input
       aria-label="Search"
-      placeholder="Search by name or number"
+      aria-description="Search by name or student ID"
+      placeholder="Name or ID"
       type="search"
       value={q}
       onChange={(e) => Q(e.target.value)}
@@ -553,7 +578,6 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
   const content = {
     Overview: () => (
       <>
-        {search}
         <Analytics rows={report} p={p} role={role} />
         {(!role.widgets || role.widgets.includes('trend')) && <Insights rows={report} p={p} />}
       </>
@@ -776,7 +800,6 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     Reports: () => (
       <div className="card stack">
         <ReportOptions options={op} set={setOp} rows={rows} />
-        {search}
         <div className="row wrap">
           {can('csv') && (
             <>
@@ -1127,6 +1150,10 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
               onChange={Z}
               options={[{ label: 'All groups', value: '' }, ...groups]}
             />
+            <label className="field rosterSearch">
+              <span>Search</span>
+              {search}
+            </label>
           </div>
         )}
         {content[page]?.()}
