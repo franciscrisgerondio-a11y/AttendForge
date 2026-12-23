@@ -1,10 +1,23 @@
-# AttendForge 0.3.1
+# AttendForge 0.6.0
 
 Design your attendance tracker offline, try it with a sample roster and export a private deployment package. This release candidate targets Firebase Spark and Cloudflare Workers Free. The builder, preview and package generation work without a network. Publishing, Google sign-in, synchronization and cloud maintenance require internet access.
 
 **Updating an earlier tracker?** The local Cloudflare runtime rejected the redirect setting used in scheduled checks in 0.2. This could prevent hosting and Google checks. Version 0.3 uses a supported setting and still rejects redirects. Back up the tracker, import your saved project, regenerate the package and follow **Updates and rollback** in the new START-HERE.html. Replacing only the builder leaves the old Worker running.
 
-## Interface update in 0.3.1
+## Design Studio in 0.6.0
+
+Open **Brand & layout → Browse 34 designs**. The gallery can search, filter, favorite, compare and preview styles using sample records. **Preset** shows each style's preferred appearance. Choose Light or Dark to compare at the same brightness. In the comparison view, **Current design** keeps the project's current appearance as a reference. Use the screen icons to try three widths, or **Show sign-in** to check the welcome screen. **Apply** updates the current draft. No account or external design service is involved.
+
+1. Upload a logo to extract two colors when the image contains distinguishable hues. The primary color is adjusted for white text. Add a login banner and, optionally, a background. Use school-approved public artwork. Branding is visible to visitors, including before they sign in. Use a PNG, JPEG or WebP under 5 MB. Each processed image must be under 1.5 million characters.
+2. Choose an institution preset or a style. Keep the layout and navigation independent or choose the suggested template for your institution. The recommendations use local color distance, institution and light or dark preferences.
+3. Adjust buttons, borders, shape, spacing, shadows, forms, typography, icons, badges, cards, charts, motion and backgrounds. Explicit changes carry over to ordinary preset switches. **Design locks & overrides** protects specific choices during a shuffle or style reset. A direct edit is always possible. **Default** releases one override and its lock. The undo and redo history holds up to 40 design changes in the current editing session.
+4. **Per-screen styles** can give the sign-in, startup, activation, error, offline scanner or any owner page a separate treatment. Screen styles inherit the project brand, light or dark setting and manual changes. A screen preview needs a role with permission for that screen. **White label** hides the optional AttendForge credit. Google authentication retains its own label. The gallery uses simulated sign-in controls.
+5. **Design quality report** compares text on reference surfaces. Use the offered darker color if the primary color fails the export check. Review the final result with the actual artwork. Automatic quality can reduce effects on slow devices. Both scanner views use reduced effects. **Performance** removes the decorative background. **Balanced** limits transparency and depth. The tracker honors reduced motion. Liquid Glass uses CSS effects to approximate refraction.
+6. **Save locally** retains the latest 12 named designs in this browser profile. Favorites and recent presets use the same local storage. **Save theme** exports a portable Theme.json containing design settings, branding and QR card presentation. It excludes account and role settings. Keep it private. **Save project** is the editable backup for the whole tracker. Choose a separate backup location before clearing browser storage.
+
+The builder includes all styles and offline typefaces. A generated site's public files contain shared interface code and the selected styles, graphics and additional fonts. Only the private development source includes the gallery. Existing projects start on **Original** until edited. Keep a backup before updating. No database migration, paid service or additional scheduled task is needed for this design update.
+
+### Interface and device behavior
 
 The builder adapts its preview to the screen until you choose a device. On phones and tablets use the arrows beside navigation or swipe across the tabs. A selected page stays visible after rotation. Small screens show labeled records and actions together. The permission comparison keeps its first column visible. Press Escape to leave the expanded preview. The sign-in and offline screens use your theme.
 
@@ -12,7 +25,7 @@ Existing trackers need a regenerated package to receive UI fixes. Save a backup,
 
 ## Start here
 
-1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.3.1.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
+1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.6.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
 2. Enter the school, time zone and main administrator’s Google email. Set the attendance type and groups. Expand the schedule, scoring and student field panels as needed.
 3. Edit staff permissions before export. Compare roles and preview each role. Upload a logo and banner, choose a layout and design the cards. Use a fictional roster for the first installation.
 4. Choose **Save project** to keep an editable copy. **Review & export → Generate tracker ZIP** produces your school's site, Worker, configuration, deployment assistant, source, import template and checksums. Keep this package private.
@@ -45,7 +58,7 @@ The maintenance option schedules hosting checks, daily discovery and a consented
 
 The first eligible scheduled run catches up overdue checks. A failed Google check has a six-hour retry interval. Independent email alerts use a private Google Apps Script with a separate key limited to anonymous service status. Keep this script private. The monitor relies on Google and its own trigger. Monitor installation and live testing require authorized accounts.
 
-Use **Projects → Updates & recovery** to view up to five exported drafts on this device. Import the last private project to upgrade from 0.1 or 0.2. Keep the same IDs, cloud accounts and Worker. Live roles and ownership are stored in the database. Save an encrypted backup before upgrading. Follow **docs/START-HERE.html** for rollback and recovery. Browser data can be cleared or isolated by path or profile. Keep the editable file and backups separately.
+Use **Projects → Updates & recovery** to view up to five exported drafts on this device. Import the last private project to upgrade from an earlier release. Keep the same IDs, cloud accounts and Worker. Live roles and ownership are stored in the database. Save an encrypted backup before upgrading. Follow **docs/START-HERE.html** for rollback and recovery. Browser data can be cleared or isolated by path or profile. Keep the editable file and backups separately.
 
 ## Build and test
 
@@ -64,20 +77,25 @@ For mobile, keyboard and theme checks set EXTENDED_UI=1. Also set PDF_CHECKS=1 w
 
 After the ordinary QA run, use **npm run test:ui -- chromium**, **npm run test:ui -- firefox** and **npm run test:ui -- webkit** to repeat the screen checks. They use the most recent sample ZIP, with the same AF_ZIP value if overridden. The tests inspect text and controls within each layout and exercise keyboard and paging behavior. The physical device and assistive technology checklist remains in docs/VERIFICATION.md.
 
+The QA command also runs the gallery and design tests. Run **npm run test:designs** with ENGINE set to chromium, firefox or webkit to repeat the design workflow, including a tracker on localhost. Run **npm run test:skins -- chromium**, then repeat with firefox and webkit, for the combinations of 34 styles, ten layouts and two modes. These tests use the same sample ZIP. Navigation modes and viewport widths rotate across cases. Chromium adds an accessibility sample per preset.
+
 The full release includes Windows launcher sources. From a Linux cross-build environment with MinGW-w64, windres and NSIS 3.11 installed, run `sh windows/build.sh` after the web build. The optional Tauri wrapper and its separate manual workflow are source-only alternatives. The included setup uses the native Windows launcher. Windows tooling is in the full release ZIP.
 
 ## Source guide
 
-| Location                                            | Purpose                                                                 |
-| --------------------------------------------------- | ----------------------------------------------------------------------- |
-| src/builder.jsx, src/design.jsx                     | Offline wizard, drafts, policy panels and identification card designer  |
-| src/ui.jsx, src/model.js, src/policy.js             | Components, roles, validation, scoring and permissions                  |
-| src/preview.js, src/tracker.jsx, src/management.jsx | Sample SQLite database, live screens, reports, rollover and recovery    |
-| src/scanner.jsx, src/live.jsx                       | Camera input, encrypted queues, Firebase login and service requests     |
-| src/generate.js, build.mjs                          | Tracker packaging, checksums, prebuilt assets and standalone builder    |
-| cloud/engine.js, cloud/operations.js                | Authorization, enrollment, sessions, migrations and backup transactions |
-| cloud/worker.js, cloud/maintenance.js               | Authentication, storage, usage, recurring jobs and alerts               |
-| cloud/setup.mjs, cloud/sw.js                        | Publishing, OAuth consent, update assistance and offline shell          |
-| cloud/monitor.gs                                    | Private external uptime checks and recovery mail                        |
-| src/sync.js                                         | Checkpointing and safe replay of offline scans                          |
-| tests, docs                                         | Verification and operator guidance                                      |
+| Location                                                           | Purpose                                                                   |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| src/studio.jsx, src/studio.css                                     | Offline gallery, project styling, favorites, comparison and local library |
+| src/themes.js, src/theme-engine.js, src/paint.js, src/ornaments.js | Catalog, palettes, validation, style resolution and selected effects      |
+| src/appearance.js, src/appearance.css                              | Shared tracker rendering, accessibility preferences and scanner behavior  |
+| src/builder.jsx, src/design.jsx                                    | Offline wizard, drafts, policy panels and identification card designer    |
+| src/ui.jsx, src/model.js, src/policy.js                            | Components, roles, validation, scoring and permissions                    |
+| src/preview.js, src/tracker.jsx, src/management.jsx                | Sample SQLite database, live screens, reports, rollover and recovery      |
+| src/scanner.jsx, src/live.jsx                                      | Camera input, encrypted queues, Firebase login and service requests       |
+| src/generate.js, build.mjs                                         | Tracker packaging, checksums, prebuilt assets and standalone builder      |
+| cloud/engine.js, cloud/operations.js                               | Authorization, enrollment, sessions, migrations and backup transactions   |
+| cloud/worker.js, cloud/maintenance.js                              | Authentication, storage, usage, recurring jobs and alerts                 |
+| cloud/setup.mjs, cloud/sw.js                                       | Publishing, OAuth consent, update assistance and offline shell            |
+| cloud/monitor.gs                                                   | Private external uptime checks and recovery mail                          |
+| src/sync.js                                                        | Checkpointing and safe replay of offline scans                            |
+| tests, docs                                                        | Verification and operator guidance                                        |
