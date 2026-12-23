@@ -174,7 +174,7 @@
     position: relative;
     padding-top: 8px;
   }
-  [data-skin][data-field='Floating'] .field > span {
+  [data-skin][data-field='Floating'] .field > span:first-child {
     position: relative;
     align-self: flex-start;
     background: var(--paper);
@@ -186,7 +186,7 @@
     color: var(--muted);
     font-size: 12px;
   }
-  [data-skin][data-field='Floating'] .field:focus-within > span {
+  [data-skin][data-field='Floating'] .field:focus-within > span:first-child {
     color: var(--af-link);
   }
   [data-skin][data-field='Floating'] .field :is(input, select, textarea) {
@@ -421,5 +421,467 @@
   }
   .powered {
     display: none;
+  }
+}
+/* Keep the heading, access screens and the editor's miniatures in step.
+   The decorative strip is deliberately outside the text flow. */
+@media screen {
+  .btn input[type='file'][hidden],
+  .upload input[type='file'][hidden] {
+    width: 1px;
+    height: 1px;
+    max-width: 1px;
+    max-height: 1px;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: none;
+    inset: auto;
+    left: 0;
+    top: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .track .btn:has(input[type='file']) {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+  .track .filters .rosterSearch {
+    flex-grow: 1.55;
+  }
+  .track .filters .field {
+    min-width: min(100%, 154px);
+  }
+  @container (max-width:960px) {
+    .track main .filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .track main .filters .field {
+      min-width: 0;
+    }
+  }
+  @container (max-width:395px) {
+    .track main .filters {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .track[data-skin] aside {
+    background: var(--af-rail);
+    color: var(--af-rail-text);
+    border-color: color-mix(in srgb, var(--af-rail-text) 18%, transparent);
+  }
+  .track[data-skin] aside :is(.org b, .org img) {
+    outline: 1px solid color-mix(in srgb, var(--af-rail-text) 30%, transparent);
+  }
+  .track[data-skin] aside .org b {
+    background: var(--af-current);
+    color: var(--af-current-text);
+  }
+  .track[data-skin] aside button,
+  .track[data-skin] aside small {
+    background: transparent;
+    color: var(--af-rail-text);
+  }
+  .track[data-skin] aside button:enabled:hover {
+    background: color-mix(in srgb, var(--af-rail-text) 13%, var(--af-rail));
+    color: var(--af-rail-text);
+  }
+  .track[data-skin] .navStrip nav button.current,
+  .track[data-skin] .navStrip nav button.current:hover {
+    background: var(--af-current);
+    color: var(--af-current-text);
+    font-weight: 700;
+  }
+  .track[data-skin] aside button:focus-visible {
+    outline-color: currentColor;
+  }
+  .track[data-skin] .trackerHeading {
+    gap: 14px;
+    padding: 14px 18px;
+    box-shadow: var(--surface);
+    border: var(--af-line);
+    position: relative;
+    isolation: isolate;
+    flex-wrap: nowrap;
+  }
+  .track[data-skin] .trackerHeading > div {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .track[data-skin] .trackerHeading small {
+    font:
+      500 12px/1.4 Inter,
+      Arial,
+      sans-serif;
+    overflow-wrap: anywhere;
+  }
+  .track[data-skin] .trackerHeading h1 {
+    margin: 4px 0 0;
+    font-size: calc(28px * var(--af-scale) * var(--af-display));
+  }
+  .track[data-skin] .trackerHeading::after {
+    content: '';
+    width: clamp(92px, 23%, 225px);
+    height: 64px;
+    align-self: center;
+    order: 1;
+    background: var(--af-art) center right/contain no-repeat;
+    pointer-events: none;
+  }
+  .track[data-skin] .trackerHeading > button {
+    order: 2;
+    width: 42px;
+    min-height: 42px;
+    padding: 8px;
+    background: var(--paper);
+    color: var(--af-link);
+    border: 1px solid var(--line);
+  }
+  .track[data-skin] .trackerHeading > button:hover {
+    border-color: var(--af-link);
+  }
+  .track.Event[data-skin] main .trackerHeading::after {
+    background-color: var(--paper);
+    border-radius: min(var(--curve), 10px);
+    background-position: center;
+    background-size: 90% auto;
+  }
+  .track[data-skin] .filters {
+    border: var(--af-line);
+    box-shadow: var(--surface);
+  }
+  .track[data-skin] :is(.card, dialog) :is(h2, h3) {
+    line-height: 1.4;
+  }
+  .track[data-skin] .card h3 {
+    margin-bottom: 8px;
+  }
+  .track[data-skin] main > details:not(.card) {
+    background: var(--paper);
+  }
+  [data-skin] .note:not(.warn) {
+    background: var(--tint);
+    color: var(--ink);
+  }
+  [data-skin] .note p {
+    color: inherit;
+  }
+  .track[data-skin] dialog {
+    border: var(--af-line);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .track[data-skin] dialog .modalhead {
+    border-bottom: 2px solid var(--af-link);
+    padding-bottom: 12px;
+  }
+  .track[data-skin] dialog:not(:has(.cards)) .modalhead::after {
+    content: '';
+    background: var(--af-art) center/contain no-repeat;
+    margin-left: auto;
+    flex: 0 1 84px;
+    height: 28px;
+  }
+  .track[data-skin] dialog .modalhead button {
+    order: 1;
+  }
+  [data-skin] .chip {
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-skin] .chart > div b {
+    max-width: 82px;
+    margin-inline: auto;
+  }
+  [data-skin] .dataScroll th {
+    background: var(--tint);
+    font-weight: 650;
+    color: var(--ink);
+  }
+  [data-skin] .dataScroll tbody tr:hover {
+    background: color-mix(in srgb, var(--af-link) 11%, var(--paper));
+  }
+  [data-skin] .org img {
+    object-fit: contain;
+  }
+  [data-skin] .gate {
+    box-shadow: none;
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-skin] .gate > .card {
+    gap: 16px;
+    padding: clamp(16px, 5%, 28px);
+  }
+  [data-skin] .gate .org {
+    align-items: center;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  [data-skin] .gate .org strong {
+    min-width: 0;
+    flex: 1;
+  }
+  [data-skin] .gate .org::after {
+    content: '';
+    background: var(--af-art) center right/contain no-repeat;
+    width: 31%;
+    height: 44px;
+    margin-left: auto;
+  }
+  [data-skin] .gate h1 {
+    font-size: calc(24px * var(--af-display) * var(--af-scale));
+    line-height: 1.4;
+  }
+  [data-skin] .gate .banner {
+    margin-bottom: 0;
+  }
+  [data-skin] .gate .google {
+    border: 1px solid #747775;
+    min-height: 44px;
+  }
+  .loginDemo .gate button[aria-disabled='true'] {
+    pointer-events: none;
+  }
+  [data-skin] .gate .powered {
+    padding: 6px 10px;
+    background: var(--paper);
+    border-radius: var(--btn);
+  }
+  .offlineBrand {
+    padding: 12px 16px;
+    background: var(--paper);
+    border: var(--af-line);
+    border-radius: var(--curve);
+    margin-bottom: 12px;
+  }
+  [data-skin] .offlineBrand {
+    margin-bottom: 0;
+  }
+  [data-skin][data-camera='on'] .card {
+    background: var(--paper);
+    border-color: var(--af-edge);
+  }
+  [data-skin][data-camera='on'] .trackerHeading > button {
+    background-color: var(--paper);
+  }
+  [data-skin][data-camera='on'] button.primary:hover:enabled {
+    background: var(--accent);
+    color: white;
+  }
+  [data-skin][data-script='Pixel'] :is(h1, h2, h3) {
+    line-height: 1.65;
+  }
+  [data-skin][data-script='Pixel'] .gate h1 {
+    font-size: calc(16px * var(--af-scale));
+  }
+  [data-skin] .gate .org b {
+    flex-shrink: 0;
+  }
+  [data-skin] :is(input:not([type='checkbox']), select, textarea):focus-visible {
+    outline-color: var(--af-link);
+  }
+  @container (max-width:850px) {
+    .track[data-skin] .trackerHeading::after {
+      height: 46px;
+    }
+    .track[data-skin] .trackerHeading {
+      gap: 10px;
+      padding: 12px;
+    }
+    .track[data-skin] .trackerHeading h1 {
+      font-size: calc(24px * var(--af-display) * var(--af-scale));
+    }
+  }
+  @container (max-width:540px) {
+    .track[data-skin] main .trackerHeading {
+      padding: 12px;
+      gap: 8px;
+      background-position: 0 0;
+    }
+    .track[data-skin] .trackerHeading::after {
+      position: absolute;
+      right: 11px;
+      top: 9px;
+      width: 52px;
+      height: 22px;
+      order: 1;
+    }
+    .track[data-skin] .trackerHeading > button {
+      align-self: flex-end;
+      margin: 24px 4px 0 0;
+      width: 39px;
+      min-height: 39px;
+    }
+    .track[data-skin] .trackerHeading :is(small, h1) {
+      overflow-wrap: anywhere;
+    }
+    .track[data-skin] .trackerHeading h1 {
+      font-size: calc(22px * var(--af-display) * var(--af-scale));
+    }
+    .track[data-skin] .trackerHeading small {
+      font-size: 12px;
+      gap: 6px;
+    }
+    .track[data-skin] .trackerHeading small svg {
+      flex-shrink: 0;
+    }
+    .track[data-skin] .filters {
+      padding: 12px;
+    }
+    .track[data-skin] .filters .field {
+      min-width: 0;
+    }
+    .track[data-skin] .stats strong {
+      font-size: 23px;
+    }
+    .track[data-skin] .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .track[data-skin] .stats .card {
+      padding: 12px;
+    }
+  }
+  @container records (max-width:540px) {
+    .track[data-skin] .dataScroll tbody tr {
+      border: 1px solid var(--line);
+      background: var(--paper);
+    }
+    .track[data-skin] .dataScroll td:not(.actionsCell) {
+      border: none;
+      background: none;
+    }
+    .track[data-skin] .dataScroll td.columnLabel {
+      font-weight: 600;
+    }
+    .track[data-skin] .dataScroll .actionsCell {
+      border-width: 1px 0 0;
+    }
+  }
+  @media (pointer: coarse) {
+    [data-skin] :is(input:not([type='checkbox'], [type='range']), select, textarea) {
+      font-size: 16px;
+    }
+    [data-skin] :is(.btn, button):not(.stripArrow) {
+      min-height: 44px;
+    }
+    .track[data-skin] .trackerHeading > button {
+      width: 44px;
+      min-height: 44px;
+    }
+  }
+  @media (forced-colors: active) {
+    [data-skin] :is(.trackerHeading, .org, .modalhead)::after {
+      display: none;
+    }
+    [data-skin] .trackerHeading > button {
+      margin: 0;
+    }
+  }
+}
+
+@media screen {
+  [data-skin].track.Event main .trackerHeading h1 {
+    color: #fff;
+    text-shadow: none;
+  }
+  .track[data-skin] .trackerHeading > button:focus-visible {
+    outline: 3px double currentColor;
+    outline-offset: -4px;
+  }
+  .track[data-skin] .navStrip nav button.current:focus-visible {
+    outline: 3px double currentColor;
+    outline-offset: -4px;
+  }
+  [data-skin][data-quality='Performance'] :is(.trackerHeading, .filters) {
+    box-shadow: none;
+  }
+  [data-skin] .pass .org::after {
+    display: none;
+  }
+  [data-skin] .pass .org strong {
+    color: inherit;
+  }
+  .track[data-skin] .dataScroll .pagination span {
+    white-space: normal;
+  }
+}
+
+/* Keep the native session picker. Its selected title, group and date wrap instead of clipping. */
+.sessionSummary {
+  display: none;
+}
+@media screen {
+  .entry[data-area='Sign in'],
+  .entry[data-area='Activation'],
+  .entry[data-area='Loading'],
+  .entry[data-area='Error'] {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .entry .gate {
+    flex-shrink: 0;
+  }
+}
+@media screen and (forced-colors: none) {
+  .sessionChoice {
+    display: grid;
+    position: relative;
+    min-width: 0;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sessionSummary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+    border: 1px solid var(--af-edge, var(--muted));
+    border-radius: var(--btn, 8px);
+    padding: 9px 12px;
+    min-height: 44px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .sessionSummary small {
+    display: block;
+    letter-spacing: normal;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .sessionChoice select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    opacity: 0;
+  }
+  .sessionChoice select:disabled {
+    cursor: default;
+  }
+  .sessionChoice:has(select:focus-visible) .sessionSummary {
+    outline: 3px solid var(--af-link, var(--accent));
+    outline-offset: 2px;
+  }
+  [data-field='Floating'] .sessionSummary {
+    padding-top: 15px;
+  }
+  [data-field='Underlined'] .sessionSummary {
+    border-width: 0 0 2px;
+    border-radius: 0;
+  }
+  [data-field='Filled'] .sessionSummary {
+    background: color-mix(in srgb, var(--ink) 5%, var(--paper));
   }
 }
