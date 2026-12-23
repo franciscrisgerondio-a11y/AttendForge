@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
-import { chromium } from '@playwright/test'
+import { chromium, firefox, webkit } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { layouts } from '../src/model.js'
 import assert from 'node:assert/strict'
@@ -80,18 +80,32 @@ const srv = createServer(async (req, res) => {
 srv.listen(0, '127.0.0.1')
 await once(srv, 'listening')
 const origin = 'http://127.0.0.1:' + srv.address().port
-const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
+const designEngine =
+  process.env.DESIGN_ENGINE ||
+  (process.argv.includes('--skins')
+    ? process.argv[process.argv.indexOf('--skins') + 1] || 'chromium'
+    : null)
+if (designEngine) assert.ok(['chromium', 'firefox', 'webkit'].includes(designEngine))
+const browser =
+  designEngine === 'firefox'
+    ? await firefox.launch()
+    : designEngine === 'webkit'
+      ? await webkit.launch()
+      : await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
 try {
   const matrixEngine =
     process.env.UI_ENGINE ||
     (process.argv.includes('--responsive')
       ? process.argv[process.argv.indexOf('--responsive') + 1] || 'chromium'
       : null)
-  if (matrixEngine) {
+  if (designEngine) {
+    const { skins } = await import('./skins.mjs')
+    await skins(origin, browser, designEngine, config)
+  } else if (matrixEngine) {
     const { responsive } = await import('./responsive.mjs')
     await responsive(origin, browser, matrixEngine)
   }
-  if (!matrixEngine || process.env.EXTENDED_UI) {
+  if (!designEngine && (!matrixEngine || process.env.EXTENDED_UI)) {
     if (process.env.EXTENDED_UI) {
       await mobile(origin, browser)
       await access(origin, browser)
