@@ -1,5 +1,5 @@
-AttendForge 0.6.0  |  Local release verification
-20 December 2026, Manila  |  Linux x64, Node 24.24.0
+AttendForge 0.6.1  |  Local release verification
+20 December 2026, Ulaanbaatar  |  Linux x64, Node 24.24.0
 
 Use fictional data for the next stage. Read docs/VERIFICATION.md before any live use.
 No live Firebase deployment, Cloudflare service, real OAuth grant, outgoing alert
@@ -37,11 +37,26 @@ Design Studio
   owner pages at three widths with nine different style overrides, dark mode,
   bottom icon navigation and the optional credit enabled.
 
-Test environment
-Some parallel browser runs timed out or terminated unexpectedly. Chromium was rerun
-after a browser crash and a timeout. One WebKit render missed the three-frame
-settling window. Its entire 680-case suite was repeated in isolation. Completed
-runs are reported here. Run suites sequentially on resource-limited machines.
+Cross-page design verification
+• All three engines each checked 1,428 views. The full matrix includes 34 designs
+  on each of 14 screens at phone, tablet and desktop sizes in every engine.
+  The nine staff pages include Overview, Scanner, Students, Sessions, Reports,
+  Team, Activity, Health and Settings. Other screens include sign-in, activation,
+  offline scanner, loading and setup error.
+• The 4,284 page checks passed. Chromium ran 102 additional rotating axe samples.
+  Geometry, clipping, applied styles, session details, inline artwork and scanner
+  performance settings were tested with simulated school data.
+• Native CSV picker opening was verified with pointer and keyboard on all nine
+  browser and viewport pairs using Claymorphism. A separate test confirms
+  distinct artwork and contrast on navigation under one locked school color.
+• The optional review gallery contains 408 screenshots captured in Chromium
+  across 34 styles, three viewport sizes and four screens. These are viewport
+  captures. The other engines and screens were covered by automated checks.
+  The gallery opened offline in all three engines. All images decoded with
+  expected dimensions. Filtering, previous and next, zoom and resizing passed.
+• An extra dialog rehearsal checked Add student and QR cards in each design
+  at 320 × 710, 844 × 390, 768 × 1024 and 1440 × 880 in all three engines.
+  All 816 views passed the size, content and visible dialog checks.
 
 Responsive UI verification
 chromium  244 view checks passed.
@@ -83,10 +98,10 @@ Timings below describe a local runtime. They cannot predict live latency or CPU 
 Counters are application SQL estimates and exclude other apps and provider overhead.
 Local Worker detected a stale schedule, recovered and completed one mocked Google exchange.
 1,200 students, 24 local staff clients, 2,400 arrival/departure events, 240 device timestamps, 24 safe replay attempts.
-Local elapsed 11.7 s. Median 37.1 ms. p95 116.3 ms.
+Local elapsed 4.4 s. Median 36.9 ms. p95 63.3 ms.
 Scan phase delta {"requests":2425,"reads":35046,"writes":26473}
-Local recovery into separate empty storage in 314.8 ms. Encrypted backup 1364789 characters.
-Source SQL usage snapshot {"requests":2538,"reads":65030,"writes":39084,"bytes":1667072}
+Local recovery into separate empty storage in 404 ms. Encrypted backup 1364789 characters.
+Source SQL usage snapshot {"requests":2538,"reads":65029,"writes":39084,"bytes":1679360}
 Recovery SQL usage snapshot {"requests":53,"reads":34511,"writes":20784,"bytes":1232896}
 All restored rows, visit records, credentials, staff roles and enrollments matched. Local runtime only.
 
@@ -124,6 +139,7 @@ Automated Node tests
 ✔ Reject invalid editions, foreign keys, scripts, unsafe images and style values
 ✔ Per-screen changes preserve global branding, override fonts and omit unused assets
 ✔ Forced scanner budget, limited devices, unsupported effects and contrast corrections
+✔ All presets retain distinct inline artwork and readable navigation with one locked school color
 ✔ owner activation requires designated identity and one-time code
 ✔ invitation binds email, expires, consumes once and respects scopes
 ✔ scanner receives no directory and cannot export, edit or read reports
@@ -137,9 +153,9 @@ Automated Node tests
 ✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown
 ✔ scope changes, disabled roles and audit access remain enforced
 ✔ computation excludes pending, suspended and excused sessions correctly
-ℹ tests 46
+ℹ tests 47
 ℹ suites 0
-ℹ pass 46
+ℹ pass 47
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
