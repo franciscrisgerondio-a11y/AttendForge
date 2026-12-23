@@ -1,7 +1,39 @@
+import { ornaments } from './src/ornaments.js'
 import { build } from 'esbuild'
 import fs from 'node:fs'
 const read = (f) => fs.readFileSync(f, 'utf8')
-const css = read('src/style.css').replace(
+const typefaces = Object.fromEntries(
+  [
+    [
+      'Fraunces',
+      'AFEditorial',
+      '@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2',
+      '100 900',
+    ],
+    [
+      'Plex Mono',
+      'AFMono',
+      '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2',
+      '400',
+    ],
+    [
+      'Pixel',
+      'AFPixel',
+      '@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2',
+      '400',
+    ],
+  ].map(([id, name, path, w]) => [
+    'editorFonts/' + id,
+    '@font-face{font-family:' +
+      name +
+      ';font-weight:' +
+      w +
+      ';font-display:swap;src:url(data:font/woff2;base64,' +
+      fs.readFileSync('node_modules/' + path).toString('base64') +
+      ') format("woff2")}',
+  ]),
+)
+const css = (read('src/style.css') + read('src/appearance.css')).replace(
   'FONT_DATA',
   fs
     .readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
@@ -22,6 +54,7 @@ async function pack(entry, options = {}) {
 const base =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
 const bundle = {
+  ...typefaces,
   'dist/index.html':
     base +
     '<title>Attendance</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="stylesheet" href="app.css"></head><body><div id="root"></div><script src="app.js"></script></body></html>',
@@ -66,6 +99,9 @@ const html =
   base +
   "<title>AttendForge · Tracker builder</title><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src data: blob: ipc: http://ipc.localhost; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'\"><style>" +
   css +
+  ornaments() +
+  read('src/studio.css') +
+  Object.values(typefaces).join('') +
   '</style></head><body><div id="root"></div><script>' +
   app.replace(/<\/script/gi, '<\\/script') +
   '</script></body></html>'
