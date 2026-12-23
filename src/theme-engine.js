@@ -203,6 +203,42 @@ export function institutionDesign(p, kind) {
   if (!p.studio.locks.includes('layout')) next.layout = layout
   return next
 }
+const surfaces = {
+  tactile: ['#e9d3b2', '#fff9ec', '#1d120e', '#36231c', '#39251a', '#fff1d9'],
+  soft: ['#e1e9f2', '#e5ecf4', '#182636', '#213247', '#1f3850', '#f1f7ff'],
+  clay: ['#f1e6ff', '#fffbff', '#221939', '#362654', '#3b255f', '#f9ecff'],
+  glass: ['#dce6ff', '#fafdff', '#101533', '#1c244a', '#1a2752', '#edf4ff'],
+  frost: ['#e6f0f4', '#f3f9fd', '#0d2531', '#183747', '#203b4a', '#edf9fc'],
+  liquid: ['#d8edfb', '#f5fcff', '#080d24', '#172142', '#152f64', '#f0f7ff'],
+  flat: ['#e7f3f0', '#ffffff', '#102627', '#193537', '#132d2b', '#eefffb'],
+  flat2: ['#eff4ff', '#ffffff', '#101727', '#19263e', '#192541', '#f1f6ff'],
+  material: ['#f2effb', '#fdf9ff', '#161320', '#292437', '#2c2441', '#faf3ff'],
+  minimal: ['#fcfcfc', '#ffffff', '#121212', '#1b1b1b', '#1d1d1d', '#fafafa'],
+  swiss: ['#f2f1ed', '#fffefa', '#111110', '#1f1e1c', '#141414', '#fffefa'],
+  bento: ['#e7eeeb', '#ffffff', '#0f211f', '#1a3530', '#17352f', '#f4fff8'],
+  luxe: ['#eae4dd', '#fffcf4', '#100f10', '#201e22', '#241e19', '#fdf6e9'],
+  brutal: ['#efefef', '#ffffff', '#060606', '#161616', '#000000', '#ffffff'],
+  neo: ['#fff2c8', '#fffef4', '#141322', '#26243a', '#141429', '#fffff0'],
+  bauhaus: ['#efe7d5', '#fffbef', '#121925', '#232b3b', '#14243b', '#fffce8'],
+  maximal: ['#fee5ec', '#fffbf4', '#200920', '#371435', '#501531', '#fff0f4'],
+  pop: ['#ffefba', '#fffdf4', '#260d12', '#3a151c', '#271421', '#fff5de'],
+  memphis: ['#fff4e7', '#fffdfa', '#150e36', '#2e2450', '#302054', '#fff9ee'],
+  riso: ['#ece4cf', '#fffae9', '#10162b', '#1e2840', '#122957', '#fffaed'],
+  y2k: ['#f5e1fb', '#fffaff', '#210f39', '#321e4e', '#3b1a64', '#fff3ff'],
+  aero: ['#cfeef6', '#f5fcff', '#072330', '#103745', '#003952', '#edfff8'],
+  cyber: ['#ffeaf8', '#fffafe', '#0d091a', '#1b1329', '#381035', '#ffeffa'],
+  core: ['#def5ed', '#f5fffc', '#041418', '#0e292e', '#0d3436', '#e3fff9'],
+  wave: ['#f2defc', '#fff9ff', '#1a0a36', '#28134c', '#3a174a', '#fff2ff'],
+  vapor: ['#f3dff5', '#fff7ff', '#221039', '#362151', '#41175f', '#fff7ff'],
+  future: ['#f1e9dd', '#fff8e7', '#17191b', '#292929', '#2c241d', '#ffefd4'],
+  pixel: ['#e0edce', '#fdffec', '#0e2519', '#193928', '#173323', '#f5ffd9'],
+  deco: ['#eee9d8', '#fffcf1', '#041e1d', '#0d3231', '#123b37', '#fffae9'],
+  steam: ['#eadac2', '#fff3da', '#1f150e', '#372417', '#3c2417', '#fff0d6'],
+  scrap: ['#f5e1cb', '#fffaf2', '#311e18', '#452f26', '#472820', '#fff4e3'],
+  paper: ['#ece8db', '#fbf9f0', '#161d16', '#293328', '#293629', '#f5f4e6'],
+  mesh: ['#eae4ff', '#fffaff', '#160f34', '#251c45', '#261847', '#fff3ff'],
+  aurora: ['#def5f2', '#f7fffc', '#071a2a', '#122d3b', '#0a343a', '#ebfffe'],
+}
 export function resolved(p, screen = '') {
   const s = p.studio || defaultStudio()
   const override = s.screens[screen]
@@ -218,17 +254,16 @@ export function resolved(p, screen = '') {
   )
     ? secondary
     : primary
-  const page = mix(dark ? '#0d1420' : '#f5f7fb', shade, dark ? 0.13 : 0.09)
-  const paper = mix(
-    dark ? '#192436' : '#ffffff',
-    shade,
-    preset.id === 'soft' ? 0.1 : dark ? 0.07 : 0.016,
-  )
-  const ink = dark ? '#f6f8ff' : '#182239'
-  const muted = dark ? '#c1cde0' : '#46546d'
+  // Each palette pairs paper and ink rather than tinting every style the same blue.
+  const [lightPage, lightCard, darkPage, darkCard, lightInk, darkInk] =
+    surfaces[preset.id] || surfaces.flat2
+  const page = mix(dark ? darkPage : lightPage, shade, preset.id === 'minimal' ? 0 : 0.035)
+  const paper = dark ? darkCard : lightCard
+  const ink = dark ? darkInk : lightInk
+  const muted = mix(ink, paper, 0.245)
   const p1 = dark ? readable(mix(primary, '#ffffff', 0.48), paper, 5) : readable(primary, paper, 5)
   const p2 = readable(p.studio?.secondary || preset.secondary)
-  const high = readable(p.studio?.secondary || preset.secondary, paper, 4.6)
+  const high = readable(p.studio?.secondary || preset.secondary, paper, 5.25)
   const asset = detail.background === 'Image' ? s.image : ''
   const skin = paint({ ...q, mode: p.mode }, detail, {
     primary,
