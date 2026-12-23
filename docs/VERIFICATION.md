@@ -1,4 +1,4 @@
-# AttendForge 0.6.0 release verification
+# AttendForge 0.6.1 release verification
 
 Local release candidate. Complete the live checks with fictional records before using student data. The full package includes Local-test-results.txt.
 
@@ -23,7 +23,11 @@ Local release candidate. Complete the live checks with fictional records before 
 - Time advances across 191 simulated calendar days with mocked Google responses, a 30-day interval, no visits and no midnight triggers. Other tests exercise stale scheduler detection, revocation, webhook cooldown, monitor locking, mail quotas and recovery. A simulated first deployment tests the local consent callback and separate-account requirement with fictional Google responses. A simulated update checks release verification, monitor credentials and public files without publishing.
 - Extended checks cover simulated phone rotation and touch interaction, keyboard focus, reduced motion and accessibility samples for 10 layouts in two color modes. Print checks render PDFs and match 20 QR cards to their original data at 150 dpi and count 140 attendance entries. Device profiles do not test real camera hardware or assistive technology.
 
-## Design checks in 0.6.0
+## Design checks in 0.6.1
+
+Run `npm run build` first. Run `npm run test:pages -- chromium` and repeat with `firefox` and `webkit`. Install each Playwright browser before testing. Set the environment variable `AUDIT_VIEWS=1` to add 102 rotating axe samples in Chromium. Set `SNAPSHOTS` to a private output directory for overview, scanner, students and sign-in screenshots. Set `ALL_SHOTS=1` as well to capture every screen.
+
+The offline page suite renders each of 34 designs with simulated owner data at 320 × 710, 768 × 1024 and 1366 × 840. It covers the nine staff pages plus sign-in, offline scanner, loading, setup error and owner activation. All three engines together cover 4,284 views. Checks include selected design and page identity, motif presence and decoding, active navigation, overflow, scanner details and low-cost camera styling. The suite opens the CSV file picker by click and Enter on each device profile with Claymorphism. A separate test checks for distinct artwork and readable navigation while holding the brand color constant. Each test checks defined conditions. Visual judgment and physical testing with real school branding are still necessary.
 
 The preset tests check all 680 style, layout and appearance combinations for each of three browser engines. Each combination renders the overview using a simulated owner. Screen widths and navigation modes rotate across cases. These are programmatic checks of geometry, selection, content and paint, with an accessibility sample in Chromium for each style. They do not exhaust every component combination or user-supplied palette.
 
@@ -31,7 +35,7 @@ The gallery tests exercise search, favorites, interactive comparison, phone and 
 
 Before publishing, confirm that only approved public images and text appear on the sign-in page. Check the longest institution name, low vision and high contrast settings, keyboard focus, animation preferences, actual logo colors, printed QR codes, the busiest roster and offline scanning on the slowest supported device. Repeat in every language used by staff. The bundled decorative fonts use a Latin subset with system fallbacks for other scripts.
 
-## Responsive checks in 0.6.0
+## Responsive checks in 0.6.1
 
 The layout suite checks the six wizard steps, all nine owner pages, ten templates, long school names, portrait and landscape layouts, sign-in, offline unlock, project and QR dialogs, role comparison, report pagination and the deployment guide. Widths span 320 to 1,920 CSS pixels, including the break between the phone and tablet layouts. Chromium includes extra checks with forced colors and dark-theme accessibility samples. A programmatically resized browser is only an approximation of each physical device.
 
