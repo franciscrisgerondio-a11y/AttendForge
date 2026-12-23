@@ -1,4 +1,4 @@
-AttendForge 0.3.1  |  Local release verification
+AttendForge 0.6.0  |  Local release verification
 20 December 2026, Manila  |  Linux x64, Node 24.24.0
 
 Use fictional data for the next stage. Read docs/VERIFICATION.md before any live use.
@@ -19,6 +19,30 @@ Chromium, Firefox and WebKit passed all six wizard accessibility samples, free u
 warning behavior, role changes, theming, image-based QR scanning, CSV downloads,
 source and public file isolation, autosave, legacy import and mobile width checks.
 
+Design Studio
+• Chromium, Firefox and WebKit each rendered 680 overview combinations.
+  The matrix crossed 34 styles, 10 templates and 2 light or dark settings.
+  Navigation and viewport varied across the 2,040 views. Each case checked
+  the selected style, background, content, active tab and overflow.
+• Chromium ran 34 additional automated accessibility samples on the overview.
+• All three engines exercised an offline brand upload, palette, filters, favorites,
+  previews, comparison widths, overrides, saved styles, locks, undo and redo,
+  theme files, a generated tracker, font selection, QR scanner rendering and
+  recovery from missing configuration. The sample gallery and sign-in screens
+  were checked with axe. No Google sign-in or publication was performed.
+• The setup recovery test deliberately delays the branding response so the
+  configuration failure arrives first. Retry must return to the themed login.
+
+• The extra check-per-page.mjs rehearsal in the full ZIP switched across nine
+  owner pages at three widths with nine different style overrides, dark mode,
+  bottom icon navigation and the optional credit enabled.
+
+Test environment
+Some parallel browser runs timed out or terminated unexpectedly. Chromium was rerun
+after a browser crash and a timeout. One WebKit render missed the three-frame
+settling window. Its entire 680-case suite was repeated in isolation. Completed
+runs are reported here. Run suites sequentially on resource-limited machines.
+
 Responsive UI verification
 chromium  244 view checks passed.
 webkit  241 view checks passed.
@@ -29,7 +53,7 @@ the deployment instructions and phone rotation. Chromium adds forced colors.
 The tests exercise screen widths from 320 to 1,920 CSS pixels, including
 660 and 661 pixels at the phone navigation breakpoint. Checks include the
 active navigation item, button boundaries and page width. These are repeated
-layout assertions in browser engines, not 726 different hardware devices.
+layout assertions in browser engines. Physical device checks remain open.
 
 Generated tracker and PWA
 Touch simulation Pixel 7 portrait, landscape, QR image and search passed.
@@ -59,11 +83,11 @@ Timings below describe a local runtime. They cannot predict live latency or CPU 
 Counters are application SQL estimates and exclude other apps and provider overhead.
 Local Worker detected a stale schedule, recovered and completed one mocked Google exchange.
 1,200 students, 24 local staff clients, 2,400 arrival/departure events, 240 device timestamps, 24 safe replay attempts.
-Local elapsed 4.1 s. Median 34.6 ms. p95 57.7 ms.
+Local elapsed 11.7 s. Median 37.1 ms. p95 116.3 ms.
 Scan phase delta {"requests":2425,"reads":35046,"writes":26473}
-Local recovery into separate empty storage in 453.2 ms. Encrypted backup 1364789 characters.
-Source SQL usage snapshot {"requests":2538,"reads":65029,"writes":39084,"bytes":1667072}
-Recovery SQL usage snapshot {"requests":53,"reads":34511,"writes":20784,"bytes":1228800}
+Local recovery into separate empty storage in 314.8 ms. Encrypted backup 1364789 characters.
+Source SQL usage snapshot {"requests":2538,"reads":65030,"writes":39084,"bytes":1667072}
+Recovery SQL usage snapshot {"requests":53,"reads":34511,"writes":20784,"bytes":1232896}
 All restored rows, visit records, credentials, staff roles and enrollments matched. Local runtime only.
 
 Automated Node tests
@@ -93,6 +117,13 @@ Automated Node tests
 ✔ a rejected arrival blocks its dependent departure and permits other students to sync
 ✔ legacy drafts, checkout slots and session counts give a scan-only quota estimate
 ✔ credential checks fail closed on redirects without forwarding or logging credentials
+✔ All 34 designs compile across ten templates in both modes with readable base colors
+✔ Allowlisted components and both endpoints of every slider serialize and reset
+✔ Locks persist through preset, institution and random changes without touching access
+✔ Legacy imports retain their original style. Theme files exclude school and access data
+✔ Reject invalid editions, foreign keys, scripts, unsafe images and style values
+✔ Per-screen changes preserve global branding, override fonts and omit unused assets
+✔ Forced scanner budget, limited devices, unsupported effects and contrast corrections
 ✔ owner activation requires designated identity and one-time code
 ✔ invitation binds email, expires, consumes once and respects scopes
 ✔ scanner receives no directory and cannot export, edit or read reports
@@ -106,9 +137,9 @@ Automated Node tests
 ✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown
 ✔ scope changes, disabled roles and audit access remain enforced
 ✔ computation excludes pending, suspended and excused sessions correctly
-ℹ tests 39
+ℹ tests 46
 ℹ suites 0
-ℹ pass 39
+ℹ pass 46
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
