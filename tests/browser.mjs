@@ -163,6 +163,7 @@ try {
   assert.equal(await p.getByLabel('Institution', { exact: true }).inputValue(), 'Luna Academy')
   const legacy = JSON.parse(await z.file('private/project.attendforge').async('text'))
   for (const key of Object.keys(defaults())) delete legacy[key]
+  delete legacy.studio
   legacy.id = crypto.randomUUID()
   legacy.school = 'Imported School'
   await click('Projects')
