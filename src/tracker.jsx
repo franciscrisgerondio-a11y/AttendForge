@@ -1,3 +1,4 @@
+import { useAppearance } from './appearance.js'
 import { flushSync } from 'react-dom'
 import { Badge, UnitPicker } from './design.jsx'
 import {
@@ -71,13 +72,14 @@ export function brandStyle(p) {
           : 'Inter,Arial,sans-serif',
   }
 }
-export function Entry({ p, children }) {
+export function Entry({ p, children, screen = 'Sign in' }) {
+  const visual = useAppearance(p, screen, brandStyle(p))
   return (
-    <main
-      className={'entry ' + p.mode + ' ' + p.buttons + (p.motion ? '' : ' still')}
-      style={brandStyle(p)}
-    >
-      <div className="gate">{children}</div>
+    <main className={'entry ' + p.mode + ' ' + p.buttons + (p.motion ? '' : ' still')} {...visual}>
+      <div className="gate">
+        {children}
+        {p.appearance?.whiteLabel === false && <small className="powered">Built with AttendForge</small>}
+      </div>
     </main>
   )
 }
@@ -271,7 +273,7 @@ function Analytics({ rows, p, role }) {
   })
   const h = ['Group', 'On time', 'Late', 'Absent', 'Excused', 'Rate', 'Minutes']
   return (
-    <>
+    <div className="afDash">
       <Stats rows={rows} p={p} />
       {show('trend') && (
         <div className="card stack">
@@ -326,7 +328,7 @@ function Analytics({ rows, p, role }) {
           />
         </details>
       )}
-    </>
+    </div>
   )
 }
 export function Tracker({ p, api, logout, offline, preview = false }) {
@@ -351,6 +353,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     session: '',
     status: '',
   })
+  const visual = useAppearance(p, page, brandStyle(p))
   const lock = useRef(false),
     today = clock(p.zone).date,
     [from, H] = useState(new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)),
@@ -459,7 +462,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
   }, [page, from, to, rev, api, state?.role?.id])
   if (!state?.role)
     return (
-      <Entry p={p}>
+      <Entry p={p} screen={msg ? 'Error' : state ? 'Activation' : 'Loading'}>
         <div className="card stack">
           <Logo p={p} />
           {state?.locked && (
@@ -1040,30 +1043,33 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
   }
   if (local)
     return (
-      <Entry p={p}>
+      <Entry p={p} screen="Offline scanner">
         <Offline p={p} api={api} uid={state.uid} close={() => L(false)} />
       </Entry>
     )
   return (
-    <div className={shellClass(p)} style={brandStyle(p)}>
+    <div className={shellClass(p)} {...visual}>
       <aside>
         <Logo p={p} />
-        <Navigation label="Tracker navigation" selected={page}>
+        <Navigation label="Tracker navigation" selected={page} layout={shellClass(p)}>
           {nav.map((n) => {
             const Icon = symbols[sections.indexOf(n)]
             return (
               <button
                 key={n}
+                aria-label={n}
+                title={n}
                 aria-current={n === page ? 'page' : undefined}
                 className={n === page ? 'current' : ''}
                 onClick={() => change(n)}
               >
                 <Icon />
-                {n}
+                <span>{n}</span>
               </button>
             )
           })}
         </Navigation>
+        {p.appearance?.whiteLabel === false && <small className="powered">AttendForge</small>}
         <button onClick={logout} title={preview ? 'Exit preview' : 'Sign out'}>
           <LogOut />
           {preview ? 'Exit preview' : 'Sign out'}
