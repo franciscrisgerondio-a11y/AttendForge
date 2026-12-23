@@ -28,6 +28,7 @@ const lab = (
     stdin: {
       contents: [
         "import React from 'react'",
+        "import {flushSync} from 'react-dom'",
         "import {createRoot} from 'react-dom/client'",
         "import {simulate} from './src/preview.js'",
         "import {Tracker} from './src/tracker.jsx'",
@@ -35,7 +36,7 @@ const lab = (
         "const root=createRoot(document.getElementById('root'))",
         "async function start(){const p=await fetch('/fixture').then(r=>r.json()); const sim=await simulate(p,'owner');",
         "const api=async b=>{const r=await sim(b); if(b.action==='prepare')r.tokens=await Promise.all(r.tokens.map(digest));return r};",
-        "window.layout=(layout,mode,changes={})=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>); window.layout(p.layout,'Light')}",
+        "window.layout=(layout,mode,changes={})=>flushSync(()=>root.render(<Tracker p={{...p,layout,mode,nav:'Automatic',...changes}} api={api} logout={()=>{}}/>)); window.layout(p.layout,'Light')}",
         'start()',
       ].join('\n'),
       loader: 'jsx',
