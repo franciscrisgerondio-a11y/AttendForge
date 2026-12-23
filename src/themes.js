@@ -779,7 +779,24 @@ export const presets = rows.map(
       tracking: ['swiss', 'minimal'].includes(id) ? -0.5 : 0,
       speed: id === 'liquid' ? 320 : 140,
       stroke: border === 'Bold' ? 3 : border === 'Medium' ? 2 : 1,
-      intensity: ['maximal', 'pop', 'wave', 'bauhaus'].includes(id) ? 80 : 55,
+      intensity: [
+        'bauhaus',
+        'neo',
+        'pop',
+        'pixel',
+        'maximal',
+        'scrap',
+        'memphis',
+        'tactile',
+        'cyber',
+        'core',
+        'deco',
+        'steam',
+      ].includes(id)
+        ? 35
+        : id === 'wave'
+          ? 70
+          : 55,
       grid: id === 'bento' ? 1 : 0,
     },
   }),
