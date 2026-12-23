@@ -186,7 +186,7 @@ export async function projectZip(p) {
   )
   json('validation/release.json', {
     version: 2,
-    build: '0.6.0',
+    build: '0.6.1',
     design: appearance.base.id,
     screenDesigns: Object.keys(appearance.screens),
     fonts: [...inUse],
