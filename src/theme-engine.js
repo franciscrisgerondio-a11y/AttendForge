@@ -1,0 +1,295 @@
+import { check, layouts, themeRatio, colors } from './model.js'
+import { defaults, verifyPolicy } from './policy.js'
+import {
+  presets,
+  byId,
+  keys,
+  defaultStudio,
+  themeKeys,
+  snapshot,
+  ranges,
+  extras,
+  qualityModes,
+  screens,
+  options,
+  institutions,
+} from './themes.js'
+import { paint } from './paint.js'
+const hex = /^#[a-f\d]{6}$/i
+const object = (v) =>
+  v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype
+const inside = (v, list) =>
+  Array.isArray(v) &&
+  v.length <= list.length &&
+  new Set(v).size === v.length &&
+  v.every((k) => list.includes(k))
+export function checkTheme(p) {
+  const s = p.studio === undefined ? defaultStudio() : p.studio
+  const card = defaults().card
+  check(
+    object(p.card) &&
+      Object.keys(p.card).every((k) => Object.hasOwn(card, k)) &&
+      Object.keys(card).every((k) => typeof p.card[k] === typeof card[k]) &&
+      ['Accent', 'Outline', 'Soft'].includes(p.card.frame),
+    'Check the QR card design.',
+  )
+  check(
+    layouts.includes(p.layout) &&
+      Object.entries(options).every(([k, v]) => v.includes(p[k])) &&
+      Number.isInteger(p.radius) &&
+      p.radius >= 0 &&
+      p.radius <= 26 &&
+      typeof p.brand === 'string' &&
+      hex.test(p.brand) &&
+      typeof p.motion === 'boolean',
+    'Invalid theme settings.',
+  )
+  check(
+    object(s) &&
+      s.v === 1 &&
+      Object.keys(s).every((k) => Object.hasOwn(defaultStudio(), k)) &&
+      (s.id === 'original' || byId(s.id)) &&
+      inside(s.manual, keys) &&
+      inside(s.locks, keys) &&
+      qualityModes.includes(s.quality) &&
+      typeof s.institution === 'string' &&
+      Object.hasOwn(institutions, s.institution) &&
+      typeof s.whiteLabel === 'boolean' &&
+      (s.secondary === '' || (typeof s.secondary === 'string' && hex.test(s.secondary))),
+    'Unknown design or incompatible theme version.',
+  )
+  check(
+    object(s.screens) &&
+      Object.entries(s.screens).every(([screen, id]) => screens.includes(screen) && byId(id)),
+    'Invalid screen design.',
+  )
+  check(
+    object(s.edits) &&
+      Object.entries(s.edits).every(([k, v]) => {
+        if (Object.hasOwn(extras, k)) return extras[k].includes(v)
+        if (!Object.hasOwn(ranges, k)) return false
+        const [a, b, step] = ranges[k]
+        return Number.isFinite(v) && v >= a && v <= b && Number.isInteger((v - a) / step)
+      }),
+    'Invalid component value.',
+  )
+  for (const img of [p.logo, p.banner, s.image])
+    check(
+      typeof img === 'string' &&
+        (!img ||
+          (img.length < 1500000 &&
+            /^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+={0,2}$/.test(img))),
+      'Use a local PNG, JPEG or WebP image.',
+    )
+  check(s.edits.background !== 'Image' || s.image, 'Choose a background image.')
+}
+export function importDesign(obj, p) {
+  check(
+    object(obj) && Object.keys(obj).every((k) => themeKeys.includes(k)),
+    'Choose a saved theme file.',
+  )
+  const next = { ...defaults(), ...obj, studio: obj.studio === undefined ? defaultStudio() : obj.studio }
+  checkTheme(next)
+
+  verifyPolicy({ ...p, card: next.card })
+  return snapshot(next)
+}
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+const toHex = (values) =>
+  '#' +
+  values
+    .map((v) =>
+      Math.max(0, Math.min(255, Math.round(v)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')
+export const mix = (a, b, t) => toHex(rgb(a).map((v, i) => v * (1 - t) + rgb(b)[i] * t))
+export function contrast(a, b) {
+  const x = themeRatio(a),
+    y = themeRatio(b)
+  return Math.max(x, y) / Math.min(x, y)
+}
+export function readable(color, bg = '#ffffff', minimum = 4.6) {
+  if (!hex.test(color)) return '#214fd4'
+  const end = themeRatio(bg) > 4.58 ? '#ffffff' : '#000000'
+  for (let i = 0; i <= 100; i += 2) {
+    const next = mix(color, end, i / 100)
+    if (contrast(next, bg) >= minimum) return next
+  }
+  return end
+}
+export function palette(p) {
+  const primary = readable(p.brand)
+  return [
+    primary,
+    readable(p.studio?.secondary || byId(p.studio?.id)?.secondary || toHex(rgb(primary).reverse())),
+    mix(primary, '#ffffff', 0.85),
+    mix(primary, '#111827', 0.8),
+  ]
+}
+export function suggested(p) {
+  const favorites = institutions[p.studio.institution]
+  const d = (x) => Math.hypot(...rgb(x.brand).map((n, i) => n - rgb(p.brand)[i]))
+  const score = (x) => d(x) + (favorites.includes(x.id) ? -118 : 0) + (x.preferred === p.mode ? -20 : 0)
+  return [...presets].sort((a, b) => score(a) - score(b)).slice(0, 5)
+}
+export function applyPreset(p, id, how = 'style') {
+  const current = p.studio || defaultStudio(),
+    def = byId(id)
+  check(def, 'Unknown preset.')
+  const locks = current.locks
+  const auto = how === 'reset' || how === 'shuffle'
+  const keeps = (k) => locks.includes(k) || (!auto && current.manual.includes(k))
+  const studio = { ...current, id, edits: {}, manual: current.manual.filter(keeps) }
+  const next = { ...p, studio }
+  for (const [k, v] of Object.entries(def.base)) if (!keeps(k)) next[k] = v
+  if (!keeps('brand')) {
+    if (!auto && current.id === 'original' && (p.logo || p.brand !== colors[0]))
+      studio.manual.push('brand')
+    else next.brand = readable(def.brand)
+  }
+  if (!keeps('mode')) next.mode = def.preferred
+  if (!keeps('secondary')) studio.secondary = ''
+  else if (!studio.secondary) studio.secondary = byId(current.id)?.secondary || byId('flat2').secondary
+  for (const k of [...Object.keys(extras), ...Object.keys(ranges)])
+    if (keeps(k))
+      studio.edits[k] =
+        current.edits[k] ??
+        byId(current.id)?.detail[k] ??
+        (k === 'background' ? 'Solid' : byId('flat2').detail[k])
+  return next
+}
+export function edit(p, changes) {
+  const studio = { ...p.studio, edits: { ...p.studio.edits }, manual: [...p.studio.manual] }
+  const result = { ...p, studio }
+  for (const [key, v] of Object.entries(changes)) {
+    if (keys.includes(key) && !studio.manual.includes(key)) studio.manual.push(key)
+    if (Object.hasOwn(extras, key) || Object.hasOwn(ranges, key)) studio.edits[key] = v
+    else if (Object.hasOwn(studio, key)) studio[key] = v
+    else result[key] = v
+  }
+  return result
+}
+export function resetKey(p, k) {
+  const base = byId(p.studio.id) || byId('flat2')
+  const s = {
+    ...p.studio,
+    manual: p.studio.manual.filter((x) => x !== k),
+    edits: { ...p.studio.edits },
+    locks: p.studio.locks.filter((x) => x !== k),
+  }
+  delete s.edits[k]
+  const result = { ...p, studio: s }
+  if (k === 'secondary') s.secondary = ''
+  else if (k === 'brand') result.brand = readable(base.brand)
+  else if (Object.hasOwn(base.base, k)) result[k] = base.base[k]
+  else if (k in options) result[k] = k === 'mode' ? base.preferred : options[k][0]
+  else if (k === 'motion') result.motion = true
+  else if (k === 'layout') result.layout = 'Academy'
+  return result
+}
+export function shuffle(p, random = Math.random) {
+  const pick = (arr) => arr[Math.floor(random() * arr.length)]
+  const out = applyPreset(p, pick(presets.filter((x) => x.id !== p.studio.id)).id, 'shuffle')
+  if (!p.studio.locks.includes('layout')) out.layout = pick(layouts)
+  if (!p.studio.locks.includes('nav')) out.nav = pick(options.nav)
+  return out
+}
+export function institutionDesign(p, kind) {
+  const [layout, ...ids] = institutions[kind]
+  const next = applyPreset(p, ids[0])
+  next.studio.institution = kind
+  if (!p.studio.locks.includes('layout')) next.layout = layout
+  return next
+}
+export function resolved(p, screen = '') {
+  const s = p.studio || defaultStudio()
+  const override = s.screens[screen]
+  const preset = byId(override || s.id) || byId('flat2')
+  const q = override ? applyPreset(p, override) : { ...p, studio: s }
+  // Screen variants inherit branding and the institution's day/night choice.
+  const [primary, secondary] = palette({ ...q, brand: p.brand })
+  const detail = { ...preset.detail, ...q.studio.edits }
+  if (!override && s.id === 'original' && !s.edits.background) detail.background = 'Solid'
+  const dark = p.mode === 'Dark'
+  const shade = ['luxe', 'deco', 'steam', 'paper', 'scrap', 'tactile', 'riso', 'future'].includes(
+    preset.id,
+  )
+    ? secondary
+    : primary
+  const page = mix(dark ? '#0d1420' : '#f5f7fb', shade, dark ? 0.13 : 0.09)
+  const paper = mix(
+    dark ? '#192436' : '#ffffff',
+    shade,
+    preset.id === 'soft' ? 0.1 : dark ? 0.07 : 0.016,
+  )
+  const ink = dark ? '#f6f8ff' : '#182239'
+  const muted = dark ? '#c1cde0' : '#46546d'
+  const p1 = dark ? readable(mix(primary, '#ffffff', 0.48), paper, 5) : readable(primary, paper, 5)
+  const p2 = readable(p.studio?.secondary || preset.secondary)
+  const high = readable(p.studio?.secondary || preset.secondary, paper, 4.6)
+  const asset = detail.background === 'Image' ? s.image : ''
+  const skin = paint({ ...q, mode: p.mode }, detail, {
+    primary,
+    secondary: p.studio?.secondary || preset.secondary,
+    ink,
+    page,
+    paper,
+    muted,
+    dark,
+    p1,
+    p2,
+    high,
+    id: override || s.id,
+  })
+  return {
+    id: override || s.id,
+    font: q.font,
+    quality: s.quality,
+    skin,
+    vars: { ...skin.vars, '--af-img': asset ? 'url("' + asset + '")' : 'none' },
+    attrs: skin.attrs,
+  }
+}
+export function compile(p) {
+  checkTheme(p)
+  const s = p.studio || defaultStudio()
+  const entry = (key) => {
+    const { skin, vars, ...rest } = resolved(p, key)
+    delete vars['--af-img']
+    return {
+      ...rest,
+      vars,
+      legacy: !key && s.id === 'original' && !s.manual.length && !Object.keys(s.edits).length,
+    }
+  }
+  return {
+    base: entry(''),
+    screens: Object.fromEntries(Object.keys(s.screens).map((key) => [key, entry(key)])),
+    image: s.edits.background === 'Image' ? s.image : '',
+    whiteLabel: s.whiteLabel,
+  }
+}
+export function report(p) {
+  const r = resolved(p),
+    ratio = themeRatio(p.brand),
+    chosen = byId(r.id)
+  const pairs = [
+    ['Action text', ratio],
+    ['Body text', contrast(r.vars['--ink'], r.vars['--paper'])],
+    ['Secondary text', contrast(r.vars['--muted'], r.vars['--paper'])],
+  ]
+  const costly =
+    chosen?.cost === 'High' ||
+    +r.vars['--af-blur'].replace('px', '') > 10 ||
+    r.attrs['data-bg'] === 'Animated'
+  return {
+    pairs,
+    passed: pairs.every(([, v]) => v >= 4.5),
+    cost: costly ? 'High' : chosen?.cost || 'Low',
+    overrides: p.studio.manual.length,
+    screens: Object.keys(p.studio.screens).length,
+    fix: readable(p.brand),
+  }
+}
