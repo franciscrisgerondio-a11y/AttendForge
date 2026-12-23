@@ -1,16 +1,16 @@
 Unicode true
 Target amd64-unicode
 Name "AttendForge"
-OutFile "..\AttendForge-Setup-0.6.0.exe"
+OutFile "..\AttendForge-Setup-0.6.1.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\AttendForge"
 SetCompressor /SOLID lzma
 Icon "..\src-tauri\icons\icon.ico"
 UninstallIcon "..\src-tauri\icons\icon.ico"
-VIProductVersion "0.6.0.0"
+VIProductVersion "0.6.1.0"
 VIAddVersionKey /LANG=1033 "ProductName" "AttendForge"
 VIAddVersionKey /LANG=1033 "FileDescription" "AttendForge offline builder setup"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.6.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.6.1"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "AttendForge"
 Page instfiles
 UninstPage uninstConfirm
@@ -25,7 +25,7 @@ Section
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateShortCut "$SMPROGRAMS\AttendForge.lnk" "$INSTDIR\AttendForge.exe"
  WriteRegStr HKCU "${APPKEY}" "DisplayName" "AttendForge"
- WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.6.0"
+ WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.6.1"
  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\AttendForge.exe"
  WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegDWORD HKCU "${APPKEY}" "NoModify" 1
