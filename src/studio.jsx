@@ -33,7 +33,7 @@ import {
 import { Field, Modal, Toggle, save } from './ui.jsx'
 import { CardDesigner } from './design.jsx'
 import { processImage } from './generate.js'
-import { Logo, Entry } from './tracker.jsx'
+import { Welcome } from './welcome.jsx'
 import { layouts, colors, themeRatio, id, initial } from './model.js'
 import {
   options,
@@ -293,19 +293,7 @@ function Gallery({ p, onApply, prefs, change, Sample, close, startCompare = fals
                     <div className={'frame dev' + device}>
                       {login ? (
                         <div className="loginDemo">
-                          <Entry p={display(design)}>
-                            {design.banner && <img className="banner" alt="" src={design.banner} />}
-                            <div className="card stack">
-                              <Logo p={design} />
-                              <h1>{design.title}</h1>
-                              <p>Staff access</p>
-                              <button className="google" disabled>
-                                Sign in with Google
-                              </button>
-                              <button disabled>Offline scanner</button>
-                              <small>{p.privacy}</small>
-                            </div>
-                          </Entry>
+                          <Welcome p={display(design)} />
                         </div>
                       ) : (
                         <Sample
