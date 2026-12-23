@@ -26,6 +26,7 @@ import {
   readable,
   suggested,
 } from '../src/theme-engine.js'
+import { ornaments } from '../src/ornaments.js'
 import { budget } from '../src/appearance.js'
 const seed = () => ({ ...initial(), studio: defaultStudio() })
 test('All 34 designs compile across ten templates in both modes with readable base colors', () => {
@@ -164,4 +165,25 @@ test('Forced scanner budget, limited devices, unsupported effects and contrast c
   assert.equal(budget('Balanced', false, false, false, true), 'Balanced')
   for (const c of ['#fffaaa', '#ffeedd', '#222222', '#828282', '#ffffff', '#000000'])
     assert.ok(themeRatio(readable(c)) >= 4.5)
+})
+
+test('All presets retain distinct inline artwork and readable navigation with one locked school color', () => {
+  const p = seed()
+  p.studio.locks = ['brand']
+  for (const mode of options.mode) {
+    const art = new Set()
+    for (const t of presets) {
+      const v = compile({ ...applyPreset(p, t.id), mode }).base.vars
+      const drawing = v['--af-art']
+      assert.ok(drawing.startsWith('url("data:image/svg+xml,%3Csvg'))
+      const svg = decodeURIComponent(drawing)
+      assert.doesNotMatch(svg, /script|<image|href=|foreignObject|onload=/i)
+      art.add(drawing)
+      assert.ok(contrast(v['--af-rail'], v['--af-rail-text']) >= 4.5, t.id)
+      assert.ok(contrast(v['--af-current'], v['--af-current-text']) >= 4.5, t.id)
+      const ids = [...ornaments([t.id]).matchAll(/data-skin="([^"]+)"/g)].map((m) => m[1])
+      assert.deepEqual([...new Set(ids)], [t.id])
+    }
+    assert.equal(art.size, 34)
+  }
 })
