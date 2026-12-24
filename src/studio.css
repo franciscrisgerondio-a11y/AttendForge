@@ -503,3 +503,351 @@ button.miniButton:focus-visible {
 .mini .miniTiles > div:nth-child(2) > i {
   color: var(--af-alt);
 }
+
+/* Design studio controls */
+.advanced7 summary,
+.assignment7,
+.reset7,
+.approval7,
+.jump7,
+.directorRow,
+.compareStage {
+  min-width: 0;
+}
+.advanced7 > summary {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #243355;
+}
+.advanced7 > summary:after {
+  content: '+';
+  margin-left: auto;
+  font-size: 18px;
+}
+.advanced7[open] > summary:after {
+  content: '−';
+}
+.advanced7 > summary svg {
+  color: #3758cf;
+}
+.advanced7 > summary small {
+  font-size: 11px;
+  background: #edf2ff;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: #364f9c;
+}
+.studioEditor details details {
+  border-top: 1px solid #dfe5f0;
+  padding-top: 10px;
+}
+.studioEditor details details > summary {
+  padding: 8px 0;
+  cursor: pointer;
+  font-weight: 630;
+  font-size: 13px;
+}
+.studioEditor details details .stack {
+  margin-top: 10px;
+}
+.reset7 {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.advanced7 input,
+.advanced7 select,
+.assignment7 select,
+.advanced7 button,
+.jump7 button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.swatches7,
+.impactBar,
+.impactBar > div,
+.directorRow,
+.compact7 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.swatches7 button,
+.swatches7 span {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: var(--swatch);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px #233a5526;
+  border: 2px solid white;
+}
+.swatches7 button[aria-pressed='true'] {
+  outline: 2px solid #365ad4;
+  background: var(--swatch);
+}
+.swatches7 button:hover {
+  background: var(--swatch);
+  outline: 2px solid #879dcc;
+}
+.swatches7 svg {
+  color: #202c4a;
+  background: white;
+  border-radius: 4px;
+  padding: 2px;
+}
+.swatchEdit,
+.triple7,
+.pick7 {
+  display: grid;
+  gap: 7px;
+  align-items: center;
+  grid-template-columns: 44px minmax(0, 1fr) 76px;
+}
+.swatchEdit input[type='color'] {
+  width: 100%;
+  padding: 4px;
+  height: 42px;
+}
+.triple7 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pick7 {
+  grid-template-columns: 23px minmax(0, 1fr);
+  align-items: end;
+}
+.pick7 > span {
+  height: 23px;
+  border-radius: 6px;
+  margin-bottom: 9px;
+  border: 1px solid #98a4bb;
+}
+.gradient7 {
+  height: 50px;
+  border-radius: 10px;
+}
+.approval7 {
+  padding: 12px;
+  border-radius: 12px;
+  background: #edf2ff;
+}
+.slider7 {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.slider7 b {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: #2846aa;
+}
+.slider7 input {
+  padding: 0;
+  width: 100%;
+}
+.motionDemo {
+  padding: 34px 14px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(#c4cfee 1px, transparent 1px) 0 0/12px 12px,
+    #eff3ff;
+  border: 1px solid #dfe5f0;
+  border-radius: 14px;
+  overflow: hidden;
+  --af-link: #3059ca;
+  --af-b: #7e46e8;
+  --tint: #d2dfff;
+}
+.motionDemo button,
+.motionDemo button:hover {
+  background: #284ac4;
+  color: white;
+  padding: 12px 16px;
+}
+.jumpItems {
+  padding: 6px;
+  max-height: 250px;
+  overflow: auto;
+  border: 1px solid #d9e0ec;
+  border-radius: 10px;
+}
+.jumpItems button {
+  border: none;
+  justify-content: flex-start;
+  text-align: left;
+}
+.jumpItems button:first-child {
+  flex: 1;
+}
+.jumpItems button[aria-pressed='true'] {
+  color: #93600a;
+  background: #fff5d9;
+}
+.direction,
+.impactBar {
+  margin: 0 4% 6px;
+}
+.directorRow > * {
+  min-height: 35px;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.directorRow select {
+  width: 110px;
+  flex: 1;
+}
+.directorRow + .directorRow {
+  margin-top: 4px;
+}
+.impactBar {
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-top: 6px;
+}
+.impactBar > div {
+  overflow: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+  padding: 4px 3px;
+}
+.impactBar button,
+.impactBar small {
+  white-space: nowrap;
+  min-height: 32px;
+  font-size: 11px;
+  flex-shrink: 0;
+  padding: 6px 9px;
+}
+.impactBar > button {
+  background: #e7edff;
+  color: #243fa7;
+  border-color: #d7e0ff;
+}
+.impactBar button[aria-pressed='true'] {
+  background: #264cc5;
+  color: white;
+}
+.compareStage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.compareFrames {
+  display: flex;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.compareFrames .frame {
+  min-width: min(228px, 92%);
+  flex: 1;
+}
+.compareFrames .stillPreview {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.sampleDialog {
+  max-width: 420px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.previewMobile {
+  display: none;
+}
+.studio:has(.direction) .studiobar,
+.studio:has(.direction) .legend {
+  padding-block: 9px;
+}
+.studio:has(.direction) {
+  overflow: auto;
+}
+.studio:has(.direction) .stage {
+  min-height: 245px;
+}
+@media (max-width: 860px) {
+  .previewMobile {
+    display: block;
+  }
+  .wizard:has(.previewMobile) footer {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .wizard:has(.previewMobile) footer button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .direction,
+  .impactBar {
+    margin-inline: 8px;
+  }
+  .compareFrames {
+    flex-direction: column;
+  }
+  .compareFrames .frame {
+    min-height: 280px;
+  }
+  .directorRow > * {
+    min-height: 44px;
+  }
+}
+@media (max-height: 520px) {
+  .studio.expanded:has(.direction) .studiobar {
+    padding-block: 2px;
+  }
+  .studio.expanded:has(.direction) .stage {
+    min-height: 160px;
+  }
+  .studio.expanded .impactBar {
+    display: none;
+  }
+}
+
+.wizard.editingDrawer {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  z-index: 15;
+  height: 46dvh;
+  min-height: 0;
+  max-height: 46dvh;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  box-shadow: 0 -4px 18px #192f4d24;
+  border-radius: 14px 14px 0 0;
+  overflow: hidden;
+}
+.wizard.editingDrawer > .controls {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.wizard.editingDrawer > footer {
+  display: none;
+}
+.wizard.editingDrawer + .studio.expanded {
+  height: 54dvh;
+  inset: 0 0 auto;
+}
+.wizard.editingDrawer + .studio.expanded .impactBar,
+.wizard.editingDrawer + .studio.expanded .legend {
+  display: none;
+}
+.drawerClose {
+  padding: 9px;
+  min-height: 40px;
+  background: #edf2ff;
+  color: #253783;
+}
