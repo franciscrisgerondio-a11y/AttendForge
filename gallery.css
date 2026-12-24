@@ -1,0 +1,163 @@
+body:has(.exhibit) {
+  height: auto;
+  overflow: auto;
+  background: #f1f4fa;
+  color: #17243d;
+}
+#root:has(.exhibit) {
+  height: auto;
+  overflow: visible;
+}
+.exhibit {
+  width: min(1240px, 94%);
+  margin: auto;
+  padding-bottom: 36px;
+}
+.exhibit header {
+  height: 76px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 19px;
+  font-weight: 750;
+}
+.exhibit header small,
+.exhibitGrid > section > small:first-child {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #41527a;
+  font-weight: 700;
+}
+.seal {
+  padding: 8px;
+  background: #2649bc;
+  color: white;
+  border-radius: 11px;
+  display: grid;
+}
+.exhibitGrid {
+  display: grid;
+  grid-template-columns: minmax(310px, 38%) minmax(0, 1fr);
+  gap: 20px;
+  margin: 10px 0 28px;
+}
+.exhibitGrid > section,
+.artbox {
+  border-radius: 20px;
+  border: 1px solid #ced7e8;
+  background: white;
+  overflow: hidden;
+  min-width: 0;
+}
+.exhibitGrid > section {
+  padding: clamp(16px, 3vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 16px;
+}
+.exhibitGrid > section h1 {
+  font-size: clamp(28px, 3vw, 42px);
+  letter-spacing: -1.4px;
+}
+.exhibitGrid > section p {
+  color: #526481;
+  line-height: 1.55;
+}
+.artbox .track {
+  min-height: 100%;
+  padding: clamp(14px, 2.5vw, 38px);
+}
+.artbox main {
+  padding: 0 !important;
+  width: 100%;
+  min-width: 0;
+  margin: auto;
+}
+.artbox .org {
+  font-size: 13px;
+}
+.artbox .scene {
+  margin-bottom: 0;
+}
+.artbox .scanWindow {
+  text-align: center;
+  padding: 22px;
+}
+.artbox .chart {
+  display: flex;
+  justify-content: space-around;
+  min-width: 0;
+  gap: 4px;
+}
+.artbox .chart > div {
+  min-width: 0;
+  flex: 1;
+}
+.artbox .chart b {
+  display: block;
+}
+.exhibit .catalog {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 12px;
+}
+.catalog button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px 14px;
+  white-space: normal;
+  text-align: left;
+}
+.catalog button[aria-pressed='true'] {
+  border-color: #3457cd;
+  outline: 2px solid #3457cd;
+}
+.catalog span {
+  width: 100%;
+  height: 66px;
+  border-radius: 8px;
+}
+@media (max-width: 850px) {
+  .exhibitGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exhibit header {
+    height: 62px;
+  }
+  .exhibit header > small {
+    display: none;
+  }
+  .artbox .row button {
+    padding: 6px;
+  }
+  .catalog button {
+    font-size: 12px;
+  }
+  .exhibit .catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .exhibitGrid > section .pair {
+    grid-template-columns: 1fr;
+  }
+  .exhibitGrid > section {
+    gap: 10px;
+  }
+  .exhibitGrid > section .field {
+    gap: 4px;
+  }
+  .exhibitGrid > section select {
+    min-height: 44px;
+  }
+}
+.exhibit .scene,
+.exhibit .trackerHeading h1 {
+  overflow-wrap: anywhere;
+}
