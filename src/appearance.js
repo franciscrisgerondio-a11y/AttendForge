@@ -8,7 +8,7 @@ export function budget(setting, scanning, slow, lowMemory, blurs) {
   if (setting === 'Balanced' || !blurs) return 'Balanced'
   return 'Full'
 }
-export function useAppearance(p, screen, style) {
+export function useAppearance(p, screen, style, mounted = true) {
   const [slow, setSlow] = useState(false)
   const active = p.appearance?.screens?.[screen] || p.appearance?.base
   const scan = screen === 'Scanner' || screen === 'Offline scanner'
@@ -40,24 +40,27 @@ export function useAppearance(p, screen, style) {
   const [device, setDevice] = useState('')
   useEffect(() => {
     const el = ref.current
-    if (!el || !Object.keys(p.appearance?.devices || {}).length) return
+    if (!mounted || !el || !Object.keys(p.appearance?.devices || {}).length) return
     const ro = new ResizeObserver(([e]) => {
       const w = e.contentRect.width
       setDevice(w <= 660 ? 'Phone' : w <= 1024 ? 'Tablet' : 'Desktop')
     })
     ro.observe(el.parentElement || el)
     return () => ro.disconnect()
-  }, [active?.legacy, screen, JSON.stringify(p.appearance?.devices)])
+  }, [mounted, active?.legacy, screen, JSON.stringify(p.appearance?.devices)])
   const size = p.appearance?.devices?.[device] || {}
   useEffect(
     () =>
-      bindMotion(
-        ref.current,
-        active,
-        screen,
-        level,
-        size.reduce || (!device && Object.keys(p.appearance?.devices || {}).length > 0),
-      ),
+      !mounted || p.demoOnly
+        ? undefined
+        : bindMotion(
+            ref.current,
+            active,
+            screen,
+            level,
+            size.reduce || (!device && Object.keys(p.appearance?.devices || {}).length > 0),
+            p.replayKind,
+          ),
     [
       screen,
       level,
@@ -67,6 +70,10 @@ export function useAppearance(p, screen, style) {
       size.reduce,
       device,
       p.replay,
+      p.replayKind,
+      p.demoOnly,
+      mounted,
+      active?.legacy,
     ],
   )
   if (!active || active.legacy) return { style }
@@ -76,6 +83,7 @@ export function useAppearance(p, screen, style) {
     ref,
     'data-reduce': size.reduce ? 'yes' : undefined,
     'data-quality': level,
+    'data-isolate': p.demoOnly || p.replayKind ? 'yes' : undefined,
     'data-area': screen,
     'data-camera': scan ? 'on' : 'off',
     style: {
