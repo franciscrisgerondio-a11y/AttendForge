@@ -1,3 +1,4 @@
+import { useDirector, Tools, Affected, Comparison, PreviewScene } from './preview-controller.jsx'
 import { Studio } from './studio.jsx'
 import { defaultStudio, byId } from './themes.js'
 import { checkTheme, compile } from './theme-engine.js'
@@ -61,7 +62,7 @@ const steps = [
 const historyKey = (id) => 'attendforge/history/' + id
 const pkey = 'attendforge/draft/'
 const defaultTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-function Config({ history, p, set, step, preview, notify, exportZip, busy }) {
+function Config({ director, history, p, set, step, preview, notify, exportZip, busy }) {
   const estimate = estimateUsage(p)
   const f = (key, label, options, extra = {}) => (
     <Field
@@ -170,7 +171,7 @@ function Config({ history, p, set, step, preview, notify, exportZip, busy }) {
       </>
     )
   if (step === 2) return <Roles p={p} set={set} preview={preview} />
-  if (step === 3) return <Studio {...{ p, set, notify, Sample, history }} />
+  if (step === 3) return <Studio {...{ p, set, notify, Sample, history, director }} />
   if (step === 4)
     return (
       <>
@@ -312,7 +313,7 @@ function Config({ history, p, set, step, preview, notify, exportZip, busy }) {
     </>
   )
 }
-function Sample({ p, device, rid, exit, large }) {
+function Sample({ p, device, rid, exit, large, d, fixed }) {
   const [api, A] = useState(null),
     [err, E] = useState(''),
     box = useRef(null),
@@ -389,11 +390,13 @@ function Sample({ p, device, rid, exit, large }) {
       1,
       device === 0
         ? large
-          ? Math.max(960, size[0])
-          : 1000
+          ? Math.max(1080, size[0])
+          : 1080
         : device === 1
           ? 760
-          : Math.min(390, size[0]),
+          : fixed
+            ? 390
+            : Math.min(390, size[0]),
     ),
     scale = Math.max(0.01, Math.min(1, size[0] / w))
   return (
@@ -408,7 +411,7 @@ function Sample({ p, device, rid, exit, large }) {
         }}
       >
         {api ? (
-          <Tracker p={{ ...p, appearance: compile(p) }} preview api={api} logout={exit} />
+          <PreviewScene p={{ ...p, appearance: compile(p) }} d={d} api={api} exit={exit} />
         ) : (
           <p>{err || 'Preparing sample data…'}</p>
         )}
@@ -430,6 +433,17 @@ function App() {
     [status, W] = useState('Local draft'),
     [busy, B] = useState(false),
     [loaded, R] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  useEffect(() => {
+    if (!full) setDrawer(false)
+  }, [full])
+  const director = useDirector(p, step, rid)
+  director.device = (v) => {
+    deviceChosen.current = true
+    D(['Desktop', 'Tablet', 'Phone'].indexOf(v))
+  }
+  const comparing =
+    step === 3 && ['Multi-device', 'Affected screens', 'Before and after'].includes(director.mode)
   const deviceChosen = useRef(false)
   useEffect(() => {
     const onResize = () => {
@@ -637,7 +651,12 @@ function App() {
             <span className="dot" /> Offline builder<small>Projects stay on this device.</small>
           </div>
         </aside>
-        <section className="wizard" inert={full}>
+        <section className={full && drawer ? 'wizard editingDrawer' : 'wizard'} inert={full && !drawer}>
+          {full && drawer && (
+            <button className="drawerClose" onClick={() => setDrawer(false)}>
+              Hide editing panel
+            </button>
+          )}
           <div className="controls">
             <small className="caps">Step {step + 1} of 6</small>
             <h1>{steps[step][0]}</h1>
@@ -645,6 +664,7 @@ function App() {
             <div className="stack">
               <Config
                 {...{
+                  director,
                   history: edits.current,
                   p,
                   set: update,
@@ -667,6 +687,11 @@ function App() {
                 <Plus /> New
               </button>
             )}
+            {step === 3 && (
+              <button className="previewMobile" onClick={() => F(true)}>
+                Preview
+              </button>
+            )}
             {step < 5 ? (
               <button className="primary" onClick={() => S(step + 1)}>
                 Continue <ArrowRight />
@@ -684,34 +709,53 @@ function App() {
               <span className="dot" />
               Live preview
             </strong>
+            {full && step === 3 && !drawer && (
+              <button className="previewMobile" onClick={() => setDrawer(true)}>
+                Edit design
+              </button>
+            )}
             {tools}
           </div>
+          {step === 3 && <Tools d={director} />}
           <div className="stage">
-            <div className={'frame dev' + device}>
-              <div className="chrome">
-                <span />
-                <span />
-                <span />
-                <small>
-                  <LockKeyhole /> {p.title || 'Tracker'}
-                </small>
-              </div>
-              <Sample
-                key={p.id}
-                {...{
-                  p,
-                  rid,
-                  device,
-                  large: full,
-                  exit: () => {
-                    F(false)
-                    V('owner')
-                    notify('Preview uses fictional staff.')
-                  },
-                }}
+            {comparing ? (
+              <Comparison
+                Sample={Sample}
+                p={p}
+                rid={rid}
+                d={director}
+                device={device}
+                exit={() => F(false)}
               />
-            </div>
+            ) : (
+              <div className={'frame dev' + device}>
+                <div className="chrome">
+                  <span />
+                  <span />
+                  <span />
+                  <small>
+                    <LockKeyhole /> {p.title || 'Tracker'}
+                  </small>
+                </div>
+                <Sample
+                  d={step === 3 ? director : undefined}
+                  key={p.id + rid}
+                  {...{
+                    p,
+                    rid,
+                    device,
+                    large: full,
+                    exit: () => {
+                      F(false)
+                      V('owner')
+                      notify('Preview uses fictional staff.')
+                    },
+                  }}
+                />
+              </div>
+            )}
           </div>
+          {step === 3 && <Affected d={director} />}
           <div className="row between legend">
             <small>Interactive sample · no live records</small>
             <button className="ghost" onClick={() => F(!full)}>
@@ -781,7 +825,7 @@ function App() {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 0.6.1</summary>
+              <summary>Updates & recovery · 0.7.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
