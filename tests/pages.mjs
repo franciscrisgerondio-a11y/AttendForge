@@ -194,12 +194,18 @@ try {
           const field = label.locator('input')
           const [chooser] = await Promise.all([p.waitForEvent('filechooser'), label.click()])
           assert.equal(await chooser.element().getAttribute('accept'), '.csv')
+          await chooser.setFiles([])
           await field.focus()
+          await p.waitForFunction(() => document.activeElement?.type === 'file')
+          await p.evaluate(
+            () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+          )
           const [keyboard] = await Promise.all([
             p.waitForEvent('filechooser'),
             p.keyboard.press('Enter'),
           ])
           assert.equal(await keyboard.element().getAttribute('accept'), '.csv')
+          await keyboard.setFiles([])
         }
         total++
         for (const msg of result) problem(msg, sample)
