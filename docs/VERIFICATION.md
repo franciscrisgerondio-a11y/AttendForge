@@ -1,6 +1,12 @@
-# AttendForge 0.6.1 release verification
+# AttendForge 0.7.0 release verification
 
 Local release candidate. Complete the live checks with fictional records before using student data. The full package includes Local-test-results.txt.
+
+## Studio regression tests
+
+After the build run npm run test:editor with ENGINE set to chromium, firefox or webkit. This exercises the actual offline builder, linking, motion controls, screen overrides, comparisons, sample states, sizing and generated configuration. Run npm run test:motion -- chromium and repeat with firefox and webkit. Each engine mounts a representative interface using the actual appearance hook and checks 34 styles × 12 presets × three widths, then 34 styles × light and dark × three widths with motion reduction. It exercises each animation separately. These checks verify activation, suppression and browser errors. They do not measure physical frame rates or certify visual quality.
+
+For a real pilot try phone rotation, the on-screen keyboard, high contrast, screen reader and a slow camera while editing a palette with actual school colors. Check legibility on photos and gradients as well as custom foregrounds, decorative effects, printed QR cards and status colors. Test a private backup before replacing a live build.
 
 ## Functional and security coverage
 
@@ -23,7 +29,7 @@ Local release candidate. Complete the live checks with fictional records before 
 - Time advances across 191 simulated calendar days with mocked Google responses, a 30-day interval, no visits and no midnight triggers. Other tests exercise stale scheduler detection, revocation, webhook cooldown, monitor locking, mail quotas and recovery. A simulated first deployment tests the local consent callback and separate-account requirement with fictional Google responses. A simulated update checks release verification, monitor credentials and public files without publishing.
 - Extended checks cover simulated phone rotation and touch interaction, keyboard focus, reduced motion and accessibility samples for 10 layouts in two color modes. Print checks render PDFs and match 20 QR cards to their original data at 150 dpi and count 140 attendance entries. Device profiles do not test real camera hardware or assistive technology.
 
-## Design checks in 0.6.1
+## Design checks in 0.7.0
 
 Run `npm run build` first. Run `npm run test:pages -- chromium` and repeat with `firefox` and `webkit`. Install each Playwright browser before testing. Set the environment variable `AUDIT_VIEWS=1` to add 102 rotating axe samples in Chromium. Set `SNAPSHOTS` to a private output directory for overview, scanner, students and sign-in screenshots. Set `ALL_SHOTS=1` as well to capture every screen.
 
@@ -35,7 +41,7 @@ The gallery tests exercise search, favorites, interactive comparison, phone and 
 
 Before publishing, confirm that only approved public images and text appear on the sign-in page. Check the longest institution name, low vision and high contrast settings, keyboard focus, animation preferences, actual logo colors, printed QR codes, the busiest roster and offline scanning on the slowest supported device. Repeat in every language used by staff. The bundled decorative fonts use a Latin subset with system fallbacks for other scripts.
 
-## Responsive checks in 0.6.1
+## Responsive checks in 0.7.0
 
 The layout suite checks the six wizard steps, all nine owner pages, ten templates, long school names, portrait and landscape layouts, sign-in, offline unlock, project and QR dialogs, role comparison, report pagination and the deployment guide. Widths span 320 to 1,920 CSS pixels, including the break between the phone and tablet layouts. Chromium includes extra checks with forced colors and dark-theme accessibility samples. A programmatically resized browser is only an approximation of each physical device.
 
