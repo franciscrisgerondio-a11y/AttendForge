@@ -1,74 +1,59 @@
-AttendForge 0.6.1  |  Local release verification
-20 December 2026, Ulaanbaatar  |  Linux x64, Node 24.24.0
+AttendForge 0.7.0  |  Local verification
+20 December 2026, Manila  |  Linux x64, Node 24.24.0
 
-Use fictional data for the next stage. Read docs/VERIFICATION.md before any live use.
-No live Firebase deployment, Cloudflare service, real OAuth grant, outgoing alert
-or student data was used. The included setup targets free plans only.
+The release uses the existing free-plan configuration. All browser records are fictional.
+No live Firebase, Cloudflare or Google service was provisioned or billed.
 
-Build and integrity
-• A clean npm ci and build produced the identical offline HTML.
-• npm audit found zero known issues in the locked npm dependency graph at test time.
-  This does not audit deployment tools, Windows binaries, provider settings or business logic.
-• All three generated ZIPs passed CRC, source comparisons and deployment file checksums.
-• The Windows x64 installer cross-compiled with MinGW-w64 and NSIS. 7-Zip extracted
-  the exact launcher, standalone HTML and notices. The installer is unsigned.
-  A Windows session is still needed for runtime, update and removal tests.
+Highlights
+• A fresh install and build produced byte-identical offline HTML. The npm audit of
+  the locked project dependency graph returned zero known issues at test time.
+  This is not an independent security audit.
+• The unsigned Windows installer was cross-compiled with MinGW and NSIS.
+  Its extracted launcher, offline HTML and third-party notices matched the originals.
+• Generated private packages from all three engines passed content and checksum checks.
+• The page matrix covered 34 styles on 14 screens at phone, tablet and desktop sizes.
+  Chromium ran 102 rotating axe samples. The file chooser test dismisses the first
+  chooser before trying the second activation. Click and Enter were both exercised.
+• The overview tests rotate widths and navigation across 10 layouts and two modes.
+• Motion tests mount representative content with the real appearance hook and
+  presets. Checks cover activation of 78 effects, 34 styles with 12 motion presets,
+  and 34 styles with both light and dark modes under reduced motion at three widths.
+  These tests do not measure physical device frame rates or compare every frame.
+• The test of per-page overrides navigated 27 page changes across nine distinct
+  staff screens at three sizes. Add student and QR card dialogs were exercised
+  separately for the 34 designs at four sizes.
+• Browser tests use simulated roles and sample data. The mobile profiles are
+  emulations. They cannot prove physical camera, keyboard or printer compatibility.
 
-Offline builder
-Chromium, Firefox and WebKit passed all six wizard accessibility samples, free usage
-warning behavior, role changes, theming, image-based QR scanning, CSV downloads,
-source and public file isolation, autosave, legacy import and mobile width checks.
+CHROMIUM
+chromium 1428 page checks and 102 accessibility samples passed
+chromium palette, motion, screen edits, comparison, samples, sizes and export passed.
+chromium gallery, comparison, overrides, locks, palette, uploads, favorites, persistence, undo/redo, selected fonts, tracker ZIP, local sign-in, offline scanner and setup recovery passed.
+chromium 244 responsive view checks passed across 320–1920 px, portrait and landscape.
+chromium 34 designs, 78 effects, 5 viewport sizes and static mode passed
+chromium design matrix passed
+chromium 1224 motion and 204 reduced motion checks passed
+chromium 272 dialog views passed
 
-Design Studio
-• Chromium, Firefox and WebKit each rendered 680 overview combinations.
-  The matrix crossed 34 styles, 10 templates and 2 light or dark settings.
-  Navigation and viewport varied across the 2,040 views. Each case checked
-  the selected style, background, content, active tab and overflow.
-• Chromium ran 34 additional automated accessibility samples on the overview.
-• All three engines exercised an offline brand upload, palette, filters, favorites,
-  previews, comparison widths, overrides, saved styles, locks, undo and redo,
-  theme files, a generated tracker, font selection, QR scanner rendering and
-  recovery from missing configuration. The sample gallery and sign-in screens
-  were checked with axe. No Google sign-in or publication was performed.
-• The setup recovery test deliberately delays the branding response so the
-  configuration failure arrives first. Retry must return to the themed login.
+FIREFOX
+firefox 1428 page checks and 0 accessibility samples passed
+firefox palette, motion, screen edits, comparison, samples, sizes and export passed.
+firefox gallery, comparison, overrides, locks, palette, uploads, favorites, persistence, undo/redo, selected fonts, tracker ZIP, local sign-in, offline scanner and setup recovery passed.
+firefox 241 responsive view checks passed across 320–1920 px, portrait and landscape.
+firefox 34 designs, 78 effects, 5 viewport sizes and static mode passed
+firefox design matrix passed
+firefox 1224 motion and 204 reduced motion checks passed
+firefox 272 dialog views passed
 
-• The extra check-per-page.mjs rehearsal in the full ZIP switched across nine
-  owner pages at three widths with nine different style overrides, dark mode,
-  bottom icon navigation and the optional credit enabled.
-
-Cross-page design verification
-• All three engines each checked 1,428 views. The full matrix includes 34 designs
-  on each of 14 screens at phone, tablet and desktop sizes in every engine.
-  The nine staff pages include Overview, Scanner, Students, Sessions, Reports,
-  Team, Activity, Health and Settings. Other screens include sign-in, activation,
-  offline scanner, loading and setup error.
-• The 4,284 page checks passed. Chromium ran 102 additional rotating axe samples.
-  Geometry, clipping, applied styles, session details, inline artwork and scanner
-  performance settings were tested with simulated school data.
-• Native CSV picker opening was verified with pointer and keyboard on all nine
-  browser and viewport pairs using Claymorphism. A separate test confirms
-  distinct artwork and contrast on navigation under one locked school color.
-• The optional review gallery contains 408 screenshots captured in Chromium
-  across 34 styles, three viewport sizes and four screens. These are viewport
-  captures. The other engines and screens were covered by automated checks.
-  The gallery opened offline in all three engines. All images decoded with
-  expected dimensions. Filtering, previous and next, zoom and resizing passed.
-• An extra dialog rehearsal checked Add student and QR cards in each design
-  at 320 × 710, 844 × 390, 768 × 1024 and 1440 × 880 in all three engines.
-  All 816 views passed the size, content and visible dialog checks.
-
-Responsive UI verification
-chromium  244 view checks passed.
-webkit  241 view checks passed.
-firefox  241 view checks passed.
-The 726 automated view checks include six setup steps, all nine owner pages, ten
-tracker templates, long branding, dialogs, pagination, sign-in, offline unlock,
-the deployment instructions and phone rotation. Chromium adds forced colors.
-The tests exercise screen widths from 320 to 1,920 CSS pixels, including
-660 and 661 pixels at the phone navigation breakpoint. Checks include the
-active navigation item, button boundaries and page width. These are repeated
-layout assertions in browser engines. Physical device checks remain open.
+WEBKIT
+webkit 1428 page checks and 0 accessibility samples passed
+webkit palette, motion, screen edits, comparison, samples, sizes and export passed.
+webkit gallery, comparison, overrides, locks, palette, uploads, favorites, persistence, undo/redo, selected fonts, tracker ZIP, local sign-in, offline scanner and setup recovery passed.
+webkit 241 responsive view checks passed across 320–1920 px, portrait and landscape.
+webkit 34 designs, 78 effects, 5 viewport sizes and static mode passed
+webkit design matrix passed
+webkit 1224 motion and 204 reduced motion checks passed
+webkit 272 dialog views passed
 
 Generated tracker and PWA
 Touch simulation Pixel 7 portrait, landscape, QR image and search passed.
@@ -82,10 +67,7 @@ Ten layouts fit three viewports.
 Generated PWA cold launch, simulated camera, encrypted queue recovery and reconnect passed.
 Nine tracker accessibility samples passed.
 
-Deployment and offline Worker simulation
-The initial setup callback ran on localhost. Provider responses, CLI publishing,
-the alert recipient and subsequent time progression were simulated. The Wrangler
-dry run used the actual generated Worker. No private deployment was published.
+Local deployment rehearsal
 Generated Worker configuration and Wrangler dry run passed.
 First deployment with real local consent callback, simulated Google responses, distinct identity requirement and credential isolation passed.
 Simulated update, live verification, stale release detection and monitor setup with isolated secret passed.
@@ -93,19 +75,17 @@ Local preflight, headers, public/private boundary, update protection and checksu
 SQL usage counters, repeated scheduled invocations, 32 simultaneous scans and one saved visit passed.
 Worker on local workerd passed mocked Google JWT, activation, rollback and concurrent write tests.
 
-School rehearsal
-Timings below describe a local runtime. They cannot predict live latency or CPU use.
-Counters are application SQL estimates and exclude other apps and provider overhead.
+Local workload and restore simulation
 Local Worker detected a stale schedule, recovered and completed one mocked Google exchange.
 1,200 students, 24 local staff clients, 2,400 arrival/departure events, 240 device timestamps, 24 safe replay attempts.
-Local elapsed 4.4 s. Median 36.9 ms. p95 63.3 ms.
+Local elapsed 4.6 s. Median 32.2 ms. p95 64.7 ms.
 Scan phase delta {"requests":2425,"reads":35046,"writes":26473}
-Local recovery into separate empty storage in 404 ms. Encrypted backup 1364789 characters.
-Source SQL usage snapshot {"requests":2538,"reads":65029,"writes":39084,"bytes":1679360}
-Recovery SQL usage snapshot {"requests":53,"reads":34511,"writes":20784,"bytes":1232896}
+Local recovery into separate empty storage in 318 ms. Encrypted backup 1364789 characters.
+Source SQL usage snapshot {"day":"2026-12-20","requests":2538,"reads":65029,"writes":39084,"bytes":1675264}
+Recovery SQL usage snapshot {"day":"2026-12-20","requests":53,"reads":34511,"writes":20784,"bytes":1232896}
 All restored rows, visit records, credentials, staff roles and enrollments matched. Local runtime only.
 
-Automated Node tests
+Node tests
 ✔ non-destructive legacy migration builds exactly one visit and keeps the owner
 ✔ recurring sessions respect yearly holidays, half days, local times, replay and sync window
 ✔ replayed offline event, multiple visits and weighted grading stay consistent
@@ -123,6 +103,13 @@ Automated Node tests
 ✔ invalid policies fail validation before generation
 ✔ simultaneous year mapping moves each original group once
 ✔ offline vault and backup require a matching passphrase and reject corrupted data
+✔ Old themes and advanced projects round trip, including device preferences
+✔ Every preset and category maps to checked keyframes, including None
+✔ Overridden screens inherit unaffected settings and stay isolated
+✔ Modes, overrides, automatic foreground, deletion and gradients
+✔ Linked colors report affected screens and honor screen-specific overrides
+✔ Palette conversion, accessible bright colors and large linked palettes
+✔ Reject imported CSS, unknown scopes, invalid timings and dangling links
 ✔ independent mail monitor installs exactly one trigger and delays outage email until two failures
 ✔ monitor limits messages to known problem classes, retries exhausted mail quota and honors its lock
 ✔ external status cannot make a stale heartbeat current and reports no private information
@@ -153,17 +140,18 @@ Automated Node tests
 ✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown
 ✔ scope changes, disabled roles and audit access remain enforced
 ✔ computation excludes pending, suspended and excused sessions correctly
-ℹ tests 47
+ℹ tests 54
 ℹ suites 0
-ℹ pass 47
+ℹ pass 54
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
 
-Limits
-The unattended maintenance test simulated 191 days and seven successful token
-exchanges using test responses. No multi-month live result or uptime guarantee
-is implied. Verify quotas, real accounts and alerts, Windows, physical phones,
-backup recovery and rollback with authorized accounts. Independent security,
-manual accessibility and institutional review are necessary before the pilot.
+Limitations
+Check every institution's logo, palette and per-screen choices before publication.
+The tests sample known cases and cannot exhaust arbitrary combinations.
+A real pilot is required to verify live Google consent, owner recovery, scheduled
+monitoring, deployment credentials, quota usage, Windows installation and removal,
+actual mobile devices, backup recovery and rollback. No uptime guarantee is implied.
+See docs/VERIFICATION.md and the update procedure in docs/START-HERE.html.
