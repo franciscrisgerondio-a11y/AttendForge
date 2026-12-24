@@ -65,7 +65,11 @@ export function CameraBox({ onCode, notify }) {
   }, [front, active])
   return (
     <div className="stack">
-      {active && <video ref={video} muted playsInline />}
+      {active && (
+        <div className="scanWindow">
+          <video ref={video} muted playsInline />
+        </div>
+      )}
       <div className="row wrap">
         <button className="primary" onClick={() => start(!active)}>
           <Camera />
