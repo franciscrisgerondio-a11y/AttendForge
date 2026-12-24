@@ -1,0 +1,291 @@
+@media screen {
+  :is(.entry, .track)[data-skin][data-reduce='yes'],
+  :is(.entry, .track)[data-skin][data-reduce='yes'] *,
+  :is(.entry, .track)[data-reduce='yes']::before,
+  [data-skin].still *,
+  [data-skin].still::before {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-reduce='yes'] button {
+    transform: none !important;
+  }
+  [data-align='Center'] .trackerHeading > div {
+    text-align: center;
+  }
+  [data-align='End'] .trackerHeading > div {
+    text-align: end;
+  }
+  [data-align='Center'] .trackerHeading small {
+    justify-content: center;
+  }
+  [data-align='End'] .trackerHeading small {
+    justify-content: flex-end;
+  }
+  [data-picks~='overlay'] dialog::backdrop {
+    background: color-mix(in srgb, var(--pick-overlay) 60%, transparent);
+  }
+  [data-picks~='heading'] :is(h1, h2, h3) {
+    color: var(--pick-heading) !important;
+    text-shadow: none !important;
+  }
+  [data-picks~='icons'] .metric svg {
+    color: var(--pick-icons) !important;
+  }
+  [data-picks~='decoration'] .metric {
+    background: var(--pick-decoration) !important;
+  }
+  [data-picks~='border'] :is(input, select, .card, button:not(.google)) {
+    border-color: var(--pick-border) !important;
+  }
+  [data-picks~='card-border'] .card {
+    border: 1px solid var(--pick-card-border) !important;
+  }
+  [data-picks~='shadow'] .card {
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--pick-shadow) 23%, transparent);
+  }
+  [data-picks~='outline'] button:not(.google) {
+    border: 1px solid var(--pick-outline) !important;
+  }
+  [data-picks~='action'] button.primary {
+    background: var(--pick-action) !important;
+    color: var(--pick-action-text) !important;
+  }
+  [data-picks~='focus'] :focus-visible {
+    outline-color: var(--pick-focus) !important;
+  }
+  [data-picks~='placeholder'] input::placeholder {
+    color: var(--pick-placeholder);
+    opacity: 1;
+  }
+  [data-picks~='label'] .field > span:first-child {
+    color: var(--pick-label) !important;
+  }
+  [data-picks~='axis'] .chart small {
+    color: var(--pick-axis) !important;
+  }
+  [data-picks~='legend'] .card:has(.chart) > small {
+    color: var(--pick-legend) !important;
+  }
+  [data-picks~='grid-line'] .chart {
+    background: repeating-linear-gradient(
+      0deg,
+      transparent 0 31px,
+      var(--pick-grid-line) 31px 32px
+    ) !important;
+  }
+  .chart > div:nth-child(4n + 2) > b {
+    background: var(--pick-data-2, var(--af-bars)) !important;
+  }
+  .chart > div:nth-child(4n + 3) > b {
+    background: var(--pick-data-3, var(--af-bars)) !important;
+  }
+  .chart > div:nth-child(4n) > b {
+    background: var(--pick-data-4, var(--af-bars)) !important;
+  }
+  [data-picks~='card'] .card :is(h1, h2, h3) {
+    color: var(--pick-card-title) !important;
+    text-shadow: none !important;
+  }
+  [data-picks~='card'] .card small {
+    color: inherit;
+  }
+  .scanWindow {
+    position: relative;
+    overflow: hidden;
+    outline: 2px solid var(--pick-scan-frame, var(--af-link, var(--accent)));
+    outline-offset: -2px;
+    border-radius: var(--btn, 8px);
+  }
+  .scanWindow video {
+    display: block;
+    width: 100%;
+  }
+  .motionArt {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+  }
+  :has(> .motionArt):not(.track, .entry, dialog, .motionArt) {
+    position: relative;
+  }
+  .motionArt[data-motion-bg] {
+    z-index: -1;
+    background:
+      radial-gradient(ellipse at 20% 40%, var(--af-b), transparent 48%),
+      radial-gradient(ellipse at 70% 60%, var(--af-link), transparent 42%);
+    background-size: 180% 160%;
+    opacity: 0.32;
+  }
+  .motionArt[data-effect='Aurora'] {
+    background-image: linear-gradient(
+      125deg,
+      transparent,
+      var(--af-b),
+      transparent,
+      #3cf2cf,
+      transparent
+    );
+  }
+  .motionArt[data-effect='Gradient drift'] {
+    background-image: linear-gradient(70deg, var(--af-b), var(--af-link));
+  }
+  .motionArt:is([data-effect='Particles'], [data-effect='Floating shapes']) {
+    background: none;
+  }
+  .motionArt > .motionArt {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    opacity: 0;
+  }
+  .motionArt[data-effect='Floating shapes'] > .motionArt {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+  }
+  .motionArt[data-effect='Confetti'] > .motionArt {
+    border-radius: 0;
+    width: 5px;
+    height: 10px;
+  }
+  .motionArt:is(
+    [data-effect^='Progress'],
+    [data-effect='Underline sweep'],
+    [data-effect='Sliding indicator']
+  ) {
+    height: 3px;
+    top: auto;
+    transform-origin: left;
+    background: currentColor;
+  }
+  .motionArt[data-effect='Progress countdown'] {
+    transform-origin: right;
+  }
+  .motionArt[data-effect='Scan line'] {
+    background: var(--pick-scan-line, var(--af-link));
+    height: 3px;
+    top: 15%;
+  }
+  .motionArt[data-effect='Spinner'] {
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    margin: auto 6px auto auto;
+    width: 18px;
+    height: 18px;
+  }
+  .motionArt:is([data-effect='Shimmer'], [data-effect='Skeleton']) {
+    background: linear-gradient(100deg, transparent, #98a9c448, transparent);
+    background-size: 200% 100%;
+  }
+  .motionArt[data-effect='Skeleton'] {
+    inset: auto 0 0;
+    height: 6px;
+  }
+  .motionArt[data-effect='Count-up'] {
+    background: var(--paper);
+  }
+  .motionArt:is([data-effect='Dots'], [data-effect^='Checkmark']) {
+    inset: 0 6px auto auto;
+    font-weight: 800;
+  }
+  [data-result='success'],
+  [data-result='error'] {
+    padding-right: 26px;
+  }
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .motionArt {
+    display: none !important;
+  }
+}
+@media print {
+  .track *,
+  .entry * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media screen {
+  [data-picks~='secondary-surface'] :is(.filters, .trackerHeading) {
+    background: var(--pick-secondary-surface) !important;
+    color: var(--pick-secondary-surface-fg) !important;
+  }
+  [data-picks~='card'] :is(.card) {
+    background: var(--pick-card) !important;
+    color: var(--pick-card-fg) !important;
+  }
+  [data-picks~='table-header'] :is(th) {
+    background: var(--pick-table-header) !important;
+    color: var(--pick-table-text) !important;
+  }
+  [data-picks~='row'] :is(tbody td) {
+    background: var(--pick-row) !important;
+    color: var(--pick-row-fg) !important;
+  }
+  [data-picks~='alternate-row'] :is(tbody tr:nth-child(even) td) {
+    background: var(--pick-alternate-row) !important;
+    color: var(--pick-alternate-row-fg) !important;
+  }
+  [data-picks~='row-hover'] :is(tbody tr:hover td) {
+    background: var(--pick-row-hover) !important;
+    color: var(--pick-row-hover-fg) !important;
+  }
+  [data-picks~='selected-row'] :is(tbody tr:focus-within td) {
+    background: var(--pick-selected-row) !important;
+    color: var(--pick-selected-row-fg) !important;
+  }
+  [data-picks~='field'] :is(input, select, textarea, .sessionSummary) {
+    background: var(--pick-field) !important;
+    color: var(--pick-field-text) !important;
+  }
+  [data-picks~='hover'] :is(button:not(.google):enabled:hover) {
+    background: var(--pick-hover) !important;
+    color: var(--pick-hover-fg) !important;
+  }
+  [data-picks~='pressed'] :is(button:not(.google):enabled:active) {
+    background: var(--pick-pressed) !important;
+    color: var(--pick-pressed-fg) !important;
+  }
+  [data-picks~='disabled'] :is(button:not(.google):disabled) {
+    background: var(--pick-disabled) !important;
+    color: var(--pick-disabled-fg) !important;
+  }
+  [data-picks~='nav-hover'] :is(aside nav button:enabled:hover) {
+    background: var(--pick-nav-hover) !important;
+    color: var(--pick-nav-hover-fg) !important;
+  }
+  [data-picks~='information'] :is(.note) {
+    background: var(--pick-information) !important;
+    color: var(--pick-information-fg) !important;
+  }
+  [data-picks~='success'] :is([data-result='success']) {
+    background: var(--pick-success) !important;
+    color: var(--pick-success-fg) !important;
+  }
+  [data-picks~='error'] :is([role='alert'], [data-result='error']) {
+    background: var(--pick-error) !important;
+    color: var(--pick-error-fg) !important;
+  }
+  [data-picks~='warning'] :is(.warn) {
+    background: var(--pick-warning) !important;
+    color: var(--pick-warning-fg) !important;
+  }
+  [data-camera='on'][data-picks~='scan-success'] :is([data-result='success']) {
+    background: var(--pick-scan-success) !important;
+    color: var(--pick-scan-success-fg) !important;
+  }
+  [data-camera='on'][data-picks~='scan-error'] :is([data-result='error']) {
+    background: var(--pick-scan-error) !important;
+    color: var(--pick-scan-error-fg) !important;
+  }
+  [data-camera='on'][data-picks~='scan-warning'] :is(.scanStatus) {
+    background: var(--pick-scan-warning) !important;
+    color: var(--pick-scan-warning-fg) !important;
+  }
+}
