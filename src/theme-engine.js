@@ -1,3 +1,6 @@
+import { validateDesign, mergeStyle, emptyDesign } from './palette-engine.js'
+import { timeline } from './motion-presets.js'
+import { bind } from './color-assignments.js'
 import { check, layouts, themeRatio, colors } from './model.js'
 import { defaults, verifyPolicy } from './policy.js'
 import {
@@ -47,7 +50,7 @@ export function checkTheme(p) {
   check(
     object(s) &&
       s.v === 1 &&
-      Object.keys(s).every((k) => Object.hasOwn(defaultStudio(), k)) &&
+      Object.keys(s).every((k) => k === 'advanced' || Object.hasOwn(defaultStudio(), k)) &&
       (s.id === 'original' || byId(s.id)) &&
       inside(s.manual, keys) &&
       inside(s.locks, keys) &&
@@ -81,6 +84,7 @@ export function checkTheme(p) {
             /^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+={0,2}$/.test(img))),
       'Use a local PNG, JPEG or WebP image.',
     )
+  validateDesign(s.advanced, s.image)
   check(s.edits.background !== 'Image' || s.image, 'Choose a background image.')
 }
 export function importDesign(obj, p) {
@@ -166,7 +170,7 @@ export function edit(p, changes) {
   for (const [key, v] of Object.entries(changes)) {
     if (keys.includes(key) && !studio.manual.includes(key)) studio.manual.push(key)
     if (Object.hasOwn(extras, key) || Object.hasOwn(ranges, key)) studio.edits[key] = v
-    else if (Object.hasOwn(studio, key)) studio[key] = v
+    else if (key === 'advanced' || Object.hasOwn(studio, key)) studio[key] = v
     else result[key] = v
   }
   return result
@@ -243,11 +247,14 @@ export function resolved(p, screen = '') {
   const s = p.studio || defaultStudio()
   const override = s.screens[screen]
   const preset = byId(override || s.id) || byId('flat2')
-  const q = override ? applyPreset(p, override) : { ...p, studio: s }
+  const c = s.advanced || emptyDesign()
+  const local = c.pages[screen]?.style || {}
+  const q = { ...(override ? applyPreset(p, override) : { ...p, studio: s }), ...local }
   // Screen variants inherit branding and the institution's day/night choice.
   const [primary, secondary] = palette({ ...q, brand: p.brand })
-  const detail = { ...preset.detail, ...q.studio.edits }
-  if (!override && s.id === 'original' && !s.edits.background) detail.background = 'Solid'
+  const detail = { ...preset.detail, ...q.studio.edits, ...local }
+  if (!override && s.id === 'original' && !s.edits.background && !local.background)
+    detail.background = 'Solid'
   const dark = p.mode === 'Dark'
   const shade = ['luxe', 'deco', 'steam', 'paper', 'scrap', 'tactile', 'riso', 'future'].includes(
     preset.id,
@@ -278,7 +285,30 @@ export function resolved(p, screen = '') {
     high,
     id: override || s.id,
   })
+  const id = override || s.id
+  const status = bind(c, screen, p.mode, skin, { readable, contrast, mix })
+  if (local.alignment) skin.attrs['data-align'] = local.alignment
+  const fx = mergeStyle(c, screen, p.mode)
+  const motion = p.motion && fx.preset !== 'Static'
+  const shell = Object.fromEntries(
+    ['layout', 'buttons', 'nav', 'table', 'density', 'inputStyle', 'spacing', 'radius', 'font'].map(
+      (k) => [k, q[k]],
+    ),
+  )
+  shell.motion = motion
   return {
+    status,
+    shell,
+    fx: timeline(
+      id,
+      fx,
+      motion &&
+        (id !== 'original' ||
+          (!!s.advanced?.preset && s.advanced.preset !== 'Recommended') ||
+          !!Object.keys(s.advanced?.motion || {}).length ||
+          !!s.advanced?.pages[screen]?.motion ||
+          !!s.advanced?.pages[screen]?.preset),
+    ),
     id: override || s.id,
     font: q.font,
     quality: s.quality,
@@ -296,13 +326,22 @@ export function compile(p) {
     return {
       ...rest,
       vars,
-      legacy: !key && s.id === 'original' && !s.manual.length && !Object.keys(s.edits).length,
+      legacy:
+        !key && s.id === 'original' && !s.manual.length && !Object.keys(s.edits).length && !s.advanced,
     }
   }
+  const base = entry('')
+  const screens = Object.fromEntries(
+    [...new Set([...Object.keys(s.screens), ...Object.keys(s.advanced?.pages || {})])].map((key) => [
+      key,
+      entry(key),
+    ]),
+  )
   return {
-    base: entry(''),
-    screens: Object.fromEntries(Object.keys(s.screens).map((key) => [key, entry(key)])),
-    image: s.edits.background === 'Image' ? s.image : '',
+    base,
+    screens,
+    devices: s.advanced?.devices || {},
+    image: [base, ...Object.values(screens)].some((e) => e.attrs['data-bg'] === 'Image') ? s.image : '',
     whiteLabel: s.whiteLabel,
   }
 }
@@ -324,7 +363,8 @@ export function report(p) {
     passed: pairs.every(([, v]) => v >= 4.5),
     cost: costly ? 'High' : chosen?.cost || 'Low',
     overrides: p.studio.manual.length,
-    screens: Object.keys(p.studio.screens).length,
+    screens: new Set([...Object.keys(p.studio.screens), ...Object.keys(p.studio.advanced?.pages || {})])
+      .size,
     fix: readable(p.brand),
   }
 }
