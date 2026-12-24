@@ -73,7 +73,12 @@ export function brandStyle(p) {
           : 'Inter,Arial,sans-serif',
   }
 }
+function screenProject(p, view) {
+  const skin = p.appearance?.screens?.[view] || p.appearance?.base
+  return skin && !skin.legacy ? { ...p, ...skin.shell, paintStatus: skin.status } : p
+}
 export function Entry({ p, children, screen = 'Sign in' }) {
+  p = screenProject(p, screen)
   const visual = useAppearance(p, screen, brandStyle(p))
   return (
     <main className={'entry ' + p.mode + ' ' + p.buttons + (p.motion ? '' : ' still')} {...visual}>
@@ -337,7 +342,7 @@ function Analytics({ rows, p, role }) {
     </div>
   )
 }
-export function Tracker({ p, api, logout, offline, preview = false }) {
+export function Tracker({ p, api, logout, offline, preview = false, request, onNavigate }) {
   const [state, S] = useState(null),
     [page, P] = useState(''),
     [msg, M] = useState(''),
@@ -359,6 +364,8 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     session: '',
     status: '',
   })
+  const [result, resultType] = useState('')
+  p = screenProject(p, page)
   const visual = useAppearance(p, page, brandStyle(p))
   const lock = useRef(false),
     today = clock(p.zone).date,
@@ -371,6 +378,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     if (pane) pane.scrollTop = 0
     else window.scrollTo(0, 0)
     P(page)
+    resultType('')
     M('')
     Q('')
     Z('')
@@ -395,6 +403,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
     try {
       await fn()
     } catch (e) {
+      resultType('error')
       M(e.message)
     } finally {
       lock.current = false
@@ -406,6 +415,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       const r = await api({ ...params, action })
       if (r.sid) I(r.sid)
       D(null)
+      resultType('success')
       M(r.message || 'Saved')
       if (action === 'scan' && p.feedback === 'Vibrate') navigator.vibrate?.(100)
       if (action === 'scan' && p.feedback === 'Sound')
@@ -466,6 +476,11 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       alive = false
     }
   }, [page, from, to, rev, api, state?.role?.id])
+  useEffect(() => {
+    if (!preview || !state?.role || !request?.view) return
+    const list = available(state.role)
+    if (list.includes(request.view) && request.view !== page) change(request.view)
+  }, [request?.view, request?.serial, state?.role?.id, api])
   if (!state?.role)
     return (
       <Entry p={p} screen={msg ? 'Error' : state ? 'Activation' : 'Loading'}>
@@ -530,7 +545,16 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
       </span>
     </label>
   )
-  const filtered = students.filter((x) =>
+  const scenario = preview ? request?.scenario : ''
+  const roster =
+    scenario === 'Empty roster'
+      ? []
+      : scenario === 'Large roster'
+        ? Array.from({ length: 25 }, (_, i) =>
+            students.map((x) => ({ ...x, name: x.name + ' · ' + (i + 1), id: x.id + '-' + i })),
+          ).flat()
+        : students
+  const filtered = roster.filter((x) =>
     (x.name + ' ' + x.id + ' ' + x.g).toLowerCase().includes(q.toLowerCase()),
   )
   const narrow = (items) =>
@@ -540,7 +564,7 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
         (page !== 'Reports' || ['year', 'session', 'status'].every((k) => !op[k] || x[k] === op[k])) &&
         (x.student + ' ' + x.name + ' ' + x.session).toLowerCase().includes(q.toLowerCase()),
     )
-  const report = narrow(rows)
+  const report = scenario === 'No analytics' ? [] : narrow(rows)
   const f = (key, label, options, type = 'text') => (
     <Field
       label={label}
@@ -725,7 +749,10 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
               </Toggle>
             )}
             <CameraBox
-              notify={M}
+              notify={(m) => {
+                resultType('error')
+                M(m)
+              }}
               onCode={(value) => send('scan', { value, sid, out, event: crypto.randomUUID() })}
             />
             {can('offline') && !preview && (
@@ -869,7 +896,16 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
           rows={report.map((x) => [
             ...op.cols.map((k) =>
               k === 'status' ? (
-                <span className={'chip ' + (safeStatus[x.status] || 'blue')}>{x.status}</span>
+                <span
+                  style={
+                    Object.hasOwn(p.paintStatus || {}, x.status)
+                      ? { background: p.paintStatus[x.status][0], color: p.paintStatus[x.status][1] }
+                      : undefined
+                  }
+                  className={'chip ' + (safeStatus[x.status] || 'blue')}
+                >
+                  {x.status}
+                </span>
               ) : (
                 x[k]
               ),
@@ -1084,7 +1120,10 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
                 title={n}
                 aria-current={n === page ? 'page' : undefined}
                 className={n === page ? 'current' : ''}
-                onClick={() => change(n)}
+                onClick={() => {
+                  change(n)
+                  onNavigate?.(n)
+                }}
               >
                 <Icon />
                 <span>{n}</span>
@@ -1135,8 +1174,9 @@ export function Tracker({ p, api, logout, offline, preview = false }) {
             </button>
           </div>
         )}
+        {preview && request?.sample}
         {msg && !modal && (
-          <div className="note" role="status">
+          <div className="note" role="status" data-result={result || undefined}>
             {msg}
           </div>
         )}
