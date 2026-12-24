@@ -55,13 +55,15 @@ export function Startup({ p }) {
     </Entry>
   )
 }
-export function SetupFailure({ p }) {
+export function SetupFailure({ p, preview }) {
   const failure = (
     <div className="card stack" role="alert">
       {p && <Logo p={p} />}
       <h1>Setup unavailable</h1>
       <p>Check your deployment and internet connection.</p>
-      <button onClick={() => location.reload()}>Retry</button>
+      <button disabled={preview} onClick={() => location.reload()}>
+        Retry
+      </button>
     </div>
   )
   return p ? (
