@@ -239,7 +239,13 @@ export function Badge({ p, record }) {
   return (
     <div
       className={'pass ' + (c.landscape ? 'land' : '') + ' ' + c.frame}
-      style={{ '--accent': p.brand, textAlign: c.align }}
+      style={{
+        '--accent': 'var(--pick-pass-accent,' + p.brand + ')',
+        textAlign: c.align,
+        background: 'var(--pick-pass)',
+        color: 'var(--pick-pass-title)',
+        borderColor: 'var(--pick-pass-border)',
+      }}
     >
       {header}
       <div className="idbody">
@@ -263,7 +269,7 @@ export function CardDesigner({ p, set }) {
     <details className="cardDesigner">
       <summary>Design QR identification cards</summary>
       <div className="stack">
-        <div className="cardview">
+        <div className="cardview" style={(p.appearance?.screens?.Students || p.appearance?.base)?.vars}>
           <Badge p={p} record={{ id: 'S-101', name: 'Mia Santos', g: p.groups[0], url }} />
         </div>
         <Field
