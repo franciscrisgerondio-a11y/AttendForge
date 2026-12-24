@@ -1,3 +1,4 @@
+import { PaletteManager, MotionEditor, ScreenOverrides, DeviceTuning, Jump } from './advanced.jsx'
 import React, { useEffect, useState } from 'react'
 import { get, set as put } from 'idb-keyval'
 import {
@@ -414,7 +415,7 @@ function Gallery({ p, onApply, prefs, change, Sample, close, startCompare = fals
     </Modal>
   )
 }
-export function Studio({ p, set, notify, Sample, history }) {
+export function Studio({ p, set, notify, Sample, history, director }) {
   const [gallery, browse] = useState(''),
     [prefs, store] = useState(initialPrefs),
     [ready, loaded] = useState(false),
@@ -444,7 +445,7 @@ export function Studio({ p, set, notify, Sample, history }) {
     store(next)
     if (ready) put(prefKey, next).catch(() => warn('Local storage is full. Save your theme as a file.'))
   }
-  function record(next) {
+  function record(next, hint = {}) {
     const theme = snapshot(next)
     try {
       checkValid(theme)
@@ -456,6 +457,7 @@ export function Studio({ p, set, notify, Sample, history }) {
     history.past = [...history.past.slice(-39), snapshot(p)]
     history.future = []
     warn('')
+    director.change({ ...p, ...theme }, hint)
     set(theme)
     if (theme.studio.id !== 'original' && theme.studio.id !== s.id)
       change({
@@ -465,12 +467,19 @@ export function Studio({ p, set, notify, Sample, history }) {
   function checkValid(theme) {
     checkThemeForEdit(theme)
   }
-  const patch = (diff) => record(edit(p, diff))
+  const patch = (diff, hint) => record(edit(p, diff), hint || { key: Object.keys(diff)[0] })
+  const chooseScreen = (v) => {
+    focus(v)
+    director.show(v)
+  }
+  const panel = { p, patch, director, notify }
   const useStyle = (key) => record(applyPreset(p, key))
   const undo = (from, to) => {
     if (history[from].length) {
       history[to].push(snapshot(p))
-      set(history[from].pop())
+      const prev = history[from].pop()
+      director.change({ ...p, ...prev }, {})
+      set(prev)
       warn('')
     }
   }
@@ -579,7 +588,21 @@ export function Studio({ p, set, notify, Sample, history }) {
         </label>
         {src && (
           <button
-            onClick={() => patch(k === 'image' ? { image: '', background: 'Solid' } : { [k]: '' })}
+            onClick={() => {
+              if (k !== 'image') return patch({ [k]: '' })
+              const a = s.advanced
+              const pages =
+                a &&
+                Object.fromEntries(
+                  Object.entries(a.pages).map(([n, pg]) => [
+                    n,
+                    pg.style?.background === 'Image'
+                      ? { ...pg, style: { ...pg.style, background: 'Solid' } }
+                      : pg,
+                  ]),
+                )
+              patch({ image: '', background: 'Solid', ...(a ? { advanced: { ...a, pages } } : {}) })
+            }}
           >
             Remove {k === 'image' ? 'background' : k}
           </button>
@@ -597,7 +620,12 @@ export function Studio({ p, set, notify, Sample, history }) {
     </label>
   )
   const optionsGroup = (heading, body) => (
-    <details className="cardDesigner">
+    <details
+      className="cardDesigner"
+      onToggle={(e) => {
+        if (heading === 'Per-screen styles' && e.currentTarget.open) director.show(screen)
+      }}
+    >
       <summary>{heading}</summary>
       <div className="stack">{body}</div>
     </details>
@@ -634,6 +662,7 @@ export function Studio({ p, set, notify, Sample, history }) {
             {error}
           </div>
         )}
+        <Jump notify={notify} />
         <div className="styleNow">
           <div className="miniButton">
             <Mini p={p} />
@@ -737,6 +766,8 @@ export function Studio({ p, set, notify, Sample, history }) {
             ))}
           </>,
         )}
+        <PaletteManager {...panel} />
+        <MotionEditor {...panel} />
         <h3>Layout templates</h3>
         <div className="pair">
           {layouts.map((x, i) => (
@@ -777,7 +808,8 @@ export function Studio({ p, set, notify, Sample, history }) {
         <Toggle value={p.motion} onChange={(v) => patch({ motion: v })}>
           Enable interface transitions
         </Toggle>
-        <CardDesigner p={p} set={patch} />
+        <CardDesigner p={display(p)} set={patch} />
+        <DeviceTuning {...panel} />
         {optionsGroup(
           'Typography & icons',
           <>
@@ -813,7 +845,7 @@ export function Studio({ p, set, notify, Sample, history }) {
         {optionsGroup(
           'Per-screen styles',
           <>
-            <Field label="Customize screen" options={screens} value={screen} onChange={focus} />
+            <Field label="Customize screen" options={screens} value={screen} onChange={chooseScreen} />
             <Field
               label="Screen design"
               options={[
@@ -825,19 +857,29 @@ export function Studio({ p, set, notify, Sample, history }) {
                 const changes = { ...s.screens }
                 if (v) changes[screen] = v
                 else delete changes[screen]
-                patch({ screens: changes })
+                patch({ screens: changes }, { screen })
               }}
             />
             <small>
               Screen designs keep your branding and manual overrides. Scanners always reduce effects.
             </small>
+            <ScreenOverrides key={screen} {...panel} screen={screen} />
             {Object.entries(s.screens).map(([n, k]) => (
-              <button key={n} onClick={() => focus(n)}>
+              <button key={n} onClick={() => chooseScreen(n)}>
                 {n} · {byId(k)?.name}
               </button>
             ))}
             {grades.screens > 0 && (
-              <button onClick={() => patch({ screens: {} })}>Use main style everywhere</button>
+              <button
+                onClick={() =>
+                  patch({
+                    screens: {},
+                    ...(s.advanced ? { advanced: { ...s.advanced, pages: {} } } : {}),
+                  })
+                }
+              >
+                Use main style everywhere
+              </button>
             )}
           </>,
         )}
