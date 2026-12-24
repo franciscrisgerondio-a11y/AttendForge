@@ -33,7 +33,7 @@ const typefaces = Object.fromEntries(
       ') format("woff2")}',
   ]),
 )
-const css = (read('src/style.css') + read('src/appearance.css')).replace(
+const css = (read('src/style.css') + read('src/appearance.css') + read('src/bindings.css')).replace(
   'FONT_DATA',
   fs
     .readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
