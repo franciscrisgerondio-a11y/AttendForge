@@ -1,3 +1,5 @@
+import { bindMotion } from './motion-engine.js'
+import { useRef } from 'react'
 import { useEffect, useState } from 'react'
 // This module is shipped to the tracker. Presets, image sampling and the editor stay in the builder.
 export function budget(setting, scanning, slow, lowMemory, blurs) {
@@ -27,23 +29,63 @@ export function useAppearance(p, screen, style) {
     id = requestAnimationFrame(measure)
     return () => cancelAnimationFrame(id)
   }, [!!active, active?.quality, scan, slow])
-  if (!active || active.legacy) return { style }
+  const ref = useRef(null)
   const level = budget(
-    active.quality,
+    active?.quality,
     scan,
     slow,
     navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2,
     CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'),
   )
+  const [device, setDevice] = useState('')
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !Object.keys(p.appearance?.devices || {}).length) return
+    const ro = new ResizeObserver(([e]) => {
+      const w = e.contentRect.width
+      setDevice(w <= 660 ? 'Phone' : w <= 1024 ? 'Tablet' : 'Desktop')
+    })
+    ro.observe(el.parentElement || el)
+    return () => ro.disconnect()
+  }, [active?.legacy, screen, JSON.stringify(p.appearance?.devices)])
+  const size = p.appearance?.devices?.[device] || {}
+  useEffect(
+    () =>
+      bindMotion(
+        ref.current,
+        active,
+        screen,
+        level,
+        size.reduce || (!device && Object.keys(p.appearance?.devices || {}).length > 0),
+      ),
+    [
+      screen,
+      level,
+      active?.id,
+      active?.shell?.motion,
+      JSON.stringify(active?.fx),
+      size.reduce,
+      device,
+      p.replay,
+    ],
+  )
+  if (!active || active.legacy) return { style }
   const image = active.attrs['data-bg'] === 'Image' && p.appearance.image
   return {
     ...active.attrs,
+    ref,
+    'data-reduce': size.reduce ? 'yes' : undefined,
     'data-quality': level,
     'data-area': screen,
     'data-camera': scan ? 'on' : 'off',
     style: {
       ...style,
       ...active.vars,
+      ...(size.scale ? { '--af-scale': String(size.scale / 100) } : {}),
+      ...(size.spacing
+        ? { '--gap': { Compact: 10, Comfortable: 18, Spacious: 24 }[size.spacing] + 'px' }
+        : {}),
+      ...(size.radius != null ? { '--curve': size.radius + 'px' } : {}),
       '--af-img': image ? 'url("' + image + '")' : 'none',
       fontFamily: 'var(--af-body)',
     },
