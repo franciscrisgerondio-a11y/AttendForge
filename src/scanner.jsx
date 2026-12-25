@@ -1,14 +1,53 @@
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
-import { Camera, ImageUp, LockKeyhole, RefreshCw } from 'lucide-react'
+import { Camera, ImageUp, LockKeyhole, RefreshCw, Flashlight, ScanLine } from 'lucide-react'
 import jsQR from 'jsqr'
 import { get, update } from 'idb-keyval'
 import { Field, Toggle, save } from './ui.jsx'
-import { check, clock, digest } from './model.js'
-export function CameraBox({ onCode, notify }) {
+import { check, clock, digest, id } from './model.js'
+export function CameraBox({ onCode, notify, quick = false, paused = false, auto = false, feedback }) {
+  const [ready, setReady] = useState(false),
+    [torch, light] = useState(false),
+    [lit, setLit] = useState(false),
+    [devices, list] = useState([]),
+    [device, pick] = useState(''),
+    [warning, warn] = useState('')
+  const report = useRef(notify),
+    held = useRef('')
+  report.current = notify
+  const supported = !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia)
+  function advice(err) {
+    if (!supported)
+      return 'Live camera unavailable here. On Android, open the HTTPS app in your browser instead of a downloaded file. You can still choose a QR image or enter a code.'
+    return (
+      {
+        NotAllowedError:
+          'Camera permission blocked. Allow Camera in your browser’s site settings and device settings, then retry.',
+        NotFoundError: 'No camera detected. Connect a camera or use a QR image.',
+        NotReadableError: 'Camera busy or unavailable. Close other camera apps and retry.',
+        OverconstrainedError: 'This camera is unavailable. Choose another camera.',
+        SecurityError: 'Camera access blocked by the browser. Open this app directly over HTTPS.',
+      }[err?.name] || 'Could not start video. Retry, use a QR image or enter the code.'
+    )
+  }
+  useEffect(() => {
+    function hide() {
+      if (document.hidden) start(false)
+    }
+    const stop = () => start(false)
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('pagehide', stop)
+    window.addEventListener('af-stop-camera', stop)
+    return () => {
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('pagehide', stop)
+      window.removeEventListener('af-stop-camera', stop)
+    }
+  }, [])
+
   const video = useRef(null),
     cb = useRef(onCode),
-    [active, start] = useState(false),
+    [active, start] = useState(auto),
     [code, enter] = useState(''),
     [front, flip] = useState(false)
   cb.current = onCode
@@ -24,35 +63,73 @@ export function CameraBox({ onCode, notify }) {
     })?.data
   }
   useEffect(() => {
-    if (!active) return
+    setReady(false)
+    light(false)
+    setLit(false)
+    if (!active) held.current = ''
+    if (!active || paused) return
     let stream,
       timer,
       stop = false,
-      last = '',
-      seen = 0
+      absent = 0
     async function play() {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: front ? 'user' : 'environment' },
-        })
+        warn('')
+        if (!supported) throw Error()
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: device
+              ? { deviceId: { exact: device } }
+              : { facingMode: { ideal: front ? 'user' : 'environment' } },
+          })
+        } catch (e) {
+          if (!['NotFoundError', 'OverconstrainedError'].includes(e.name)) throw e
+          stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true })
+        }
         if (stop) return stream.getTracks().forEach((t) => t.stop())
         let v = video.current
         v.srcObject = stream
         await v.play()
         if (stop) return
-        timer = setInterval(() => {
-          if (!v.videoWidth) return
-          const key = decode(v, v.videoWidth, v.videoHeight)
-          if (key && (key !== last || Date.now() - seen > 4000)) {
-            seen = Date.now()
-            last = key
-            cb.current(key)
+        setReady(true)
+        const track = stream.getVideoTracks()[0]
+        track?.addEventListener('ended', () => {
+          if (!stop) {
+            start(false)
+            warn('Camera disconnected. Reconnect and retry.')
           }
-        }, 280)
-      } catch {
+        })
+        if (track?.getCapabilities?.().torch) light(true)
+        navigator.mediaDevices
+          .enumerateDevices?.()
+          .then((d) => {
+            if (!stop) list(d.filter((x) => x.kind === 'videoinput'))
+          })
+          .catch(() => {})
+        timer = setInterval(() => {
+          if (!v.videoWidth || v.readyState < 2) return
+          try {
+            const key = decode(v, v.videoWidth, v.videoHeight)
+            if (!key) {
+              if (++absent >= 3) held.current = ''
+              return
+            }
+            absent = 0
+            if (key !== held.current) {
+              held.current = key
+              cb.current(key)
+            }
+          } catch {
+            start(false)
+            warn('Video could not be read. Try the other camera or choose a QR image.')
+          }
+        }, 230)
+      } catch (e) {
         if (!stop) {
           start(false)
-          notify('Camera unavailable. Check permissions or select a QR image.')
+          warn(advice(e))
+          if (!quick) report.current(advice(e))
         }
       }
     }
@@ -62,13 +139,65 @@ export function CameraBox({ onCode, notify }) {
       clearInterval(timer)
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [front, active])
+  }, [front, active, device, paused])
   return (
     <div className="stack">
-      {active && (
-        <div className="scanWindow">
-          <video ref={video} muted playsInline />
+      {(active || quick) && (
+        <div className={'scanWindow' + (quick ? ' quickCamera' : '')}>
+          {active && !paused && <video ref={video} muted playsInline autoPlay />}
+          {quick && (
+            <>
+              <div className="reticle" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
+              {!ready && (
+                <div className="cameraPrompt">
+                  <ScanLine size={42} />
+                  <strong>{active && !paused ? 'Opening camera…' : 'Ready to scan'}</strong>
+                  {(!active || paused) && <span>Place a QR code inside the frame</span>}
+                </div>
+              )}
+            </>
+          )}
         </div>
+      )}
+      {feedback}
+      {warning && (
+        <div role="alert" className="note warn">
+          {warning}
+        </div>
+      )}
+      {devices.length > 1 && active && (
+        <Field
+          label="Camera"
+          value={device}
+          onChange={pick}
+          options={[
+            { label: 'Automatic', value: '' },
+            ...devices.map((d, i) => ({ value: d.deviceId, label: d.label || 'Camera ' + (i + 1) })),
+          ]}
+        />
+      )}
+      {torch && ready && (
+        <button
+          aria-pressed={lit}
+          onClick={async () => {
+            try {
+              await video.current.srcObject
+                .getVideoTracks()[0]
+                .applyConstraints({ advanced: [{ torch: !lit }] })
+              setLit(!lit)
+            } catch {
+              warn('Flashlight not available.')
+            }
+          }}
+        >
+          <Flashlight />
+          Flashlight
+        </button>
       )}
       <div className="row wrap">
         <button className="primary" onClick={() => start(!active)}>
@@ -76,7 +205,10 @@ export function CameraBox({ onCode, notify }) {
           {active ? 'Stop camera' : 'Start camera'}
         </button>
         <button
-          onClick={() => flip(!front)}
+          onClick={() => {
+            pick('')
+            flip(!front)
+          }}
           aria-pressed={front}
           title="Switch between front and rear cameras"
         >
@@ -85,7 +217,7 @@ export function CameraBox({ onCode, notify }) {
         <label className="btn">
           <ImageUp /> QR image
           <input
-            hidden
+            className="afFileInput"
             type="file"
             accept="image/*"
             onChange={async (e) => {
@@ -93,10 +225,25 @@ export function CameraBox({ onCode, notify }) {
                 const f = e.target.files[0]
                 e.target.value = ''
                 check(f.size < 8000000, 'Choose a smaller image')
-                const pic = await createImageBitmap(f)
+                const pic =
+                  typeof createImageBitmap === 'function'
+                    ? await createImageBitmap(f)
+                    : await new Promise((resolve, reject) => {
+                        const img = new Image(),
+                          url = URL.createObjectURL(f)
+                        img.onload = () => {
+                          URL.revokeObjectURL(url)
+                          resolve(img)
+                        }
+                        img.onerror = () => {
+                          URL.revokeObjectURL(url)
+                          reject(Error())
+                        }
+                        img.src = url
+                      })
                 let c = decode(pic, pic.width, pic.height)
-                pic.close()
-                if (c) cb.current(c)
+                pic.close?.()
+                if (c) cb.current(c, 'Image')
                 else notify('QR code not found')
               } catch {
                 notify('Choose a valid QR image')
@@ -109,7 +256,7 @@ export function CameraBox({ onCode, notify }) {
         className="row"
         onSubmit={(e) => {
           e.preventDefault()
-          if (code.trim()) cb.current(code.trim())
+          if (code.trim()) cb.current(code.trim(), 'Manual')
           enter('')
         }}
       >
@@ -293,7 +440,7 @@ export function Offline({ p, api, uid, close }) {
                 )
                 await persist({
                   ...box,
-                  q: [...box.q, { value, out, device: Date.now(), event: crypto.randomUUID() }],
+                  q: [...box.q, { value, out, device: Date.now(), event: id() }],
                 })
                 notify('Saved locally · pending validation')
               })
