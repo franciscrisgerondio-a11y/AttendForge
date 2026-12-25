@@ -2175,3 +2175,7 @@ summary {
     flex: 1 1 170px;
   }
 }
+
+label.btn:has(.afFileInput){position:relative}
+label.btn:focus-within{outline:3px solid currentColor;outline-offset:3px}
+label.btn .afFileInput{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;clip-path:inset(50%);overflow:hidden;padding:0;border:0}
