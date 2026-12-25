@@ -1,3 +1,4 @@
+import { rule } from '../src/policy.js'
 import { defaults, details, permissible, blocked } from '../src/policy.js'
 import {
   migrate,
@@ -145,11 +146,26 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     ].includes(act)
   )
     q('DELETE FROM recovery')
+  // Shared trackers have one open roster for the local calendar day.
+  const daily = () => {
+    const g = group(config.groups[0])
+    const open = one(
+      "SELECT * FROM sessions WHERE g=? AND day=? AND name='Daily check-in'",
+      g,
+      today.date,
+    )
+    if (open) return open
+    const sid = createSession(q, config, today.date, g, 'Daily check-in', config, true)
+    if (!sid) return
+    stamp()
+    return one('SELECT * FROM sessions WHERE id=?', sid)
+  }
   switch (act) {
     case 'state': {
       const scope = config.groups.filter(permitted)
+      if (config.shared && has('scan') && scope.length) daily()
       const out = {
-        role,
+        role: config.shared && has('scan') ? { ...role, home: 'Scanner' } : role,
         year,
         fields: has('attributes') || has('edit') ? config.fields : [],
         units: Object.fromEntries(scope.map((g) => [g, config.units[g] || ''])),
@@ -196,6 +212,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           'SELECT * FROM sessions WHERE ' + where + ' ORDER BY closed,day DESC,rowid DESC LIMIT 250',
           ...args,
         )
+      if (config.shared && out.sessions)
+        out.sessions = out.sessions.filter((x) => x.day === today.date || x.closed)
       return out
     }
     case 'report': {
@@ -353,6 +371,98 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       q('DELETE FROM invites')
       log(owner)
       return {}
+    case 'quickMigration': {
+      onlyOwner()
+      check(
+        config.shared &&
+          !one('SELECT 1 FROM students LIMIT 1') &&
+          !one('SELECT 1 FROM sessions LIMIT 1'),
+        'Start with an empty shared tracker.',
+      )
+      check(
+        Array.isArray(b.people) &&
+          b.people.length > 0 &&
+          b.people.length <= 1000 &&
+          Array.isArray(b.rows) &&
+          b.rows.length <= 3000,
+        'For shared migration use 1–1,000 participants and up to 3,000 scans.',
+      )
+      const g = group(config.groups[0]),
+        people = new Map(),
+        codes = new Set()
+      for (const person of b.people) {
+        const code = str(person.id, 50),
+          token = str(person.qr, 512),
+          name = str(person.name || code)
+        check(!people.has(code) && !codes.has(token), 'Duplicate participant or QR code.')
+        people.set(code, name)
+        codes.add(token)
+        q('INSERT INTO students VALUES(?,?,?,?,1)', code, name, g, token)
+        q(
+          'INSERT INTO profiles VALUES(?,?,?)',
+          code,
+          JSON.stringify(details(config.fields, person.extra)),
+          expiry,
+        )
+        q('INSERT INTO enrollments VALUES(?,?,?)', year, code, g)
+      }
+      const sessions = new Map(),
+        counts = new Map()
+      for (const row of b.rows.slice().sort((a, b) => a.at - b.at)) {
+        check(
+          people.has(row.id) &&
+            Number.isSafeInteger(row.at) &&
+            row.at > 0 &&
+            row.at <= now + 60000 &&
+            ['In', 'Out'].includes(row.action),
+          'Check the participant or date on a saved scan.',
+        )
+        const { date, time } = clock(config.zone, row.at)
+        const key = JSON.stringify([date, row.id]),
+          n = 1 + (counts.get(key) || 0)
+        counts.set(key, n)
+        const current = date === today.date && n === 1 && row.action === 'In'
+        const slot = current ? 'daily' : date + '-' + n
+        if (current && !sessions.has(slot)) sessions.set(slot, daily().id)
+        if (!sessions.has(slot)) {
+          const sid = id()
+          q(
+            'INSERT INTO sessions VALUES(?,?,?,?,1,?,?,?,?)',
+            sid,
+            'Imported scans ' + n,
+            g,
+            date,
+            '00:00',
+            1439,
+            0,
+            '23:59',
+          )
+          q('INSERT INTO policy VALUES(?,?)', sid, JSON.stringify(rule(config, date)))
+          sessions.set(slot, sid)
+        }
+        const sid = sessions.get(slot)
+        const markTime = time + ':' + String(new Date(row.at).getUTCSeconds()).padStart(2, '0')
+        if (current) q('DELETE FROM marks WHERE sid=? AND student=?', sid, row.id)
+        q(
+          'INSERT INTO marks VALUES(?,?,?,?,?,?,?,?)',
+          sid,
+          row.id,
+          people.get(row.id),
+          row.status === 'Late' ? 'Late' : 'Present',
+          row.action === 'In' ? markTime : null,
+          row.action === 'Out' ? markTime : null,
+          row.at,
+          now,
+        )
+        if (row.action === 'In')
+          q('INSERT INTO visits VALUES(?,?,?,NULL,?)', sid, row.id, markTime, id())
+      }
+      log(b.people.length + ' people, ' + b.rows.length + ' historical scans')
+      return {
+        message:
+          'Imported ' + b.people.length + ' participants and ' + b.rows.length + ' historical scans',
+      }
+    }
     case 'import': {
       need('edit')
       check(
@@ -370,6 +480,14 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           expiry,
         )
         q('INSERT INTO enrollments VALUES(?,?,?)', year, code, s.g)
+        if (config.shared)
+          q(
+            "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT id,?,?,'Pending' FROM sessions WHERE day=? AND g=? AND name='Daily check-in' AND closed=0",
+            code,
+            str(s.name),
+            today.date,
+            s.g,
+          )
       }
       log(b.rows.length)
       return {}
@@ -440,8 +558,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     case 'manual':
     case 'correct': {
       need(act)
-      const s = session(),
+      const s = config.shared && act === 'scan' && b.device === undefined ? daily() : session(),
         correction = act === 'correct'
+      check(s, 'Add participants before scanning.')
       const policy = getPolicy(q, config, s)
       if (b.event) {
         check(
@@ -457,7 +576,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       check(!s.closed || correction, 'Session closed. Ask for a correction.')
       const st = one(
         'SELECT * FROM students WHERE ' + (act === 'scan' ? 'qr' : 'id') + '=?',
-        str(b.value, 80),
+        str(b.value, config.shared ? 512 : 80),
       )
       check(
         st && (correction || (st.active && st.g === s.g)),
