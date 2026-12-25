@@ -3,7 +3,8 @@ import { screens } from './themes.js'
 import { sections, available } from './model.js'
 import { impact, scenes } from './screen-registry.js'
 import { Welcome, SetupFailure, Startup } from './welcome.jsx'
-import { Entry, Logo, Tracker } from './tracker.jsx'
+import { useAppearance } from './appearance.js'
+import { Entry, Logo, Tracker, shellClass, brandStyle, screenProject } from './tracker.jsx'
 import { Offline } from './scanner.jsx'
 import { Badge } from './design.jsx'
 import QRCode from 'qrcode'
@@ -22,7 +23,8 @@ const blank = { view: 'Overview', mode: 'Automatic', scenario: 'Normal', list: [
 export function useDirector(p, step, rid) {
   const [d, set] = useState(blank)
   useEffect(() => set(blank), [step, p.id, rid])
-  const move = (diff) => set((prev) => ({ ...prev, ...diff, serial: prev.serial + 1 }))
+  const move = (diff) =>
+    set((prev) => ({ ...prev, replayKind: undefined, ...diff, serial: prev.serial + 1 }))
   const show = (view) =>
     move({ view, scenario: 'Normal', mode: d.mode === 'Affected screens' ? 'Automatic' : d.mode })
   const change = (next, hint) => {
@@ -30,6 +32,7 @@ export function useDirector(p, step, rid) {
     const pinned = ['Pinned', 'Interactive'].includes(d.mode)
     move({
       ...info,
+      ...(hint?.key?.startsWith('fx/') ? { replayKind: info.key, replay: Date.now() } : {}),
       before: p,
       ...(pinned || (!info.list.length && !hint?.screen) ? { view: d.view, scenario: d.scenario } : {}),
     })
@@ -90,7 +93,9 @@ export function Tools({ d, device, resize }) {
               </option>
             ))}
           </select>
-          <button onClick={() => d.move({ replay: Date.now() })}>Replay</button>
+          <button onClick={() => d.move({ replay: Date.now(), replayKind: d.replayKind })}>
+            Replay
+          </button>
         </div>
       )}
     </div>
@@ -205,6 +210,15 @@ function SampleState({ p, scene }) {
   )
 }
 const locked = async () => ({ locked: true })
+function ComponentFrame({ p, view, children }) {
+  const project = screenProject(p, view)
+  const vis = useAppearance(project, view, brandStyle(project))
+  return (
+    <div className={shellClass(project) + ' componentFrame'} {...vis}>
+      <main>{children}</main>
+    </div>
+  )
+}
 function Scene({ p, d, api, exit }) {
   const v = d?.view
   if (!v) return <Tracker p={p} preview api={api} logout={exit} />
@@ -226,10 +240,8 @@ function Scene({ p, d, api, exit }) {
     )
   if (v === 'Offline scanner')
     return (
-      <Entry p={p} screen={v}>
-        <div inert>
-          <Offline p={p} api={api} close={() => {}} />
-        </div>
+      <Entry p={p} screen={v} inert>
+        <Offline p={p} api={api} close={() => {}} />
       </Entry>
     )
   if (d.mode === 'Component' || d.mode === 'Animation') {
@@ -248,9 +260,9 @@ function Scene({ p, d, api, exit }) {
       ].includes(scene)
     )
       return (
-        <Entry p={p} screen={v}>
+        <ComponentFrame p={p} view={v}>
           <SampleState p={p} scene={scene} />
-        </Entry>
+        </ComponentFrame>
       )
   }
   return (
@@ -271,7 +283,7 @@ export function PreviewScene({ p, d, api, exit }) {
       school: 'International School for Environmental Science, Mathematics and Creative Technology',
       title: 'Community attendance and student registration',
     }
-  return <Scene p={{ ...p, replay: d?.replay }} d={d} api={api} exit={exit} />
+  return <Scene p={{ ...p, replay: d?.replay, replayKind: d?.replayKind }} d={d} api={api} exit={exit} />
 }
 export function Comparison({ Sample, p, rid, d, device, exit }) {
   const [offset, set] = useState(0)
