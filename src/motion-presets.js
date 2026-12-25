@@ -94,160 +94,262 @@ export function recipe(id, preset, channel, overrides = {}) {
     ...overrides,
   }
 }
-export function frames(t) {
+export function frames(t, channel) {
   const amount = t.intensity / 100,
     d = t.distance * amount,
     angle = t.rotation * amount,
     s = (t.scale * amount) / 100,
     b = (t.bounce * amount) / 100
+  const dim = 1 - (1 - t.opacity / 100) * amount
   const shift = { Up: [0, d], Down: [0, -d], Left: [d, 0], Right: [-d, 0] }[t.direction]
   const move = (power = 1) => 'translate(' + shift.map((v) => v * power + 'px').join(',') + ')'
-  const transform = (...ts) => ts.map((transform) => ({ transform }))
-  const zoom = (...vs) => transform(...vs.map((n) => 'scale(' + n + ')'))
-  const dim = 1 - (1 - t.opacity / 100) * amount
-  const fade = [{ opacity: dim }, { opacity: 1 }]
-  const glow = (color = 'var(--af-link)') => [
-    { boxShadow: '0 0 0 transparent' },
-    { boxShadow: '0 0 ' + d + 'px 2px ' + color },
-    { boxShadow: '0 0 0 transparent' },
-  ]
-  const expand = [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }]
-  const shake = (n) =>
-    [0, -1, 1, -0.5, 0.5, 0].map((v) => ({ transform: 'translateX(' + v * n + 'px)' }))
-  const enter = (from) => [
-    { transform: from, opacity: dim },
+  const scale = (n) => 'scale(' + (1 + n * s) + ')',
+    rotate = (n) => 'rotate(' + n * angle + 'deg)'
+  const tr = (...ts) => ts.map((transform) => ({ transform }))
+  const opacity = (...vals) => vals.map((opacity) => ({ opacity }))
+  const clip = (...vals) => vals.map((clipPath) => ({ clipPath }))
+  const enter = (transform, opacity = dim) => [
+    { transform, opacity },
     { transform: 'none', opacity: 1 },
   ]
-  switch (t.effect) {
-    case 'Fade':
-    case 'Row fade':
-      return fade
-    case 'Slide':
-    case 'Slide-in':
+  const glow = (shadow) => [{}, { boxShadow: shadow }, {}]
+  const key = channel + '/' + t.effect
+  const ink = 'var(--af-link, currentColor)',
+    alt = 'var(--af-b, currentColor)'
+  switch (key) {
+    case 'Page/Fade':
+      return opacity(dim, 1)
+    case 'Page/Slide':
       return enter(move())
-    case 'Push':
-      return transform(move(1.6), 'none')
-    case 'Zoom':
-      return enter('scale(' + (1 + s) + ')')
-    case 'Flip':
-      return enter('perspective(600px) rotateY(' + angle * 4 + 'deg)')
-    case 'Crossfade':
+    case 'Page/Push':
+      return tr(move(1.6), move(0.18), 'none')
+    case 'Page/Zoom':
+      return enter(scale(-0.7))
+    case 'Page/Reveal':
+      return clip('inset(0 0 95% 0)', 'inset(0 0 0% 0)')
+    case 'Page/Flip':
+      return enter('perspective(1800px) rotateY(' + Math.min(angle * 2, 52) + 'deg) ' + scale(-0.6))
+    case 'Page/Crossfade':
       return [
-        { opacity: dim, filter: 'blur(3px)' },
-        { opacity: 1, filter: 'blur(0)' },
+        { opacity: dim, transform: scale(-0.2) },
+        { opacity: (dim + 1) * 0.5, transform: scale(-0.12), offset: 0.28 },
+        { opacity: 1, transform: 'none' },
       ]
-    case 'Curtain':
-      return [{ clipPath: 'inset(0 50%)' }, { clipPath: 'inset(0 0%)' }]
-    case 'Reveal':
-    case 'Line drawing':
-    case 'Checkmark':
-    case 'Checkmark drawing':
-      return expand
-    case 'Ripple':
-    case 'Success ring':
-      return [{ boxShadow: '0 0 0 0 var(--af-link)' }, { boxShadow: '0 0 0 ' + d + 'px transparent' }]
-    case 'Bounce':
-    case 'Icon bounce':
-      return transform('none', move(-0.6), move(b), move(-b), 'none')
-    case 'Press':
-      return zoom(1, 1 - s, 1)
-    case 'Lift':
-    case 'Elevate':
-      return transform('none', move(-0.35), 'none')
-    case 'Glow':
-    case 'Focus glow':
-    case 'Corner pulse':
-      return glow()
-    case 'Pulse':
-    case 'Warning pulse':
-      return [{ opacity: 1 }, { opacity: Math.max(0.58, dim) }, { opacity: 1 }]
-    case 'Elastic':
-      return zoom(1, 1 + s, 1 - b, 1 + b / 2, 1)
-    case 'Magnetic':
-      return transform('none', move(-0.25), 'none')
-    case 'Float':
-    case 'Gentle float':
-      return transform('none', move(-0.4), 'none')
-    case 'Tilt':
-    case 'Icon wobble':
-      return transform('none', 'rotate(' + angle / 2 + 'deg)', 'rotate(-' + angle / 3 + 'deg)', 'none')
-    case 'Scale':
-    case 'Expand':
-    case 'Morph':
-      return enter('scale(' + (1 - s) + ')')
-    case 'Cascade':
-    case 'Staggered entrance':
-      return enter(move(0.55))
-    case 'Sliding indicator':
-    case 'Underline sweep':
-    case 'Border sweep':
+    case 'Page/Curtain':
+      return clip('inset(0 49%)', 'inset(0 0%)')
+    case 'Buttons/Ripple':
       return [
-        { boxShadow: 'inset 0 0 var(--af-link)' },
-        { boxShadow: 'inset 0 -3px var(--af-link)' },
-        { boxShadow: 'inset 0 0 transparent' },
+        { clipPath: 'circle(0% at center)', opacity: 0.48 * amount },
+        { clipPath: 'circle(75% at center)', opacity: 0 },
       ]
-    case 'Highlight':
-      return [{ backgroundColor: 'var(--tint)' }, {}]
-    case 'Spring':
-    case 'Pop':
-    case 'Badge pop':
-      return zoom(1 - s, 1 + b, 1)
-    case 'Bottom sheet':
-      return enter('translateY(' + d * 3 + 'px)')
-    case 'Backdrop blur':
+    case 'Buttons/Bounce':
+      return tr('none', move(-0.65), move(b), move(-b * 3), 'none')
+    case 'Buttons/Press':
+      return tr('none', scale(-0.85), 'none')
+    case 'Buttons/Lift':
+      return [{}, { transform: move(-0.33), boxShadow: '0 7px 12px #10132235' }, {}]
+    case 'Buttons/Glow':
+      return glow('inset 0 0 ' + d * 0.55 + 'px 2px currentColor, 0 0 ' + d + 'px 3px ' + ink)
+    case 'Buttons/Pulse':
+      return tr('none', scale(0.55), 'none', scale(0.25), 'none')
+    case 'Buttons/Elastic':
+      return tr(
+        'none',
+        'scale(' + (1 + s) + ',' + (1 - s) + ')',
+        'scale(' + (1 - b) + ',' + (1 + b) + ')',
+        scale(0.3),
+        'none',
+      )
+    case 'Buttons/Magnetic':
+      return tr('none', 'translate(' + d * 0.36 + 'px,' + -d * 0.18 + 'px) ' + rotate(0.15), 'none')
+    case 'Cards/Float':
+      return tr('none', move(-0.44), 'none')
+    case 'Cards/Elevate':
+      return [{}, { transform: move(-0.6) + ' ' + scale(0.06), boxShadow: '0 13px 22px #10132240' }, {}]
+    case 'Cards/Tilt':
+      return tr(
+        'none',
+        'perspective(780px) rotateX(' + angle + 'deg) rotateY(' + -angle * 0.6 + 'deg)',
+        'none',
+      )
+    case 'Cards/Expand':
+      return enter('scaleY(' + (1 - 2 * s) + ')')
+    case 'Cards/Cascade':
       return [
-        { backdropFilter: 'blur(0px)', opacity: dim },
-        { backdropFilter: 'blur(10px)', opacity: 1 },
+        { opacity: dim, transform: move(1.3) + ' ' + scale(-0.5) },
+        { transform: move(-b), opacity: 1 },
+        { transform: 'none', opacity: 1 },
       ]
-    case 'Floating labels':
-      return transform('none', 'translateY(-' + d / 4 + 'px)', 'none')
-    case 'Shake':
-      return shake(d * 0.36)
-    case 'Smooth sorting':
-      return transform(move(0.7), 'none')
-    case 'Bar growth':
+    case 'Cards/Slide-in':
+      return tr(move(1.3), 'none')
+    case 'Navigation/Sliding indicator':
+      return tr('translateX(-85%) scaleX(.35)', 'translateX(-10%) scaleX(.55)', 'none')
+    case 'Navigation/Underline sweep':
+      return tr('scaleX(0)', 'scaleX(1)')
+    case 'Navigation/Icon bounce':
+      return tr('none', move(-0.52) + ' ' + rotate(-0.6), move(b) + ' ' + rotate(0.25), 'none')
+    case 'Navigation/Morph':
+      return [{}, { borderRadius: '32px', transform: scale(-0.65) }, {}]
+    case 'Navigation/Highlight':
+      return glow('inset 5px 0 0 ' + alt + ', inset 0 -3px 0 ' + ink)
+    case 'Dialogs/Fade':
+      return opacity(dim, 0.88 + 0.12 * dim, 1)
+    case 'Dialogs/Scale':
+      return enter(scale(-1.4), Math.sqrt(dim))
+    case 'Dialogs/Spring':
+      return tr(scale(-1.7), 'scale(' + (1 + b) + ')', scale(-0.28), 'none')
+    case 'Dialogs/Bottom sheet':
+      return enter('translateY(' + d * 3 + 'px) scaleY(' + (1 - 0.35 * s) + ')')
+    case 'Dialogs/Slide':
+      return enter(move(2.5))
+    case 'Dialogs/Backdrop blur':
       return [
-        { transformOrigin: 'bottom', transform: 'scaleY(.01)' },
-        { transformOrigin: 'bottom', transform: 'scaleY(1)' },
+        { backdropFilter: 'blur(0px)', filter: 'blur(' + 4 * amount + 'px)', opacity: dim },
+        { backdropFilter: 'blur(' + 9 * amount + 'px)', filter: 'blur(0px)', opacity: 1 },
       ]
-    case 'Radial reveal':
-      return [{ clipPath: 'circle(0%)' }, { clipPath: 'circle(100%)' }]
-    case 'Spinner':
-      return transform('rotate(0deg)', 'rotate(360deg)')
-    case 'Dots':
-      return [{ letterSpacing: '0px' }, { letterSpacing: '6px' }, { letterSpacing: '0px' }]
-    case 'Shimmer':
-    case 'Skeleton':
-      return [{ backgroundPosition: '100% 0' }, { backgroundPosition: '-100% 0' }]
-    case 'Progress countdown':
-    case 'Progress bar':
-      return transform('scaleX(0)', 'scaleX(1)')
-    case 'Scan line':
-      return transform('translateY(0)', 'translateY(50px)', 'translateY(0)')
-    case 'Border flash':
-      return glow('#b14730')
-    case 'Rotate-in':
-      return enter('rotate(-' + angle + 'deg)')
-    case 'Moving mesh':
-    case 'Aurora':
-    case 'Gradient drift':
+    case 'Forms/Floating labels':
+      return tr('none', move(-0.4) + ' ' + scale(-1), 'none')
+    case 'Forms/Border sweep':
+      return ['0 100% 0 0', '0 0% 0 0', '0 0% 0 100%'].map((n) => ({ clipPath: 'inset(' + n + ')' }))
+    case 'Forms/Focus glow':
+      return glow('inset 0 0 ' + d * 0.7 + 'px ' + ink)
+    case 'Forms/Expand':
+      return tr('scaleX(' + (1 - 0.55 * s) + ')', 'scaleX(1)')
+    case 'Forms/Shake':
+      return tr(...[0, -1, 1, -0.55, 0.55, 0].map((n) => 'translateX(' + n * d * 0.4 + 'px)'))
+    case 'Tables/Row fade':
+      return opacity(0.55 + 0.45 * dim, 1)
+    case 'Tables/Staggered entrance':
+      return enter(move(0.65), 0.6 + 0.4 * dim)
+    case 'Tables/Highlight':
+      return glow('inset 0 -3px ' + alt)
+    case 'Tables/Smooth sorting':
+      return tr(move(0.85), move(-b * 2), 'none')
+    case 'Charts/Bar growth':
+      return tr('scaleY(.02)', 'scaleY(1)').map((f) => ({ ...f, transformOrigin: 'center bottom' }))
+    case 'Charts/Line drawing':
+      return clip('inset(0 100% 0 0)', 'inset(0 0% 0 0)')
+    case 'Charts/Count-up':
+      return enter(move(0.32), 0.5 + 0.5 * dim)
+    case 'Charts/Radial reveal':
+      return clip('circle(0% at 50% 100%)', 'circle(160% at 50% 100%)')
+    case 'Notifications/Slide':
+      return enter(move(1.8))
+    case 'Notifications/Pop':
+      return enter(scale(-1.8) + ' ' + rotate(-0.35))
+    case 'Notifications/Bounce':
+      return tr(move(-1.7), move(0.25), move(-b * 5), move(b), 'none')
+    case 'Notifications/Progress countdown':
+      return tr('scaleX(1)', 'scaleX(0)')
+    case 'Loading/Skeleton':
+      return opacity(0.2, 0.95, 0.2)
+    case 'Loading/Shimmer':
+      return [{ backgroundPosition: '100% 50%' }, { backgroundPosition: '-100% 50%' }]
+    case 'Loading/Spinner':
+      return tr('rotate(0deg)', 'rotate(360deg)')
+    case 'Loading/Dots':
+      return tr('none', move(-0.38), 'none', 'none')
+    case 'Loading/Progress bar':
+      return tr('scaleX(.02)', 'scaleX(.65)', 'scaleX(1)')
+    case 'Scanner/Scan line':
       return [
-        { backgroundPosition: '0% 0%' },
-        { backgroundPosition: '100% 80%' },
-        { backgroundPosition: '0% 0%' },
+        { transform: 'translateY(-40%)', opacity: dim },
+        { transform: 'translateY(0%)', opacity: 1 },
+        { transform: 'translateY(40%)', opacity: dim },
       ]
-    case 'Floating shapes':
-    case 'Particles':
-    case 'Confetti':
+    case 'Scanner/Corner pulse':
+      return opacity(0.1, 1, 0.1)
+    case 'Scanner/Success ring':
       return [
-        { opacity: 0, transform: move() },
-        { opacity: amount, offset: 0.4 },
-        { opacity: 0, transform: move(-2) + ' rotate(' + angle * 6 + 'deg)' },
+        { opacity: 0, transform: scale(-0.8) },
+        { opacity: 1, transform: scale(-0.4) },
+        { opacity: 0, transform: 'none' },
       ]
+    case 'Scanner/Checkmark drawing':
+      return [{ strokeDashoffset: '26px' }, { strokeDashoffset: '0px' }]
+    case 'Success/Checkmark':
+      return tr(scale(-1.8) + ' ' + rotate(-3), 'scale(' + (1 + b * 2) + ')', 'none')
+    case 'Success/Glow':
+      return glow('inset 0 0 ' + d + 'px 3px var(--success, #18ad71)')
+    case 'Success/Ripple':
+      return [
+        { clipPath: 'circle(0% at 5% 50%)', opacity: 0.4 },
+        { clipPath: 'circle(135% at 5% 50%)', opacity: 0 },
+      ]
+    case 'Success/Confetti':
+      return [
+        { opacity: 0, transform: move(0.45) },
+        { opacity: 1, transform: move(-1.2) + ' ' + rotate(9) },
+        { opacity: 0, transform: move(-0.35) + ' ' + rotate(17) },
+      ]
+    case 'Success/Badge pop':
+      return tr(scale(-1.2) + ' ' + rotate(-0.45), scale(0.32) + ' ' + rotate(0.18), 'none')
+    case 'Error/Shake':
+      return tr(
+        ...[0, -1, 1, -1, 0.75, -0.35, 0].map(
+          (n) => 'translateX(' + n * d * 0.7 + 'px) ' + rotate(n * 0.12),
+        ),
+      )
+    case 'Error/Border flash':
+      return [
+        {},
+        { boxShadow: 'inset 0 0 0 3px #dc384e' },
+        {},
+        { boxShadow: 'inset 0 0 0 2px #dc384e' },
+        {},
+      ]
+    case 'Error/Icon wobble':
+      return tr(...[0, -1, 1, -0.5, 0.5, 0].map(rotate))
+    case 'Error/Warning pulse':
+      return [{}, { transform: scale(0.18), boxShadow: '0 0 0 4px #e54c4666' }, {}]
+    case 'Background/Aurora':
+      return [
+        { transform: 'translate(-9%,5%) rotate(-3deg)', opacity: 0 },
+        { transform: 'translate(0%,-7%) rotate(1deg)', opacity: 0.32 * amount },
+        { transform: 'translate(8%,4%) rotate(3deg)', opacity: 0 },
+      ]
+    case 'Background/Moving mesh':
+      return [
+        { transform: 'translate(7%,-7%) scale(1)', opacity: 0 },
+        { transform: 'translate(-6%,5%) scale(1.12)', opacity: 0.44 * amount },
+        { transform: 'translate(7%,-7%) scale(1)', opacity: 0 },
+      ]
+    case 'Background/Floating shapes':
+      return [
+        { transform: move(2) + ' ' + rotate(-2), opacity: 0 },
+        { transform: 'none', opacity: 0.67 },
+        { transform: move(-2) + ' ' + rotate(3), opacity: 0 },
+      ]
+    case 'Background/Gradient drift':
+      return [
+        { transform: 'translateX(-10%)', opacity: 0 },
+        { transform: 'translateX(0%)', opacity: 0.19 * amount },
+        { transform: 'translateX(10%)', opacity: 0 },
+      ]
+    case 'Background/Particles':
+      return [
+        { transform: move(3) + ' scale(.35)', opacity: 0 },
+        { transform: 'scale(1.5)', opacity: 0.94 },
+        { transform: move(-4) + ' scale(.1)', opacity: 0 },
+      ]
+    case 'Logo/Fade':
+      return [
+        { opacity: dim, transform: 'translateY(-3px)' },
+        { opacity: 1, transform: 'none' },
+      ]
+    case 'Logo/Scale':
+      return tr(scale(-1.5), 'none')
+    case 'Logo/Reveal':
+      return clip('inset(0 92% 0 0 round 22px)', 'inset(0 0% 0 0 round 0px)')
+    case 'Logo/Gentle float':
+      return tr('none', move(-0.29) + ' ' + rotate(0.08), 'none')
+    case 'Logo/Rotate-in':
+      return enter(rotate(-2) + ' ' + scale(-0.85))
     default:
-      return fade
+      throw Error('Unknown animation ' + key)
   }
 }
+
 export function timeline(id, c = {}, enabled = true) {
   if (!enabled || c.preset === 'Static') return {}
   return Object.fromEntries(
@@ -260,7 +362,7 @@ export function timeline(id, c = {}, enabled = true) {
           {
             name: t.effect,
             event: t.trigger,
-            frames: frames(t),
+            frames: frames(t, k),
             duration: t.duration,
             delay: t.delay,
             easing: easing[t.easing],
