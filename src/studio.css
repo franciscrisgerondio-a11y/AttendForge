@@ -668,7 +668,7 @@ button.miniButton:focus-visible {
 }
 .motionDemo button,
 .motionDemo button:hover {
-  background: #284ac4;
+  background: var(--accent, #284ac4);
   color: white;
   padding: 12px 16px;
 }
@@ -850,4 +850,73 @@ button.miniButton:focus-visible {
   min-height: 40px;
   background: #edf2ff;
   color: #253783;
+}
+
+.motionDemo {
+  padding: 14px;
+  gap: 8px;
+  min-height: 160px;
+}
+.motionDemo .chart {
+  height: 105px;
+  margin: 0;
+  padding: 0;
+  align-items: end;
+}
+.motionDemo .chart > div {
+  min-width: 32px;
+  height: 92px;
+  padding: 0;
+}
+.motionDemo .chart {
+  min-height: 0;
+  gap: 4px;
+}
+.motionDemo .chart b {
+  flex-shrink: 0;
+}
+.motionDemo :is(.field, .note, .card, table, .miniPage, p, .scanWindow) {
+  width: 100%;
+  margin: 0;
+  max-width: 290px;
+}
+.motionDemo .miniPage {
+  isolation: isolate;
+  position: relative;
+  padding: 20px 12px;
+  background: var(--paper, #fff);
+  border-radius: 12px;
+}
+.motionDemo p {
+  padding-right: 30px;
+}
+.motionDemo :is(.scanWindow, .miniPage) {
+  text-align: center;
+}
+.motionDemo .scanWindow {
+  padding: 12px;
+}
+.motionDemo table :is(td, th) {
+  padding: 4px;
+  font-size: 13px;
+}
+.motionDemo table {
+  min-width: 0;
+}
+.motionDemo .field span {
+  display: block;
+}
+.motionDemo .sampleDialog {
+  position: relative;
+  inset: auto;
+}
+
+.track.componentFrame {
+  display: block;
+  min-height: 0;
+}
+.track.componentFrame > main {
+  margin: 0;
+  width: 100%;
+  padding: 18px;
 }
