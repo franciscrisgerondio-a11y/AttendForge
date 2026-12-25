@@ -1189,7 +1189,7 @@ th {
 }
 .entry {
   min-height: 100dvh;
-  padding: max(20px, 7vh) 14px;
+  padding: max(20px, calc(var(--pane-height, 100dvh) * 0.07)) 14px;
   background: var(--page);
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -1219,7 +1219,7 @@ th {
   overflow-wrap: anywhere;
 }
 .entry .gate h1 {
-  font-size: clamp(21px, 5vw, 26px);
+  font-size: clamp(21px, 5cqi, 26px);
 }
 .entry .gate .card {
   margin: 0;
@@ -2044,19 +2044,11 @@ summary {
   .days {
     flex-wrap: wrap;
   }
-  .entry {
-    padding-block: 22px;
-  }
-  .gate.card,
-  .entry .card {
+
+  .gate.card {
     padding: 16px;
   }
-  .gate .row:has(input) {
-    flex-wrap: wrap;
-  }
-  .gate .row:has(input) input:not([type='checkbox']) {
-    flex: 1 1 170px;
-  }
+
   .gate .row:has(input) button {
     flex: 1 0 auto;
   }
@@ -2149,5 +2141,37 @@ summary {
   .track .trackerHeading small {
     color: black !important;
     background: white !important;
+  }
+}
+
+.viewportinner {
+  container-type: inline-size;
+}
+@container (max-width:520px) {
+  .entry {
+    padding-block: 22px;
+  }
+  .entry .card {
+    padding: 16px;
+  }
+  .gate .row:has(input) {
+    flex-wrap: wrap;
+  }
+  .gate .row:has(input) input:not([type='checkbox']) {
+    flex: 1 1 170px;
+  }
+}
+@media (max-width: 520px) {
+  :where(#root) > .entry {
+    padding-block: 22px;
+  }
+  :where(#root) > .entry .card {
+    padding: 16px;
+  }
+  :where(#root) > .entry .gate .row:has(input) {
+    flex-wrap: wrap;
+  }
+  :where(#root) > .entry .gate .row:has(input) input:not([type='checkbox']) {
+    flex: 1 1 170px;
   }
 }
