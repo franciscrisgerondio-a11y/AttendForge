@@ -1,12 +1,15 @@
 {
   "name": "attendforge",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Offline attendance tracker generator and cloud service",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "build": "node build.mjs",
     "desktop": "tauri build",
     "test:browser": "node tests/browser.mjs",
+    "test:quick": "node tests/quick.mjs",
+    "test:camera": "node tests/quick-camera.mjs",
+    "test:quick-layout": "node tests/quick-layout.mjs",
     "test:cloud": "node tests/cloud.mjs",
     "qa": "npm run build && npm test && npm run test:browser && npm run test:deployment && npm run test:cloud && npm run test:school && npm run test:pwa && npm run test:designs && npm run test:skins",
     "test:pwa": "node tests/pwa.mjs",
