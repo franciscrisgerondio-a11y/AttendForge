@@ -78,7 +78,7 @@ export const sampleFor = {
   buttons: 'Buttons',
   shape: 'Buttons',
   Scanner: 'Successful scan',
-  Success: 'Successful scan',
+  Success: 'Successful export',
   Notifications: 'Notification',
   Attendance: 'Status examples',
   badges: 'Status examples',
@@ -95,7 +95,8 @@ export function impact(prev, next, hint = {}) {
   const { key = '', screen, slot } = hint
   const what = slot ? slotGroup(slot) : key.replace(/^fx\//, '')
   let scenario = hint.scenario || sampleFor[what] || 'Normal'
-  const possible = screen ? [screen] : uses[what] || screens
+  if (screen && what === 'Error' && sections.includes(screen)) scenario = 'Invalid QR'
+  const possible = hint.targets || (screen ? [screen] : uses[what] || screens)
   const a = compile(prev),
     b = compile(next)
   const colorDelta =
@@ -147,7 +148,15 @@ export function impact(prev, next, hint = {}) {
   return {
     list,
     view: target,
-    scenario: scenario !== 'Normal' && scenes[scenario] !== target ? 'Normal' : scenario,
+    scenario:
+      scenario !== 'Normal' &&
+      scenes[scenario] !== target &&
+      !(
+        sections.includes(target) &&
+        ['Student form', 'Buttons', 'Notification', 'Successful export', 'Invalid QR'].includes(scenario)
+      )
+        ? 'Normal'
+        : scenario,
     key: what,
   }
 }
