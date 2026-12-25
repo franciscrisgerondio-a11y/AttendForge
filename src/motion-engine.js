@@ -21,7 +21,7 @@ function accessory(host, kind, name) {
   node.className = 'motionArt'
   node.setAttribute('aria-hidden', 'true')
   node.dataset.effect = name
-  if (kind === 'Background') node.dataset.motionBg = ''
+  if (kind === 'Background' && !host.classList.contains('motionArt')) node.dataset.motionBg = ''
   host.append(node)
   return node
 }
@@ -43,12 +43,33 @@ export function play(host, kind, fx, index = 0, camera = false, point) {
       delay: camera ? 0 : Math.min(1200, fx.delay + index * fx.stagger + offset),
       duration: camera ? Math.min(230, fx.duration) : fx.duration,
       iterations: camera ? 1 : fx.repeat,
-      direction: name === 'Moving mesh' ? 'alternate' : 'normal',
+      fill: fx.event === 'Enter' || el.closest('.motionArt') ? 'backwards' : 'none',
     })
     players.push(a)
     return a
   }
-  if (kind === 'Background' || name === 'Confetti') {
+  let raf
+  if (name === 'Checkmark drawing') {
+    const mark = add()
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '0 0 24 24')
+    const path = document.createElementNS(svg.namespaceURI, 'path')
+    path.setAttribute('d', 'M3 12l6 6L21 5')
+    path.setAttribute('fill', 'none')
+    path.setAttribute('stroke', 'currentColor')
+    path.setAttribute('stroke-width', '3')
+    path.setAttribute('stroke-dasharray', '26')
+    svg.append(path)
+    mark.append(svg)
+    animate(path)
+  } else if (name === 'Dots') {
+    const dots = add()
+    for (let i = 0; i < 3; i++) animate(add(dots), fx.frames, i * Math.min(120, fx.duration / 6))
+  } else if (name === 'Border sweep') {
+    const field = host.closest('label') || host.parentElement
+    if (field && field !== host) animate(add(field))
+    else animate(host, [{}, { outline: '2px solid currentColor' }, {}])
+  } else if (kind === 'Background' || name === 'Confetti') {
     const n = add()
     if (['Particles', 'Floating shapes', 'Confetti'].includes(name)) {
       for (let j = 0; j < 12; j++) {
@@ -58,48 +79,59 @@ export function play(host, kind, fx, index = 0, camera = false, point) {
         dot.style.background = j % 2 ? 'var(--af-b)' : 'var(--af-link)'
         animate(dot, fx.frames, j * 18)
       }
-    } else animate(n)
+    } else {
+      const gradient = add(n)
+      gradient.classList.add('motionGradient')
+      animate(gradient)
+    }
+  } else if (name === 'Highlight' && kind === 'Tables' && host.cells?.length) {
+    for (const cell of host.cells) animate(cell)
   } else if (name === 'Count-up' && host.closest('.chart')) {
     const value = host.parentElement.querySelector('small')
     if (value && Number.isFinite(parseFloat(value.textContent))) {
-      const n = add(value)
       const final = parseFloat(value.textContent)
-      n.textContent = value.textContent
-      const a = animate(n, [{ opacity: 1 }, { opacity: 1 }])
+      const n = add(value)
+      n.textContent = '0%'
+      const a = animate(n)
       const count = () => {
-        if (a.playState === 'running' || a.playState === 'pending') {
-          n.textContent = Math.round(final * a.effect.getComputedTiming().progress) + '%'
-          requestAnimationFrame(count)
+        if (a.playState === 'running' || a.pending) {
+          n.textContent =
+            Math.round(final * Math.max(0, Math.min(1, a.effect.getComputedTiming().progress))) + '%'
+          raf = requestAnimationFrame(count)
         }
       }
-      requestAnimationFrame(count)
+      raf = requestAnimationFrame(count)
     } else animate(host)
   } else {
-    let frames =
-      kind === 'Tables'
-        ? fx.frames.map((frame) =>
-            frame.opacity == null ? frame : { ...frame, opacity: Math.max(0.9, frame.opacity) },
-          )
-        : fx.frames
+    let frames = fx.frames
     if (name === 'Floating labels') element = host.closest('label')?.querySelector('span') || host
     if (name === 'Icon bounce' || name === 'Icon wobble') element = host.querySelector('svg') || host
-    if (name === 'Magnetic' && point) {
+    if (name === 'Magnetic' && Number.isFinite(point?.clientX) && Number.isFinite(point.clientY)) {
       const r = host.getBoundingClientRect()
-      frames = [
-        {},
-        {
-          transform:
-            'translate(' +
-            Math.max(-6, Math.min(6, (point.clientX - r.left - r.width / 2) * 0.2)) +
-            'px,' +
-            Math.max(-4, Math.min(4, (point.clientY - r.top - r.height / 2) * 0.2)) +
-            'px)',
-        },
-        {},
-      ]
+      if (
+        Math.abs(point.clientX - r.left - r.width / 2) + Math.abs(point.clientY - r.top - r.height / 2) >
+        1
+      )
+        frames = [
+          {},
+          {
+            transform:
+              'translate(' +
+              Math.max(-6, Math.min(6, (point.clientX - r.left - r.width / 2) * 0.2)) +
+              'px,' +
+              Math.max(-4, Math.min(4, (point.clientY - r.top - r.height / 2) * 0.2)) +
+              'px)',
+          },
+          {},
+        ]
     }
     if (
       [
+        'Corner pulse',
+        'Success ring',
+        'Ripple',
+        'Glow',
+        'Highlight',
         'Progress countdown',
         'Progress bar',
         'Dots',
@@ -113,16 +145,10 @@ export function play(host, kind, fx, index = 0, camera = false, point) {
         'Underline sweep',
         'Border sweep',
       ].includes(name) &&
-      !host.matches('input,textarea,select')
+      !host.matches('input,textarea,select,tr')
     ) {
       element = add()
-      if (name === 'Dots') element.textContent = '•••'
-      if (name.startsWith('Checkmark')) element.textContent = '✓'
-      if (name === 'Sliding indicator' || name === 'Underline sweep')
-        frames = [
-          { transform: name === 'Sliding indicator' ? 'translateX(-35%)' : 'scaleX(.1)' },
-          { transform: 'none' },
-        ]
+      if (name === 'Checkmark') element.textContent = '✓'
     }
     animate(element, frames)
   }
@@ -130,13 +156,14 @@ export function play(host, kind, fx, index = 0, camera = false, point) {
   const clean = () => {
     if (done) return
     done = true
+    cancelAnimationFrame(raf)
     for (const a of players) a.cancel()
     for (const el of artifacts) el.remove()
   }
-  Promise.allSettled(players.map((a) => a.finished)).then(clean)
+  clean.finished = Promise.allSettled(players.map((a) => a.finished)).then(clean)
   return clean
 }
-export function bindMotion(root, active, view, quality, reduce) {
+export function bindMotion(root, active, view, quality, reduce, replayKind) {
   const disabled = matchMedia('(prefers-reduced-motion: reduce)')
   if (!root || !active?.fx || !Object.keys(active.fx).length || reduce || !active.shell?.motion) return
   const camera = ['Scanner', 'Offline scanner'].includes(view)
@@ -159,20 +186,40 @@ export function bindMotion(root, active, view, quality, reduce) {
       return
     if (camera && !['Scanner', 'Success', 'Error'].includes(k)) return
     if (camera && root.querySelector('video') && k === 'Scanner') return
+    if (
+      k === 'Scanner' &&
+      el.dataset.result === 'success' &&
+      active.fx.Success &&
+      !replayKind &&
+      root.querySelector('.scanStatus,.scanWindow')
+    )
+      return
     if (quality === 'Performance' && !['Success', 'Scanner', 'Error', 'Notifications'].includes(k))
       return
     if (k === 'Background' && quality !== 'Full') return
     if (k === 'Scanner' && el.classList.contains('scanWindow') && el.querySelector('video')) return
     if (k === 'Loading' && view !== 'Loading') return
-    if (k === 'Notifications' && el.dataset.result) return
-    if (jobs.size > 90) stop()
-    if (k === 'Success' && camera && active.fx.Scanner && !root.querySelector('video')) return
+    if (k === 'Notifications' && (el.dataset.result || el.matches('[role=alert]') || view === 'Loading'))
+      return
+    if (jobs.size >= 96 && !jobs.has(el)) return
+    if (
+      k === 'Success' &&
+      camera &&
+      active.fx.Scanner &&
+      !replayKind &&
+      !root.querySelector('.scanWindow,.scanStatus')
+    )
+      return
     jobs.get(el)?.()
-    jobs.set(el, play(el, k, fx, i, camera, event))
+    const cancel = play(el, k, fx, i, camera, event)
+    jobs.set(el, cancel)
+    cancel.finished?.then(() => {
+      if (jobs.get(el) === cancel) jobs.delete(el)
+    })
   }
-  function enter(container, force = false) {
+  function enter(container, force = false, only) {
     for (const [k, fx] of Object.entries(active.fx)) {
-      if (fx.event !== 'Enter') continue
+      if (only ? k !== only : fx.event !== 'Enter') continue
       if (k === 'Background') {
         if (container === root) run(k, root)
         continue
@@ -206,15 +253,19 @@ export function bindMotion(root, active, view, quality, reduce) {
   }
   const replay = () => enter(root, true)
   const observer = new MutationObserver((changes) => {
+    const messages = new Set()
     for (const rec of changes) {
-      if (rec.type === 'characterData') {
-        const msg = rec.target.parentElement?.closest('.note')
-        if (msg) enter(msg, true)
-        continue
+      const parent = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement
+      if (parent?.closest('.motionArt')) continue
+      if (rec.type !== 'childList' || Array.from(rec.addedNodes).some((n) => n.nodeType === 3)) {
+        const msg = parent?.closest('.note,[data-result],[role=alert],.scanStatus')
+        if (msg) messages.add(msg)
+        if (rec.type !== 'childList') continue
       }
       for (const node of rec.addedNodes)
         if (node.nodeType === 1 && !node.matches('.motionArt')) enter(node)
     }
+    for (const el of messages) enter(el, true)
   })
   const events = ['click', 'pointerover', 'focusin', 'input']
   for (const event of events) root.addEventListener(event, handle)
@@ -222,8 +273,13 @@ export function bindMotion(root, active, view, quality, reduce) {
   disabled.addEventListener('change', changed)
   document.addEventListener('visibilitychange', stop)
   window.addEventListener('beforeprint', stop)
-  observer.observe(root, { childList: true, subtree: true, characterData: true })
-  enter(root)
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributeFilter: ['data-result'],
+  })
+  enter(root, false, replayKind)
   return () => {
     observer.disconnect()
     stop()
