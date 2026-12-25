@@ -5,7 +5,7 @@ import { impact, scenes } from './screen-registry.js'
 import { Welcome, SetupFailure, Startup } from './welcome.jsx'
 import { useAppearance } from './appearance.js'
 import { Entry, Logo, Tracker, shellClass, brandStyle, screenProject } from './tracker.jsx'
-import { Offline } from './scanner.jsx'
+import { CameraTest } from './quick.jsx'
 import { Badge } from './design.jsx'
 import QRCode from 'qrcode'
 import { Field } from './ui.jsx'
@@ -240,8 +240,11 @@ function Scene({ p, d, api, exit }) {
     )
   if (v === 'Offline scanner')
     return (
-      <Entry p={p} screen={v} inert>
-        <Offline p={p} api={api} close={() => {}} />
+      <Entry p={p} screen={v}>
+        <div className="card stack">
+          <Logo p={p} />
+          <CameraTest />
+        </div>
       </Entry>
     )
   if (d.mode === 'Component' || d.mode === 'Animation') {
