@@ -1,7 +1,7 @@
 import { ornaments } from './ornaments.js'
 import { compile } from './theme-engine.js'
 import JSZip from 'jszip'
-import { validate, check, id, themeRatio } from './model.js'
+import { normalized, validate, check, id, themeRatio } from './model.js'
 import { save } from './ui.jsx'
 import bundle from 'virtual:bundle'
 export async function processImage(file, banner = false) {
@@ -70,10 +70,12 @@ async function icon(p) {
   return c.toDataURL().split(',')[1]
 }
 export async function projectZip(p) {
+  p = normalized(p)
   validate(p)
   const zip = new JSZip(),
     json = (file, object) => zip.file(file, JSON.stringify(object, null, 2))
   const pub = [
+    'shared',
     'card',
     'inputStyle',
     'density',
@@ -111,6 +113,7 @@ export async function projectZip(p) {
     'id',
   ]
   const priv = [
+    'shared',
     'id',
     'formula',
     'year',
@@ -186,7 +189,7 @@ export async function projectZip(p) {
   )
   json('validation/release.json', {
     version: 2,
-    build: '0.7.1',
+    build: '0.8.0',
     design: appearance.base.id,
     screenDesigns: Object.keys(appearance.screens),
     fonts: [...inUse],
