@@ -1,10 +1,16 @@
-# AttendForge 0.7.0
+# AttendForge 0.7.1
 
 Design your attendance tracker offline, try it with a sample roster and export a private deployment package. This release candidate targets Firebase Spark and Cloudflare Workers Free. The builder, preview and package generation work without a network. Publishing, Google sign-in, synchronization and cloud maintenance require internet access.
 
 **Updating an earlier tracker?** The local Cloudflare runtime rejected the redirect setting used in scheduled checks in 0.2. This could prevent hosting and Google checks. Version 0.3 uses a supported setting and still rejects redirects. Back up the tracker, import your saved project, regenerate the package and follow **Updates and rollback** in the new START-HERE.html. Replacing only the builder leaves the old Worker running.
 
-## Design Studio in 0.7.0
+## What changed in 0.7.1
+
+Each of the 78 effects has a separate animation sequence. In **Animations & motion**, choose a category and an effect. Use **Replay animation** to try that effect in isolation on the corresponding sample and live tracker screen. The sample demonstrates the full effect. Your live preview follows device preferences, performance settings and camera limits. **Test all interactions** cycles through enabled categories, including configured delays and repetitions. To try all 78 choices individually, open the offline gallery.
+
+Screen copies now report the screens that actually changed. Entry screens use the preview frame for their spacing. The offline scanner, dialog sample and component preview use the tracker styling. Moving gradients use a clipped layer, and count-up, countdown, glow and scanning feedback have separate targets. A live camera keeps its view clear.
+
+## Design Studio in 0.7.1
 
 Open **Brand & layout** and try these changes using fictional records.
 
@@ -39,7 +45,7 @@ Existing trackers need a regenerated package to receive UI fixes. Save a backup,
 
 ## Start here
 
-1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.7.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
+1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.7.1.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
 2. Enter the school, time zone and main administrator’s Google email. Set the attendance type and groups. Expand the schedule, scoring and student field panels as needed.
 3. Edit staff permissions before export. Compare roles and preview each role. Upload a logo and banner, choose a layout and design the cards. Use a fictional roster for the first installation.
 4. Choose **Save project** to keep an editable copy. **Review & export → Generate tracker ZIP** produces your school's site, Worker, configuration, deployment assistant, source, import template and checksums. Keep this package private.
