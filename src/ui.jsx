@@ -13,7 +13,7 @@ import {
   Download,
   UserRoundCheck,
 } from 'lucide-react'
-import { rights, deps, keys, role, sections, colors, available, validRoles } from './model.js'
+import { rights, deps, keys, role, sections, colors, available, validRoles, id } from './model.js'
 export async function save(name, data, type = 'application/json') {
   const file = new Blob([data], { type })
   if (window.__TAURI_INTERNALS__) {
@@ -203,7 +203,7 @@ export function Roles({ p, set, preview, live = false }) {
     set({ roles: p.roles.map((x) => (x === r ? next : x)) })
   }
   function add(base = role()) {
-    const next = { ...base, id: crypto.randomUUID() }
+    const next = { ...base, id: id() }
     set({ roles: [...p.roles, next] })
     select(next.id)
   }
