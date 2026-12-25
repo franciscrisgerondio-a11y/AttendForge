@@ -141,3 +141,48 @@ test('Reject imported CSS, unknown scopes, invalid timings and dangling links', 
   ])
     assert.throws(() => checkTheme(styled(setup(bad))))
 })
+test('All 78 motion choices compile to distinct sequences in every design', () => {
+  for (const { id } of presets) {
+    const seen = new Map()
+    for (const [kind, names] of Object.entries(effects))
+      for (const effect of names) {
+        const fx = timeline(id, { motion: { [kind]: { effect } } })[kind]
+        const key = JSON.stringify(fx.frames)
+        assert.ok(!seen.has(key), id + ' ' + kind + ' ' + effect + ' duplicate of ' + seen.get(key))
+        seen.set(key, kind + ' ' + effect)
+        assert.equal(timeline(id, { motion: { [kind]: { effect, intensity: 0 } } })[kind], undefined)
+        const max = timeline(id, {
+          motion: {
+            [kind]: {
+              effect,
+              duration: 2400,
+              delay: 800,
+              repeat: 3,
+              distance: 80,
+              rotation: 90,
+              scale: 50,
+              intensity: 100,
+              bounce: 40,
+            },
+          },
+        })[kind]
+        assert.equal(max.repeat, 3)
+        assert.equal(max.duration, 2400)
+        assert.doesNotMatch(JSON.stringify(max.frames), /null|NaN|undefined|Infinity/)
+      }
+    assert.equal(seen.size, 78)
+  }
+})
+test('Copy targets and feedback previews follow the affected pages', () => {
+  const a = styled(setup()),
+    b = styled(
+      setup({ pages: { Reports: { style: { radius: 5 } }, Settings: { style: { radius: 12 } } } }),
+    )
+  assert.deepEqual(impact(a, b, { targets: ['Reports', 'Team', 'Settings'] }).list, [
+    'Reports',
+    'Settings',
+  ])
+  const next = styled(setup({ motion: { Success: { effect: 'Confetti' } } }))
+  assert.equal(impact(a, next, { key: 'fx/Success' }).view, 'Reports')
+  assert.equal(impact(a, next, { key: 'fx/Success' }).scenario, 'Successful export')
+})
