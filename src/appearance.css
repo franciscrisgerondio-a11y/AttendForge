@@ -261,10 +261,10 @@
   [data-skin][data-navlabel='Icons only'] nav button {
     justify-content: center;
   }
-  [data-skin][data-dialog='Sharp'] dialog {
+  [data-skin][data-dialog='Sharp'] :is(dialog, .sampleDialog) {
     border-radius: 2px;
   }
-  [data-skin][data-dialog='Soft glass'] dialog {
+  [data-skin][data-dialog='Soft glass'] :is(dialog, .sampleDialog) {
     border: 2px solid var(--af-link);
     box-shadow:
       0 0 0 6px #ffffff42,
