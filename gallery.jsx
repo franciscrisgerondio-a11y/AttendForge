@@ -39,12 +39,17 @@ function Select({ label, value, options, onChange }) {
 function Stage({ p, kind, replay }) {
   const sample = useRef(null),
     skin = p.appearance.base,
-    vis = useAppearance(p, 'Overview', {})
+    vis = useAppearance({ ...p, demoOnly: true }, 'Overview', {})
   const fx = skin.fx[kind]
   useEffect(() => {
     const el = sample.current
     const sel = {
       Charts: '.chart b',
+      Scanner: '.scanWindow',
+      Error: '.note',
+      Success: '.note',
+      Notifications: '.note',
+      Loading: '.note',
       Forms: 'input',
       Navigation: '.current',
       Buttons: '.primary',
@@ -52,11 +57,18 @@ function Stage({ p, kind, replay }) {
       Cards: '.card',
       Tables: 'tr',
     }[kind]
-    const target = sel
-      ? el.querySelector(sel)
-      : kind === 'Background'
-        ? el.parentElement
-        : el.querySelector('.scene')
+    if (['Charts', 'Tables'].includes(kind)) {
+      const stops = Array.from(el.querySelectorAll(sel)).map((n, i) => play(n, kind, fx, i))
+      return () => stops.forEach((fn) => fn())
+    }
+    const target =
+      kind === 'Page'
+        ? el
+        : sel
+          ? el.querySelector(sel)
+          : kind === 'Background'
+            ? el.parentElement
+            : el.querySelector('.scene')
     return play(target, kind, fx)
   }, [replay, kind, fx])
   return (
@@ -175,7 +187,7 @@ function Gallery() {
           <span className="seal">
             <Play />
           </span>
-          AttendForge <small>0.7.0</small>
+          AttendForge <small>0.7.1</small>
         </div>
         <small>OFFLINE GALLERY</small>
       </header>
