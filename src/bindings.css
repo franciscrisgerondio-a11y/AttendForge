@@ -109,18 +109,39 @@
     border-radius: inherit;
     overflow: hidden;
   }
-  :has(> .motionArt):not(.track, .entry, dialog, .motionArt) {
+  :is(
+      button,
+      .btn,
+      .note,
+      .scanStatus,
+      .scanWindow,
+      .scanReceipt,
+      [role='status'],
+      small,
+      label,
+      .scene,
+      .field
+    ):has(> .motionArt):not(.track, .entry, dialog) {
     position: relative;
   }
   .motionArt[data-motion-bg] {
     z-index: -1;
+    background: none !important;
+    overflow: hidden;
+    max-height: var(--pane-height, 100dvh);
+  }
+  .motionArt > .motionArt.motionGradient {
+    inset: -16%;
+    border-radius: 0;
+    width: auto;
+    height: auto;
     background:
       radial-gradient(ellipse at 20% 40%, var(--af-b), transparent 48%),
       radial-gradient(ellipse at 70% 60%, var(--af-link), transparent 42%);
-    background-size: 180% 160%;
+    background-size: 100% 100%;
     opacity: 0.32;
   }
-  .motionArt[data-effect='Aurora'] {
+  .motionArt > .motionArt.motionGradient[data-effect='Aurora'] {
     background-image: linear-gradient(
       125deg,
       transparent,
@@ -130,7 +151,7 @@
       transparent
     );
   }
-  .motionArt[data-effect='Gradient drift'] {
+  .motionArt > .motionArt.motionGradient[data-effect='Gradient drift'] {
     background-image: linear-gradient(70deg, var(--af-b), var(--af-link));
   }
   .motionArt:is([data-effect='Particles'], [data-effect='Floating shapes']) {
@@ -166,9 +187,13 @@
     transform-origin: right;
   }
   .motionArt[data-effect='Scan line'] {
-    background: var(--pick-scan-line, var(--af-link));
-    height: 3px;
-    top: 15%;
+    background: linear-gradient(
+      transparent 47%,
+      var(--pick-scan-line, var(--af-link)) 48% 52%,
+      transparent 53%
+    );
+    border-radius: 0;
+    clip-path: inset(45% 0);
   }
   .motionArt[data-effect='Spinner'] {
     border: 2px solid currentColor;
@@ -186,8 +211,65 @@
     inset: auto 0 0;
     height: 6px;
   }
-  .motionArt[data-effect='Count-up'] {
-    background: var(--paper);
+  :is(.track, .entry)[data-isolate='yes']::before,
+  :is(.track, .entry)[data-isolate='yes'] .metric {
+    animation: none !important;
+  }
+  .motionArt[data-effect='Glow'] {
+    overflow: visible;
+  }
+  .motionArt[data-effect='Ripple'] {
+    background: currentColor;
+  }
+  .motionArt[data-effect='Border sweep'] {
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--af-link, currentColor);
+  }
+  .motionArt[data-effect='Corner pulse'] {
+    border: 3px solid currentColor;
+    clip-path: polygon(
+      0 0,
+      16px 0,
+      16px 16px,
+      calc(100% - 16px) 16px,
+      calc(100% - 16px) 0,
+      100% 0,
+      100% 100%,
+      calc(100% - 16px) 100%,
+      calc(100% - 16px) calc(100% - 16px),
+      16px calc(100% - 16px),
+      16px 100%,
+      0 100%
+    );
+    mask: linear-gradient(#000 0 16px, transparent 16px calc(100% - 16px), #000 0);
+  }
+  .motionArt[data-effect='Success ring'] {
+    box-shadow: inset 0 0 0 3px #169969;
+  }
+  .motionArt[data-effect='Checkmark drawing'] svg {
+    width: 20px;
+    height: 20px;
+  }
+  .motionArt[data-effect='Dots']:not(.motionArt > *) {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    top: 0;
+    bottom: 0;
+  }
+  .motionArt[data-effect='Dots'] > .motionArt {
+    position: static;
+    background: currentColor;
+    opacity: 1;
+  }
+  .chart small:has(> .motionArt) {
+    color: transparent !important;
+  }
+  .chart small > .motionArt[data-effect='Count-up'] {
+    color: var(--pick-axis, var(--muted, currentColor));
+    background: transparent;
+    font-style: normal;
   }
   .motionArt:is([data-effect='Dots'], [data-effect^='Checkmark']) {
     inset: 0 6px auto auto;
