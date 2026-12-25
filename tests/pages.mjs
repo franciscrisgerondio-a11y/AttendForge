@@ -27,33 +27,7 @@ const themes = presets.map((t) => {
   const project = applyPreset(seed, t.id)
   return { ...project, appearance: compile(project) }
 })
-const code = `
-import React from 'react'
-import {createRoot} from 'react-dom/client'
-import {flushSync} from 'react-dom'
-import {simulate} from './src/preview.js'
-import {Tracker,Entry} from './src/tracker.jsx'
-import {Startup,SetupFailure,Welcome} from './src/welcome.jsx'
-import {Offline} from './src/scanner.jsx'
-const root=createRoot(document.querySelector('#root'))
-const noop=()=>{},locked=async()=>({locked:true})
-window.boot=async list=>{
- const api=await simulate(list[0],'owner')
- window.renderView=(index,view)=>{
-  const p=list[index]
-  let el
-  switch(view){
-  case 'Loading':el=<Startup p={p}/>;break
-  case 'Error':el=<SetupFailure p={p}/>;break
-  case 'Sign in':el=<Welcome p={p} signIn={noop} offline={noop}/>;break
-  case 'Offline scanner':el=<Entry p={p} screen={view}><Offline p={p} api={api} close={noop}/></Entry>;break
-  case 'Activation':el=<Tracker key="locked" p={p} api={locked} logout={noop}/>;break
-  default:el=<Tracker key="owner" p={p} api={api} logout={noop}/>
-  }
-  flushSync(()=>root.render(el))
- }
-}
-`
+import { testShell as code } from './test-shell.mjs'
 const js = (
   await build({
     stdin: { contents: code, resolveDir: process.cwd(), loader: 'jsx' },
@@ -191,21 +165,32 @@ try {
         )
         if (i === 2 && view === 'Students') {
           const label = p.locator('label.btn').filter({ hasText: 'Import CSV' }).first()
-          const field = label.locator('input')
           const [chooser] = await Promise.all([p.waitForEvent('filechooser'), label.click()])
           assert.equal(await chooser.element().getAttribute('accept'), '.csv')
           await chooser.setFiles([])
-          await field.focus()
-          await p.waitForFunction(() => document.activeElement?.type === 'file')
-          await p.evaluate(
-            () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+          // Use a fresh tab so Chromium has no pending native dialog from the pointer check.
+          const keyPage = await ctx.newPage()
+          keyPage.on('pageerror', (err) => problem(err.message, screen))
+          await keyPage.goto(pathToFileURL(file).href)
+          await keyPage.evaluate(
+            async (themes) => {
+              await window.boot(themes)
+              window.renderView(0, 'Overview')
+            },
+            [themes[i]],
           )
+          await keyPage.locator('nav').getByRole('button', { name: 'Students', exact: true }).click()
+          const upload = keyPage.locator('label.btn').filter({ hasText: 'Import CSV' }).locator('input')
+          await upload.focus()
+          await keyPage.waitForFunction(() => document.activeElement?.type === 'file')
           const [keyboard] = await Promise.all([
-            p.waitForEvent('filechooser'),
-            p.keyboard.press('Enter'),
+            keyPage.waitForEvent('filechooser', { timeout: 8000 }),
+            upload.press('Enter'),
           ])
           assert.equal(await keyboard.element().getAttribute('accept'), '.csv')
           await keyboard.setFiles([])
+          await keyPage.close()
+          await p.bringToFront()
         }
         total++
         for (const msg of result) problem(msg, sample)
