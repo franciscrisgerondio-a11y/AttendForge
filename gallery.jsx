@@ -187,7 +187,7 @@ function Gallery() {
           <span className="seal">
             <Play />
           </span>
-          AttendForge <small>0.7.1</small>
+          AttendForge <small>0.8.0</small>
         </div>
         <small>OFFLINE GALLERY</small>
       </header>
