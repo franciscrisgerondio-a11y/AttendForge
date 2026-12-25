@@ -74,7 +74,14 @@ export async function digest(value) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, '0')).join('')
 }
-export const id = () => crypto.randomUUID()
+export const id = () =>
+  crypto.randomUUID?.() ||
+  Array.from(
+    crypto.getRandomValues(new Uint8Array(16)),
+    (b, i) =>
+      ([4, 6, 8, 10].includes(i) ? '-' : '') +
+      (i === 6 ? 64 + (b & 15) : i === 8 ? 128 + (b & 63) : b).toString(16).padStart(2, '0'),
+  ).join('')
 export const role = (
   name = 'New role',
   perm = [],
@@ -207,7 +214,39 @@ export function themeRatio(hex) {
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   return 1.05 / (0.05 + lum[0] * 0.2126 + lum[1] * 0.7152 + lum[2] * 0.0722)
 }
+export function normalized(p) {
+  const title = p.title.trim() || 'My attendance'
+  return {
+    ...p,
+    title,
+    school: p.school.trim() || title.slice(0, 100),
+    ownerName: p.ownerName.trim() || 'Owner',
+    owner: p.owner.trim(),
+    ownerLabel: p.ownerLabel.trim() || 'Owner',
+    groups: p.groups.some((x) => x.trim())
+      ? p.groups.map((g) => g.trim()).filter(Boolean)
+      : ['Everyone'],
+    ...(p.scheduleEnabled === false
+      ? {
+          days: [0, 1, 2, 3, 4, 5, 6],
+          start: '00:00',
+          end: '23:59',
+          grace: 1439,
+          threshold: 0,
+          holidays: '',
+          annual: '',
+          halfDates: '',
+          halfEnd: '12:00',
+          schedules: [],
+          lateHalf: 0,
+        }
+      : {}),
+    ...(p.shared ? { groups: ['Everyone'], autoClose: true, closeDelay: 0 } : {}),
+  }
+}
 export function validate(p) {
+  p = normalized(p)
+  check(email(p.owner), 'Enter the owner’s Google email for shared access. Personal Gmail is supported.')
   check(
     /^[-a-z0-9]{36}$/i.test(p.id) && [14, 30, 60].includes(p.interval),
     'Review project ID and check interval.',
@@ -244,6 +283,16 @@ export function validate(p) {
       new Set(p.groups).size === p.groups.length,
     'Enter distinct class or group names',
   )
+  check(p.days.length, 'Choose an attendance day or turn off scheduling.')
+  check(
+    p.start && p.end && p.start < p.end,
+    'Set the last scan after the start time or turn off scheduling.',
+  )
+  check(
+    Number.isInteger(p.grace) && p.grace >= 0 && minutes(p.start) + p.grace <= minutes(p.end),
+    'Grace must fit between the start and last scan.',
+  )
+  check(p.threshold >= 0 && p.threshold <= 100, 'Enter a target from 0 to 100.')
   check(
     Array.isArray(p.days) &&
       p.days.every((x) => Number.isInteger(x) && x >= 0 && x <= 6) &&
