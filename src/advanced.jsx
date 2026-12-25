@@ -30,7 +30,8 @@ import {
   recipe,
   timeline,
 } from './motion-presets.js'
-import { play } from './motion-engine.js'
+import { MotionSample, samplePlay } from './motion-sample.jsx'
+import { frames } from './motion-presets.js'
 import { compile, contrast } from './theme-engine.js'
 import { uses, sampleFor, slotGroup } from './screen-registry.js'
 import {
@@ -523,38 +524,58 @@ export function MotionEditor(props) {
     local({ motion: { ...info.motion, [group]: { ...settings, ...diff } } }, { key: 'fx/' + group })
   const enabled = p.motion && preset !== 'Static'
   const clips = timeline(skin, fx, p.motion)
-  const show = (kind) => {
-    stop.current?.()
-    const host = stage.current
-    const el = kind === 'Background' ? host : host.querySelector('button')
-    stop.current = play(el, kind, clips[kind])
-  }
+  const theme = React.useMemo(() => compile(p), [p])
+  const style = theme.screens[screen] || theme.base
+  const selected = testing || group
+  const clip = clips[selected]
+  const [tick, replay] = useState(0)
+  const [reduced, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    const pref = matchMedia('(prefers-reduced-motion: reduce)')
+    const change = () => reduce(pref.matches)
+    pref.addEventListener('change', change)
+    return () => pref.removeEventListener('change', change)
+  }, [])
   function cancel() {
     clearTimeout(timer.current)
     stop.current?.()
     test('')
   }
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (reduced) {
+      cancel()
+      return
+    }
+    const stopDemo = samplePlay(stage.current, selected, clip)
+    stop.current = stopDemo
+    if (testing) {
+      const keys = Object.keys(clips).filter((x) => list.includes(x))
+      const next = keys[keys.indexOf(testing) + 1] || ''
+      timer.current = setTimeout(
+        () => test(next),
+        clip
+          ? clip.duration * clip.repeat + Math.min(1200, clip.delay + 3 * clip.stagger + 200) + 180
+          : 0,
+      )
+    }
+    return () => {
       clearTimeout(timer.current)
-      stop.current?.()
-    },
-    [],
-  )
+      stopDemo()
+    }
+  }, [testing, selected, tick, screen, skin, reduced, JSON.stringify(clips)])
   function run() {
     cancel()
-    const items = Object.keys(clips).filter((x) => list.includes(x))
-    function next() {
-      const item = items.shift()
-      if (!item) {
-        test('')
-        return
-      }
-      test(item)
-      show(item)
-      timer.current = setTimeout(next, Math.min(2500, clips[item].duration + clips[item].delay + 160))
-    }
-    next()
+    test(Object.keys(clips).find((x) => list.includes(x)) || '')
+  }
+  const usesOption = (key) => {
+    if (key === 'stagger') return ['Cards', 'Charts', 'Tables'].includes(group) && t.trigger === 'Enter'
+    if (!['direction', 'distance', 'rotation', 'scale', 'opacity', 'bounce'].includes(key)) return true
+    if (t.effect === 'None') return false
+    const base = recipe(skin, preset, group, { effect: t.effect })
+    return (
+      JSON.stringify(frames(base, group)) !==
+      JSON.stringify(frames({ ...base, [key]: key === 'direction' ? 'Left' : 0 }, group))
+    )
   }
   const choice = choices(group)
   return (
@@ -595,11 +616,13 @@ export function MotionEditor(props) {
                     Tables: 'Students',
                     Dialogs: 'Students',
                     Forms: 'Students',
-                    Success: 'Scanner',
+                    Success: 'Reports',
                     Scanner: 'Scanner',
                   }[v] ||
                   'Overview',
                 scenario,
+                replayKind: v,
+                replay: Date.now(),
               })
             }
           }}
@@ -624,34 +647,49 @@ export function MotionEditor(props) {
             )
           }
         />
-        <div className="motionDemo" ref={stage}>
-          <button type="button" onClick={() => show(group)}>
-            {testing || group} · {testing ? clips[testing]?.name : t.effect}
-          </button>
+        <div
+          className="motionDemo"
+          ref={stage}
+          inert
+          {...style.attrs}
+          data-quality="Balanced"
+          style={{
+            ...style.vars,
+            color: 'var(--ink)',
+            background: 'var(--page)',
+            fontFamily: 'var(--af-body)',
+          }}
+        >
+          <small>
+            {selected} · {clip?.name || 'Off'}
+          </small>
+          <MotionSample key={selected} kind={selected} />
         </div>
+        {reduced && <small>Reduced motion is on in your device settings.</small>}
         <div className="row wrap">
           <button
-            disabled={!clips[group]}
+            disabled={!clips[group] || reduced}
             onClick={() => {
               cancel()
-              show(group)
-              director.move({ replay: Date.now() })
+              replay((v) => v + 1)
+              director.move({ replay: Date.now(), replayKind: group })
             }}
           >
             <Play /> Replay animation
           </button>
-          <button disabled={!enabled} onClick={testing ? cancel : run}>
+          <button disabled={!enabled || reduced} onClick={testing ? cancel : run}>
             {testing ? 'Stop test' : 'Test all interactions'}
           </button>
         </div>
         <small>
-          Replay uses your timing settings. The tracker respects reduced motion and limits camera
-          effects. Custom effects stay in place when a preset changes.
+          This sample shows the full effect. The live preview follows screen, device and quality
+          settings. The tracker respects reduced motion and limits camera effects. Custom effects stay in
+          place when a preset changes.
         </small>
         <details>
           <summary>Timing, movement & triggers</summary>
           <div className="stack">
-            {['trigger', 'direction', 'easing'].map((key) => (
+            {['trigger', 'direction', 'easing'].filter(usesOption).map((key) => (
               <Field
                 key={key}
                 label={title(key)}
@@ -660,15 +698,17 @@ export function MotionEditor(props) {
                 onChange={(v) => change({ [key]: v })}
               />
             ))}
-            {Object.entries(rangesFX).map(([k, r]) => (
-              <Slider
-                key={k}
-                label={title(k) + (['duration', 'delay', 'stagger'].includes(k) ? ' (ms)' : '')}
-                range={r}
-                value={t[k]}
-                set={(v) => change({ [k]: v })}
-              />
-            ))}
+            {Object.entries(rangesFX)
+              .filter(([k]) => usesOption(k))
+              .map(([k, r]) => (
+                <Slider
+                  key={k}
+                  label={title(k) + (['duration', 'delay', 'stagger'].includes(k) ? ' (ms)' : '')}
+                  range={r}
+                  value={t[k]}
+                  set={(v) => change({ [k]: v })}
+                />
+              ))}
             <small>
               Distance and direction apply to travel effects. Stagger applies to groups. Repeat counts
               are limited to three.
@@ -713,7 +753,7 @@ export function ScreenOverrides(props) {
         style: Object.fromEntries(Object.entries(style).filter(([k]) => allowedStyle(k, n))),
       }
     }
-    patch({ advanced: { ...c, pages }, screens: main }, { screen })
+    patch({ advanced: { ...c, pages }, screens: main }, { targets: targets.filter((n) => n !== screen) })
     set([])
   }
   return (
