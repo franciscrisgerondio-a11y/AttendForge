@@ -1,6 +1,15 @@
-# AttendForge 0.7.0 release verification
+# AttendForge 0.7.1 release verification
 
 Local release candidate. Complete the live checks with fictional records before using student data. The full package includes Local-test-results.txt.
+
+## Motion and export comparisons
+
+Build first. Repeat with chromium, firefox and webkit using the bundled Playwright tests.
+
+- Run `npm run test:sweep -- chromium`. The test seeks each real browser animation to 4%, 33%, 68% and 92% and compares computed properties on representative targets. It checks distinct sequences, visible bounds, multiple states and cancellation for 78 choices across 34 designs at 320, 768 and 1366 pixels. Set SHEET to a local path prefix to capture sample sheets.
+- Run `npm run test:sweep -- chromium --timing` separately. Groups of six effects run to completion at each width with rotating designs. Median and 95th percentile frame callback intervals are in milliseconds. This is a scheduling sample on the test host. It cannot certify device refresh rates.
+- Set ENGINE to the browser name and run `npm run test:replay` and `npm run test:parity`. The former checks all 78 individual selections on actual editor preview targets. The latter imports a project with 14 different screen designs, a linked palette, device rules and motion overrides. It compares the complete serialized appearance and sampled computed styles between the live editor and the shared tracker components using the exported CSS and settings with fictional data. It matches client widths after scrollbars and allows fractional height rounding for entry padding.
+- In the gallery, check how the selected effect looks at normal speed. Repeat on actual phones and laptops before deployment. Static, reduced motion and camera performance restrictions intentionally limit playback. Changes to an inherited setting can be hidden by a screen override.
 
 ## Studio regression tests
 
@@ -29,7 +38,7 @@ For a real pilot try phone rotation, the on-screen keyboard, high contrast, scre
 - Time advances across 191 simulated calendar days with mocked Google responses, a 30-day interval, no visits and no midnight triggers. Other tests exercise stale scheduler detection, revocation, webhook cooldown, monitor locking, mail quotas and recovery. A simulated first deployment tests the local consent callback and separate-account requirement with fictional Google responses. A simulated update checks release verification, monitor credentials and public files without publishing.
 - Extended checks cover simulated phone rotation and touch interaction, keyboard focus, reduced motion and accessibility samples for 10 layouts in two color modes. Print checks render PDFs and match 20 QR cards to their original data at 150 dpi and count 140 attendance entries. Device profiles do not test real camera hardware or assistive technology.
 
-## Design checks in 0.7.0
+## Design checks in 0.7.1
 
 Run `npm run build` first. Run `npm run test:pages -- chromium` and repeat with `firefox` and `webkit`. Install each Playwright browser before testing. Set the environment variable `AUDIT_VIEWS=1` to add 102 rotating axe samples in Chromium. Set `SNAPSHOTS` to a private output directory for overview, scanner, students and sign-in screenshots. Set `ALL_SHOTS=1` as well to capture every screen.
 
@@ -41,7 +50,7 @@ The gallery tests exercise search, favorites, interactive comparison, phone and 
 
 Before publishing, confirm that only approved public images and text appear on the sign-in page. Check the longest institution name, low vision and high contrast settings, keyboard focus, animation preferences, actual logo colors, printed QR codes, the busiest roster and offline scanning on the slowest supported device. Repeat in every language used by staff. The bundled decorative fonts use a Latin subset with system fallbacks for other scripts.
 
-## Responsive checks in 0.7.0
+## Responsive checks in 0.7.1
 
 The layout suite checks the six wizard steps, all nine owner pages, ten templates, long school names, portrait and landscape layouts, sign-in, offline unlock, project and QR dialogs, role comparison, report pagination and the deployment guide. Widths span 320 to 1,920 CSS pixels, including the break between the phone and tablet layouts. Chromium includes extra checks with forced colors and dark-theme accessibility samples. A programmatically resized browser is only an approximation of each physical device.
 
