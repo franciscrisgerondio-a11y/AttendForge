@@ -73,16 +73,16 @@ export function brandStyle(p) {
           : 'Inter,Arial,sans-serif',
   }
 }
-function screenProject(p, view) {
+export function screenProject(p, view) {
   const skin = p.appearance?.screens?.[view] || p.appearance?.base
   return skin && !skin.legacy ? { ...p, ...skin.shell, paintStatus: skin.status } : p
 }
-export function Entry({ p, children, screen = 'Sign in' }) {
+export function Entry({ p, children, screen = 'Sign in', inert }) {
   p = screenProject(p, screen)
   const visual = useAppearance(p, screen, brandStyle(p))
   return (
     <main className={'entry ' + p.mode + ' ' + p.buttons + (p.motion ? '' : ' still')} {...visual}>
-      <div className="gate">
+      <div className="gate" inert={inert}>
         {screen === 'Offline scanner' && (
           <div className="offlineBrand">
             <Logo p={p} />
@@ -365,8 +365,9 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
     status: '',
   })
   const [result, resultType] = useState('')
+  const originalProject = p
   p = screenProject(p, page)
-  const visual = useAppearance(p, page, brandStyle(p))
+  const visual = useAppearance(p, page, brandStyle(p), !!state?.role && !local)
   const lock = useRef(false),
     today = clock(p.zone).date,
     [from, H] = useState(new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)),
@@ -483,7 +484,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
   }, [request?.view, request?.serial, state?.role?.id, api])
   if (!state?.role)
     return (
-      <Entry p={p} screen={msg ? 'Error' : state ? 'Activation' : 'Loading'}>
+      <Entry p={originalProject} screen={msg ? 'Error' : state ? 'Activation' : 'Loading'}>
         <div className="card stack">
           <Logo p={p} />
           {state?.locked && (
@@ -1102,7 +1103,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
   }
   if (local)
     return (
-      <Entry p={p} screen="Offline scanner">
+      <Entry p={originalProject} screen="Offline scanner">
         <Offline p={p} api={api} uid={state.uid} close={() => L(false)} />
       </Entry>
     )
