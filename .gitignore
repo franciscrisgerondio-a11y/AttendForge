@@ -9,3 +9,10 @@ src-tauri/target/
 .dev.vars*
 .wrangler/
 private/
+
+operator/
+*.p12
+*.keystore
+*.jks
+*.apk
+*.idsig
