@@ -152,16 +152,14 @@ try {
   await ctx.setOffline(true)
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await live.emulateMedia({ reducedMotion: 'reduce' })
-  await p.goto(pathToFileURL(resolve('AttendForge.html')).href)
+  await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
   await p.getByText('Attendance trend').waitFor()
   await click('Projects')
-  await p
-    .locator('dialog input[accept*="attendforge"]')
-    .setInputFiles({
-      name: 'Parity.attendforge',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(project)),
-    })
+  await p.locator('dialog input[accept*="attendforge"]').setInputFiles({
+    name: 'Parity.attendforge',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(project)),
+  })
   await p.locator('dialog').waitFor({ state: 'detached' })
   await click('Export')
   const zip = await JSZip.loadAsync(await download('Generate tracker ZIP'))
