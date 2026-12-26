@@ -153,7 +153,10 @@ function Passes({ people, project, run }) {
           <Download />
           {people.length === 1 ? 'Download PNG' : 'Download ZIP'}
         </button>
-        <button disabled={!codes.length} onClick={() => window.print()}>
+        <button
+          disabled={!codes.length}
+          onClick={() => (window.AttendForgeFiles ? window.AttendForgeFiles.print() : window.print())}
+        >
           <Printer />
           Print / PDF
         </button>
@@ -184,7 +187,16 @@ export function CameraTest({ close, auto = false }) {
         notify={show}
       />
       {url && (
-        <a href={url} download="Test-QR.png">
+        <a
+          href={url}
+          onClick={async (e) => {
+            if (window.AttendForgeFiles) {
+              e.preventDefault()
+              await save('Test-QR.png', await (await fetch(url)).blob(), 'image/png')
+            }
+          }}
+          download="Test-QR.png"
+        >
           Download a test QR code
         </a>
       )}
@@ -491,7 +503,7 @@ function SettingsPanel({ doc, change, design, backup, download, cloud, lock, res
         {cloud && (
           <button onClick={cloud}>
             <Cloud />
-            Set up shared attendance
+            {window.afHosted ? 'Publish & share' : 'Set up shared attendance'}
           </button>
         )}
       </div>
@@ -1044,6 +1056,10 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
     const hide = () => {
       if (document.hidden) home()
     }
+    if (window.AttendForgeFiles) {
+      window.addEventListener('af-lock', home)
+      return () => window.removeEventListener('af-lock', home)
+    }
     document.addEventListener('visibilitychange', hide)
     return () => document.removeEventListener('visibilitychange', hide)
   }, [pass])
@@ -1127,6 +1143,12 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
                   <small>Start with just a list of names.</small>
                 </div>
               </div>
+              {window.afHosted && (
+                <button onClick={() => (location.hash = 'shared')}>
+                  <Cloud />
+                  Shared trackers
+                </button>
+              )}
               {list.length > 0 && (
                 <section className="stack">
                   <h2>On this device</h2>
