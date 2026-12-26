@@ -49,7 +49,7 @@ const axe = async (page, selector) => {
 }
 let server
 try {
-  await p.goto(pathToFileURL(resolve('AttendForge.html')).href)
+  await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
   await p.getByText('Attendance trend').waitFor()
   await val('Institution').fill('Design School')
   await val('Google account').fill('director@example.org')
