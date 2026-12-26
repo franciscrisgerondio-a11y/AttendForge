@@ -1,7 +1,7 @@
 {
  "productName":"AttendForge",
  "identifier":"org.attendforge.builder",
- "version":"0.8.0",
+ "version":"0.9.0",
  "build":{"frontendDist":"../release","beforeBuildCommand":"npm run build"},
  "app":{"windows":[{"label":"main","title":"AttendForge","width":1440,"height":900,"minWidth":920,"minHeight":620}]},
  "bundle":{"active":true,"targets":["nsis"],"icon":["icons/icon.ico","icons/icon.png"],"windows":{"webviewInstallMode":{"type":"offlineInstaller"}}}
