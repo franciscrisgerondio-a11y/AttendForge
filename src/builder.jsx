@@ -1,3 +1,4 @@
+import { Publish, HubPortal } from './hub.jsx'
 import { useDirector, Tools, Affected, Comparison, PreviewScene } from './preview-controller.jsx'
 import { Studio } from './studio.jsx'
 import { defaultStudio, byId } from './themes.js'
@@ -336,6 +337,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           <ChevronRight />
         </button>
       ))}
+      {window.afHosted && <Publish project={p} />}
       <button disabled={!!error || busy} className="primary" onClick={exportZip}>
         <Download />
         {busy ? 'Packaging…' : 'Generate tracker ZIP'}
@@ -867,7 +869,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 0.8.0</summary>
+              <summary>Updates & recovery · 0.9.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -1037,6 +1039,7 @@ function LocalDesign({ doc, cancel, commit }) {
   )
 }
 function SharedSetup({ doc, close, more }) {
+  const [custom, adjust] = useState({})
   const [owner, set] = useState(''),
     [name, N] = useState(doc?.options.title || 'Shared attendance'),
     [busy, B] = useState(false),
@@ -1057,6 +1060,7 @@ function SharedSetup({ doc, close, more }) {
   )
   const p = {
     ...project,
+    ...custom,
     title: name.trim() || 'Shared attendance',
     school: name.trim() || 'Shared attendance',
     owner: owner.trim(),
@@ -1069,6 +1073,16 @@ function SharedSetup({ doc, close, more }) {
           Participants need no accounts.
         </p>
         <Field label="Tracker name" maxLength={70} value={name} onChange={N} />
+        {window.afHosted && (
+          <details>
+            <summary>Customize staff roles</summary>
+            <Roles p={p} set={(diff) => adjust((prev) => ({ ...prev, ...diff }))} />
+          </details>
+        )}
+        <Publish project={p} doc={doc} />
+        {window.afHosted && (
+          <small>Optional separate deployment · enter an owner below only for ZIP export.</small>
+        )}
         <Field
           label="Owner Google account"
           type="email"
@@ -1118,6 +1132,8 @@ function Root() {
     addEventListener('hashchange', route)
     return () => removeEventListener('hashchange', route)
   }, [])
+  if (window.afHosted && (route === '#shared' || route.startsWith('#t=')))
+    return <HubPortal key={route} hash={route} />
   if (route === '#advanced')
     return (
       <App
