@@ -55,16 +55,14 @@ try {
       return job
     }
   })
-  await p.goto(pathToFileURL(resolve('AttendForge.html')).href)
+  await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
   await p.getByText('Attendance trend').waitFor()
   await click('Projects')
-  await p
-    .locator('dialog input[accept*="attendforge"]')
-    .setInputFiles({
-      name: 'Replay.attendforge',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(project)),
-    })
+  await p.locator('dialog input[accept*="attendforge"]').setInputFiles({
+    name: 'Replay.attendforge',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(project)),
+  })
   await p.locator('dialog').waitFor({ state: 'detached' })
   await click('Brand & layout')
   await expand('Animations & motion')
