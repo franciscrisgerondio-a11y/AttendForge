@@ -78,11 +78,30 @@ for (const mod of Object.keys(JSON.parse(read('package.json')).dependencies)) {
   if (file) licenses.push(mod + '\n' + read(path + file))
 }
 bundle['THIRD-PARTY.txt'] = licenses.join('\n\n')
+const quickJS = await pack('src/quick-player.jsx')
+const quick = {
+  html:
+    base +
+    `<title>Attendance</title><!--AF_LINK--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; manifest-src 'self'; connect-src 'self' data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><style>` +
+    css +
+    ornaments() +
+    Object.values(typefaces).join('') +
+    read('src/quick.css') +
+    '</style></head><body><div id="root"></div><script id="configuration" type="application/json">AF_QUICK_CONFIG</script><script>' +
+    quickJS.replace(/<\/script/gi, '<\\/script') +
+    '</script></body></html>',
+  sw: read('src/offline-sw.js'),
+}
 const app = await pack('src/builder.jsx', {
   plugins: [
     {
       name: 'templates',
       setup(b) {
+        b.onResolve({ filter: /^virtual:quick$/ }, () => ({ path: 'quick', namespace: 'local' }))
+        b.onLoad({ filter: /.*/, namespace: 'local' }, () => ({
+          contents: 'export default ' + JSON.stringify(quick),
+          loader: 'js',
+        }))
         b.onResolve({ filter: /^virtual:bundle$/ }, () => ({
           path: 'templates',
           namespace: 'generated',
@@ -101,6 +120,7 @@ const html =
   css +
   ornaments() +
   read('src/studio.css') +
+  read('src/quick.css') +
   Object.values(typefaces).join('') +
   '</style></head><body><div id="root"></div><script>' +
   app.replace(/<\/script/gi, '<\\/script') +
