@@ -17,6 +17,10 @@ export function CameraBox({ onCode, notify, quick = false, paused = false, auto 
   report.current = notify
   const supported = !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia)
   function advice(err) {
+    if (window.AttendForgeFiles && err.name === 'NotAllowedError')
+      return 'Allow Camera under Android Settings → Apps → AttendForge → Permissions, then try again.'
+    if (window.AttendForgeFiles && !supported)
+      return 'Update Android System WebView to use live video. You can also choose a QR image.'
     if (!supported)
       return 'Live camera unavailable here. On Android, open the HTTPS app in your browser instead of a downloaded file. You can still choose a QR image or enter a code.'
     return (
@@ -320,7 +324,7 @@ export async function prepare(p, api, s, user) {
   )
   if (!pass) return
   const { tokens, repeat } = await api({ action: 'prepare', sid: s.id })
-  const box = { uid: user.uid, s, repeat, tokens, q: [], expires: Date.now() + 86400000 }
+  const box = { uid: user.uid, zone: p.zone, s, repeat, tokens, q: [], expires: Date.now() + 86400000 }
   const encrypted = await seal(pass, box)
   await update(k, (previous) => {
     check(!previous, 'Close the other prepared session first.')
@@ -369,15 +373,30 @@ export function Offline({ p, api, uid, close }) {
     })
   }
   useEffect(() => {
-    window.addEventListener('online', sync)
-    return () => window.removeEventListener('online', sync)
+    const retry = () => {
+      if (
+        navigator.onLine &&
+        !busy.current &&
+        uid &&
+        box?.q.some((item) => !item.error || item.error.startsWith('Sync interrupted'))
+      )
+        sync()
+    }
+    window.addEventListener('online', retry)
+    window.addEventListener('focus', retry)
+    const timer = setInterval(retry, 4500)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', retry)
+      window.removeEventListener('focus', retry)
+    }
   })
   useEffect(() => {
-    if (box && uid && navigator.onLine && box.q.length) {
+    if (box && uid && navigator.onLine && box.q.length && !box.q.every((item) => item.error)) {
       const timer = setTimeout(sync, 1)
       return () => clearTimeout(timer)
     }
-  }, [!!box, uid])
+  }, [!!box, uid, box?.q.length])
   return (
     <div className="card stack">
       <div className="between row">
@@ -425,7 +444,7 @@ export function Offline({ p, api, uid, close }) {
             notify={notify}
             onCode={(value) =>
               task(async () => {
-                const t = clock(p.zone)
+                const t = clock(box.zone || p.zone)
                 check(
                   box.expires > Date.now() && t.date === box.s.day && t.time <= box.s.finish,
                   'Offline window expired.',
