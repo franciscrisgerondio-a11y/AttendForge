@@ -21,7 +21,7 @@ const click = (s, root = p) => root.getByRole('button', { name: s, exact: true }
 const field = (s, v) => p.getByLabel(s, { exact: true }).first().fill(v)
 const zipPath = process.env.AF_ZIP || 'smoke.zip'
 try {
-  await p.goto(pathToFileURL(resolve('AttendForge.html')).href)
+  await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
   await p.getByText('Attendance trend').waitFor()
   await field('Institution', 'Luna Academy')
   await field('Google account', 'owner@example.org')
