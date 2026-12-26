@@ -16,6 +16,17 @@ import {
 import { rights, deps, keys, role, sections, colors, available, validRoles, id } from './model.js'
 export async function save(name, data, type = 'application/json') {
   const file = new Blob([data], { type })
+  if (window.AttendForgeFiles) {
+    if (file.size > 50000000) throw Error('Choose a file under 50 MB.')
+    const url = await new Promise((ok, fail) => {
+      const reader = new FileReader()
+      reader.onload = () => ok(reader.result)
+      reader.onerror = () => fail(reader.error)
+      reader.readAsDataURL(file)
+    })
+    window.AttendForgeFiles.save(name, type, url.split(',')[1])
+    return
+  }
   if (window.__TAURI_INTERNALS__) {
     const { invoke } = await import('@tauri-apps/api/core')
     return invoke('save_file', { name, bytes: Array.from(new Uint8Array(await file.arrayBuffer())) })
