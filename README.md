@@ -1,4 +1,25 @@
-# AttendForge 0.7.1
+# AttendForge 0.8.0
+
+## Quick Attendance
+
+1. Open AttendForge.html. Choose **Create tracker** to go straight to Scan, or **Import participants** to begin with a CSV. No sign-in, organization, schedule or roster is required. The separate Attendance-Quick-0.8.0.html opens a single tracker directly.
+2. If you have a list, start with docs/participants.csv. A header called Name and one name per row are enough. Map an existing QR column explicitly to reuse printed codes. Use a stable ID column when updating a roster. Reimporting names alone creates new people. Review skipped rows before confirming. **People → All QR cards** prints or saves the codes. Keep them private.
+3. Open **Scan → Start camera**. For an unfamiliar code, register a person or record anonymously. Anonymous entries retain a code for future matching. Avoid scanning codes containing confidential information. You can also load a QR image or type the code. Confirm the recorded time on screen. Dates and times use the device clock and selected time zone. The default rule prevents a second check-in on the same day.
+4. **Export CSV** saves today's entries. **Records** exports the filtered history with seconds. **Settings** controls duplicates, events, paired entry and exit, late arrivals, extra columns, sounds and the design. Enable Action and Duration columns for paired visits. Give each event a distinct name when using Once per event.
+5. Use **Settings → Backup tracker** regularly. Browser storage (IndexedDB) is the only local database, including on the Windows launcher. It belongs to that browser profile and app address. Clearing storage, moving the HTML or using private browsing can lose access. Recover copy can open the last local snapshot where available. Keep a separate password-protected backup. The optional application lock encrypts saved records. Save the password securely. It cannot be reset. Test restoration on a spare profile before deleting anything.
+
+### Phone cameras and installation
+
+Android file viewers may open HTML under content:// and block camera access or storage. Use a browser tab at an HTTPS address. On Cloudflare Pages Free, choose Direct Upload, upload only AttendForge-0.8.0-Web.zip, then open the new pages.dev address. Choose Test camera and grant camera access to both the browser and site. No scan is stored during this test. Use Install app or Add to Home Screen if available. After initial loading, test reopening offline. Keep a stable production address. Use a separate site for each exported web app.
+
+The web ZIP publishes the blank builder. For a branded single tracker, select Settings → Download installable web app and upload its ZIP instead. Anyone with the URL can see the branding and settings. Each device keeps independent data. Never upload a backup, roster, private deployment bundle or the full source archive to static hosting.
+
+### Sharing
+
+Choose Shared attendance only for a synchronized roster. Specify an owner's Google address. Personal Gmail works. The shared project uses Firebase Spark authentication and Cloudflare Workers Free with SQLite-backed Durable Objects. Deploy from the generated package and follow START-HERE.html. It opens a daily roster automatically when participants exist. Only the owner can import a Quick backup into a new empty shared tracker after recent sign-in. Migration covers IDs, names, QR values and attendance timestamps with a limit of 1,000 people, 3,000 scans and the request size limit. Keep the original backup for event names, extra fields, contact information and notes. Test with sample records first.
+
+### Advanced builder
+
 
 Design your attendance tracker offline, try it with a sample roster and export a private deployment package. This release candidate targets Firebase Spark and Cloudflare Workers Free. The builder, preview and package generation work without a network. Publishing, Google sign-in, synchronization and cloud maintenance require internet access.
 
@@ -43,10 +64,10 @@ The builder adapts its preview to the screen until you choose a device. On phone
 
 Existing trackers need a regenerated package to receive UI fixes. Save a backup, import the school's private project and follow the update section in the generated START-HERE.html. Existing installation IDs and permissions stay in use.
 
-## Start here
+## Advanced deployment instructions
 
-1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.7.1.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
-2. Enter the school, time zone and main administrator’s Google email. Set the attendance type and groups. Expand the schedule, scoring and student field panels as needed.
+1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.8.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
+2. Select **Advanced builder**. Enter the main administrator’s Google email. Customize the organization, groups, schedule, scoring and student fields as needed.
 3. Edit staff permissions before export. Compare roles and preview each role. Upload a logo and banner, choose a layout and design the cards. Use a fictional roster for the first installation.
 4. Choose **Save project** to keep an editable copy. **Review & export → Generate tracker ZIP** produces your school's site, Worker, configuration, deployment assistant, source, import template and checksums. Keep this package private.
 5. Extract the generated ZIP. Open **START-HERE.html**. Set up the two free services, run **Check-Windows.cmd** and then **Deploy-Windows.cmd**. On macOS or Linux run `node setup.mjs --check` and then `node setup.mjs` with Node 24. Publish only from a trusted machine and approved accounts.
