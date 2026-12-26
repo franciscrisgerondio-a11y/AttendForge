@@ -615,6 +615,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         log([s.id, st.id, m.status, status, str(b.reason, 300)].join(' · '))
       } else {
         check(date === s.day && time <= s.finish, 'Outside session date or cutoff.')
+        if (config.shared) time += ':' + String(new Date(ts).getUTCSeconds()).padStart(2, '0')
         ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b))
         if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
         log([s.id, st.id, status, b.device ? 'offline' : 'online', b.out ? 'out' : 'in'].join(' · '))
