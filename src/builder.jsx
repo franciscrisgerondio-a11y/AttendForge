@@ -4,7 +4,7 @@ import { defaultStudio, byId } from './themes.js'
 import { checkTheme, compile } from './theme-engine.js'
 import { defaults, verifyPolicy, estimateUsage } from './policy.js'
 import { PolicyEditor } from './design.jsx'
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useMemo, useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   PanelsTopLeft,
@@ -46,7 +46,7 @@ import {
   LockKeyhole,
 } from 'lucide-react'
 import { get, set as put, del, entries } from 'idb-keyval'
-import { initial, types, validate, validRoles, id, check } from './model.js'
+import { normalized, initial, types, validate, validRoles, id, check } from './model.js'
 import { Roles, Navigation, Modal, Field, Toggle, Mark, save } from './ui.jsx'
 import { Tracker } from './tracker.jsx'
 import { projectZip } from './generate.js'
@@ -84,6 +84,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
         <div className="stack">
           {f('title', 'Tracker name', null, { maxLength: 70 })}
           {f('school', 'Institution', null, { placeholder: 'e.g. Westbridge Academy', maxLength: 100 })}
+          <small>Tracker, institution and full name are optional. Defaults apply if blank.</small>
           {f('zone', 'Time zone', [
             ...new Set(['Asia/Manila', 'UTC', ...Intl.supportedValuesOf('timeZone')]),
           ])}
@@ -96,10 +97,11 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           {f('owner', 'Google account', null, {
             type: 'email',
             autoComplete: 'off',
-            placeholder: 'owner@school.edu',
+            placeholder: 'name@gmail.com',
           })}
           <small>
-            Only this verified Google account can activate the tracker using the private setup code.
+            A personal Gmail address works. Only this verified Google account can activate the tracker
+            using the private setup code.
           </small>
         </section>
         {f('privacy', 'Privacy notice', null, {
@@ -119,6 +121,7 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           onChange={(type) =>
             set({
               type,
+              scheduleEnabled: !['Event check-in', 'Organization'].includes(type),
               checkout: ['Time in / out', 'Laboratory', 'Multiple sessions'].includes(type),
               days: ['Event check-in', 'Organization'].includes(type)
                 ? [0, 1, 2, 3, 4, 5, 6]
@@ -135,39 +138,49 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           onChange={(v) => set({ groups: v.split('\n') })}
           help="One per line. Staff assignments use these names."
         />
-        <div className="pair">
-          {f('start', 'Starts', null, { type: 'time' })}
-          {f('end', 'Last scan', null, { type: 'time' })}
-        </div>
-        <div className="pair">
-          {f('grace', 'Grace (minutes)', null, { type: 'number', min: 0, max: 1439 })}
-          {f('threshold', 'Target (%)', null, { type: 'number', min: 0, max: 100 })}
-        </div>
-        <div className="stack slim">
-          <strong>Attendance days</strong>
-          <div className="row days">
-            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((x, i) => (
-              <button
-                key={x}
-                aria-pressed={p.days.includes(i)}
-                className={p.days.includes(i) ? 'chosen' : ''}
-                onClick={() =>
-                  set({ days: p.days.includes(i) ? p.days.filter((d) => d !== i) : [...p.days, i] })
-                }
-              >
-                {x}
-              </button>
-            ))}
-          </div>
-        </div>
-        {f('holidays', 'Excluded dates', null, { placeholder: '2026-12-25, 2027-01-01' })}
+        <Toggle
+          value={p.scheduleEnabled !== false}
+          onChange={(v) => set({ scheduleEnabled: v, shared: v ? false : p.shared })}
+        >
+          Use scheduled hours and weekdays
+        </Toggle>
+        {p.scheduleEnabled !== false && (
+          <>
+            <div className="pair">
+              {f('start', 'Starts', null, { type: 'time' })}
+              {f('end', 'Last scan', null, { type: 'time' })}
+            </div>
+            <div className="pair">
+              {f('grace', 'Grace (minutes)', null, { type: 'number', min: 0, max: 1439 })}
+              {f('threshold', 'Target (%)', null, { type: 'number', min: 0, max: 100 })}
+            </div>
+            <div className="stack slim">
+              <strong>Attendance days</strong>
+              <div className="row days">
+                {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((x, i) => (
+                  <button
+                    key={x}
+                    aria-pressed={p.days.includes(i)}
+                    className={p.days.includes(i) ? 'chosen' : ''}
+                    onClick={() =>
+                      set({ days: p.days.includes(i) ? p.days.filter((d) => d !== i) : [...p.days, i] })
+                    }
+                  >
+                    {x}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {f('holidays', 'Excluded dates', null, { placeholder: '2026-12-25, 2027-01-01' })}
+          </>
+        )}
         {t('checkout', 'Require a separate check-out scan')}
         {t('excused', 'Exclude excused absences from rates')}
         <small>
           Open sessions manually or configure recurring sessions below. Closing a session marks remaining
           students absent.
         </small>
-        <PolicyEditor p={p} set={set} />
+        {p.scheduleEnabled !== false && <PolicyEditor p={p} set={set} />}
       </>
     )
   if (step === 2) return <Roles p={p} set={set} preview={preview} />
@@ -279,10 +292,32 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           {error ? 'Review required' : 'Ready to generate'}
         </h3>
         <p>{error || 'Offline configuration checks passed.'}</p>
+        {error && (
+          <button
+            onClick={() =>
+              set({
+                step: /owner|Google|institution/i.test(error)
+                  ? 0
+                  : /role/i.test(error)
+                    ? 2
+                    : /brand|color|theme/i.test(error)
+                      ? 3
+                      : 1,
+              })
+            }
+          >
+            Review setting
+          </button>
+        )}
       </div>
       {[
-        [p.school || 'Institution missing', p.owner || 'No owner'],
-        [p.type, p.groups.length + ' groups · ' + p.zone],
+        [normalized(p).school, p.owner || 'No owner'],
+        [
+          p.type,
+          normalized(p).groups.length +
+            (normalized(p).groups.length === 1 ? ' group · ' : ' groups · ') +
+            p.zone,
+        ],
         [
           p.roles.length + ' staff roles',
           p.roles.filter((r) => r.enabled).length + ' enabled · 1 protected owner',
@@ -321,7 +356,7 @@ function Sample({ p, device, rid, exit, large, d, fixed }) {
   useEffect(() => {
     let alive = true,
       previous
-    simulate(p, rid)
+    simulate(normalized(p), rid)
       .then((fn) => {
         if (alive) {
           previous = fn
@@ -420,9 +455,9 @@ function Sample({ p, device, rid, exit, large, d, fixed }) {
   )
 }
 const autoDevice = () => (window.innerWidth <= 540 ? 2 : window.innerWidth <= 1130 ? 1 : 0)
-function App() {
+function App({ home, shared }) {
   const edits = useRef({ past: [], future: [] })
-  const [p, U] = useState(() => ({ ...initial(), studio: defaultStudio() })),
+  const [p, U] = useState(() => shared || { ...initial(), studio: defaultStudio() }),
     [step, S] = useState(0),
     [device, D] = useState(autoDevice),
     [rid, V] = useState('owner'),
@@ -457,6 +492,7 @@ function App() {
   const wasFull = useRef(false)
   React.useLayoutEffect(() => {
     if (!full) {
+      if (wasFull.current) window.dispatchEvent(new Event('af-stop-camera'))
       if (wasFull.current && lastFocused.current?.isConnected)
         lastFocused.current.focus({ preventScroll: true })
       wasFull.current = false
@@ -481,6 +517,10 @@ function App() {
     timer.current = setTimeout(() => M(''), 4600)
   }
   useEffect(() => {
+    if (shared) {
+      R(true)
+      return
+    }
     get('last')
       .then((k) => (k ? get(k) : null))
       .then((x) => {
@@ -494,7 +534,7 @@ function App() {
       .finally(() => R(true))
   }, [])
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || shared) return
     W('Saving…')
     const t = setTimeout(async () => {
       try {
@@ -603,7 +643,9 @@ function App() {
     <div className="builder">
       <header className="top" inert={full}>
         <div className="row">
-          <Mark />
+          <button aria-label="Back to home" className="ghost" onClick={home}>
+            <ArrowLeft />
+          </button>
           <b>AttendForge</b>
           <span className="sep" />
           <button className="ghost" aria-label="Projects" title="Projects" onClick={openProjects}>
@@ -808,7 +850,7 @@ function App() {
                         'Invalid project fields',
                       )
                       checkTheme(data)
-                      verifyPolicy(data)
+                      verifyPolicy(normalized(data))
                       new Intl.DateTimeFormat('en', { timeZone: data.zone })
                       validRoles(data.roles, data.ownerLabel)
                       if (
@@ -825,7 +867,7 @@ function App() {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 0.7.1</summary>
+              <summary>Updates & recovery · 0.8.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -903,4 +945,212 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+
+import { QuickBoard, QuickApp, CameraTest } from './quick.jsx'
+import { quickPackage } from './quick-package.js'
+import { blank } from './quick-store.js'
+import { participant, mark } from './quick-data.js'
+import { snapshot } from './themes.js'
+function LocalDesign({ doc, cancel, commit }) {
+  const [p, set] = useState(() => ({
+    ...initial(),
+    ...doc.design,
+    id: doc.uid,
+    school: doc.options.title,
+    title: doc.options.title,
+  }))
+  const history = useRef({ past: [], future: [] })
+  const director = useDirector(p, 3, 'owner')
+  director.device = () => {}
+  const [notice, notify] = useState('')
+  const [demo, D] = useState(() => {
+    const person = participant({ id: 'P-101', name: 'Mia Santos' })
+    return mark(
+      { ...blank(), options: doc.options, people: [person, participant({ name: 'Alex Reyes' })] },
+      person,
+    )
+  })
+  const page =
+    { Scanner: 0, 'Offline scanner': 0, Students: 1, Reports: 2, Settings: 3, Overview: 2 }[
+      director.view
+    ] ?? 0
+  const [tab, T] = useState(0)
+  useEffect(() => {
+    if (director.serial) T(page)
+  }, [page, director.serial])
+  return (
+    <div className="qDesign">
+      <div className="controls">
+        <div className="qDesignBar">
+          <button onClick={cancel}>Cancel</button>
+          <button
+            className="primary"
+            onClick={() => commit(snapshot(p)).catch((e) => notify(e.message))}
+          >
+            Apply design
+          </button>
+        </div>
+        {notice && <p role="status">{notice}</p>}
+        <Studio
+          p={p}
+          set={(diff) => set((old) => ({ ...old, ...diff }))}
+          notify={notify}
+          history={history.current}
+          Sample={Sample}
+          director={director}
+        />
+      </div>
+      <div className="quickPreview">
+        <div className="qDesignBar">
+          <small>Live preview · sample data only</small>
+          <select aria-label="Quick preview screen" value={tab} onChange={(e) => T(+e.target.value)}>
+            {['Scan', 'People', 'Records', 'Settings'].map((x, i) => (
+              <option value={i} key={i}>
+                {x}
+              </option>
+            ))}
+          </select>
+        </div>
+        <QuickBoard
+          key={tab}
+          preview
+          start={tab}
+          doc={{ ...demo, design: snapshot(p) }}
+          replay={director.replay}
+          replayKind={director.replayKind}
+          run={async (fn, fail) => {
+            try {
+              await fn()
+            } catch (e) {
+              fail?.(e)
+            }
+          }}
+          change={async (fn) => {
+            const next = fn(demo)
+            D(next)
+            return next
+          }}
+          lock={() => notify('Set your lock in the actual tracker.')}
+        />
+      </div>
+    </div>
+  )
+}
+function SharedSetup({ doc, close, more }) {
+  const [owner, set] = useState(''),
+    [name, N] = useState(doc?.options.title || 'Shared attendance'),
+    [busy, B] = useState(false),
+    [msg, M] = useState('')
+  const project = useMemo(
+    () => ({
+      ...initial(),
+      studio: defaultStudio(),
+      ...doc?.design,
+      zone: doc?.options.zone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+      shared: true,
+      maintenance: false,
+      type: 'Event check-in',
+      groups: ['Everyone'],
+      scheduleEnabled: false,
+    }),
+    [doc],
+  )
+  const p = {
+    ...project,
+    title: name.trim() || 'Shared attendance',
+    school: name.trim() || 'Shared attendance',
+    owner: owner.trim(),
+  }
+  return (
+    <Modal title="Shared attendance" close={close}>
+      <div className="stack">
+        <p>
+          Share a roster and daily attendance across devices. Sign in with Google after deployment.
+          Participants need no accounts.
+        </p>
+        <Field label="Tracker name" maxLength={70} value={name} onChange={N} />
+        <Field
+          label="Owner Google account"
+          type="email"
+          placeholder="Personal Gmail is welcome"
+          value={owner}
+          onChange={set}
+        />
+        <small>
+          One group · automatic daily check-in · no schedule. Optional staff roles and branding are
+          available in the builder.
+        </small>
+        {doc && (
+          <p className="note">
+            First save a private Quick backup. After deployment, open Students and choose Import Quick
+            backup to move your roster and scan history. This device keeps its own copy.
+          </p>
+        )}
+        {msg && <p role="status">{msg}</p>}
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={async () => {
+            B(true)
+            try {
+              await projectZip(p)
+              M('Ready. Extract the ZIP and open START-HERE.html.')
+            } catch (e) {
+              M(e.message)
+            } finally {
+              B(false)
+            }
+          }}
+        >
+          Download deployment ZIP
+        </button>
+        <button onClick={() => more(p)}>Customize roles and design</button>
+      </div>
+    </Modal>
+  )
+}
+function Root() {
+  const [route, set] = useState(location.hash),
+    [share, S] = useState(null),
+    [config, C] = useState(null)
+  useEffect(() => {
+    const route = () => set(location.hash)
+    addEventListener('hashchange', route)
+    return () => removeEventListener('hashchange', route)
+  }, [])
+  if (route === '#advanced')
+    return (
+      <App
+        shared={config}
+        home={() => {
+          C(null)
+          location.hash = ''
+        }}
+      />
+    )
+  return (
+    <>
+      <QuickApp
+        advanced={() => {
+          C(null)
+          location.hash = 'advanced'
+        }}
+        shared={(d) => S({ doc: d })}
+        pack={quickPackage}
+        customize={(doc, cancel, commit) => <LocalDesign {...{ doc, cancel, commit }} />}
+      />
+      {share && (
+        <SharedSetup
+          doc={share.doc}
+          close={() => S(null)}
+          more={(p) => {
+            C(p)
+            S(null)
+            location.hash = 'advanced'
+          }}
+        />
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')).render(<Root />)
