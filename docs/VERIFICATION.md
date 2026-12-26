@@ -1,4 +1,15 @@
-# AttendForge 0.7.1 release verification
+# AttendForge 0.8.0 release verification
+
+## Quick Attendance
+
+Run npm ci and npm run build. Install the matching Playwright engines first. Set CHROME to the browser path if needed. In the full archive run node web-release.mjs to generate and test the static site.
+
+- Run npm run test:quick -- chromium followed by npm run test:camera on the same machine. The second test uses the temporary web ZIP produced by the first. It uses a simulated video stream and a localhost service worker.
+- Run npm run test:quick and npm run test:quick-layout with -- chromium, -- firefox and -- webkit. Check import, print, offline reload and password recovery with fictional records on a real phone as well.
+- On your HTTPS site, test Android Brave and Chrome, iOS Safari and desktop permission dialogs. Test denial and recovery, rear camera focus, rotation, backgrounding and resuming, poor light, holding one code steady, switching codes, duplicate handling and removing a device. Confirm camera indicators turn off after leaving. Verify Test camera and the design preview make no real entries.
+- Verify the device time zone, midnight rollover, exported seconds, filters, backup and restoration before use. Test from each installed app and profile that will hold records. Export before changing the site address, reinstalling, clearing storage or changing devices.
+
+## Advanced builder
 
 Local release candidate. Complete the live checks with fictional records before using student data. The full package includes Local-test-results.txt.
 
