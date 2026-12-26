@@ -36,7 +36,7 @@ import {
 } from 'lucide-react'
 import QRCode from 'qrcode'
 import Papa from 'papaparse'
-import { summary, clock, check, available, sections, csvSafe, minutes, validRoles } from './model.js'
+import { id, summary, clock, check, available, sections, csvSafe, minutes, validRoles } from './model.js'
 import { Field, Navigation, Modal, Roles, Toggle, save, icons } from './ui.jsx'
 import { CameraBox, Offline, prepare, seal, unseal } from './scanner.jsx'
 const symbols = [
@@ -610,6 +610,56 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
     Students: () => (
       <div className="card stack">
         <div className="row wrap">
+          {p.shared && owner && !preview && (
+            <label className="btn">
+              Import Quick backup
+              <input
+                hidden
+                type="file"
+                accept=".afquick"
+                onChange={(e) => {
+                  const file = e.target.files[0]
+                  e.target.value = ''
+                  if (!file) return
+                  task(async () => {
+                    check(file.size <= 50000000, 'Choose a smaller backup.')
+                    const raw = JSON.parse(await file.text())
+                    const d = raw.encrypted
+                      ? await unseal(prompt('Backup password'), raw.encrypted)
+                      : raw
+                    check(
+                      d?.format === 'AttendForge-Quick-1' &&
+                        Array.isArray(d.people) &&
+                        Array.isArray(d.records),
+                      'Choose a private Quick backup.',
+                    )
+                    const data = {
+                      action: 'quickMigration',
+                      people: d.people.map(({ id, name, qr }) => ({ id, name, qr })),
+                      rows: d.records.map(({ id, at, action, status }) => ({ id, at, action, status })),
+                    }
+                    check(
+                      JSON.stringify(data).length <= 600000,
+                      'Backup too large for one transaction. Keep your original and import a smaller roster.',
+                    )
+                    if (
+                      !confirm(
+                        'Move ' +
+                          data.people.length +
+                          ' IDs, names and QR credentials plus ' +
+                          data.rows.length +
+                          ' scans into this empty tracker? Scans become historical sessions. Contact details, custom fields, notes and event labels remain in your private backup.',
+                      )
+                    )
+                      return
+                    const result = await api(data)
+                    M(result.message)
+                    reload()
+                  })
+                }}
+              />
+            </label>
+          )}
           {can('edit') && (
             <>
               <button className="primary" onClick={() => open('Add student', { g: groups[0] })}>
@@ -632,11 +682,14 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
                           skipEmptyLines: 'greedy',
                           transformHeader: (h) => h.trim().toLowerCase(),
                         })
-                        check(!parsed.errors.length && parsed.data.length, 'Review CSV formatting.')
+                        check(
+                          !parsed.errors.some((e) => e.type !== 'Delimiter') && parsed.data.length,
+                          'Review CSV formatting.',
+                        )
                         const rows = parsed.data.map((x) => ({
-                            id: x.id?.trim(),
-                            name: x.name?.trim(),
-                            g: x.group?.trim(),
+                            id: x.id?.trim() || id().slice(0, 12),
+                            name: x.name?.trim() || x['full name']?.trim() || x.id?.trim(),
+                            g: p.shared ? groups[0] : x.group?.trim() || groups[0],
                             extra: details(
                               state.fields,
                               Object.fromEntries(
@@ -754,7 +807,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
                 resultType('error')
                 M(m)
               }}
-              onCode={(value) => send('scan', { value, sid, out, event: crypto.randomUUID() })}
+              onCode={(value) => send('scan', { value, sid, out, event: id() })}
             />
             {can('offline') && !preview && (
               <button onClick={() => task(() => prepare(p, api, s, state))}>
@@ -763,7 +816,11 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
             )}
           </>
         ) : (
-          <p>Open a session under Sessions or ask your coordinator.</p>
+          <p>
+            {p.shared
+              ? 'Add participants under Students or import a CSV to begin.'
+              : 'Open a session under Sessions or ask your coordinator.'}
+          </p>
         )}
         {!preview && <button onClick={() => L(true)}>Open offline scanner</button>}
       </div>
