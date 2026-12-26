@@ -1,0 +1,468 @@
+import React, { useState, useEffect, useMemo } from 'react'
+import { Cloud, ArrowLeft, Copy, Share2, LogOut, RefreshCw, Smartphone } from 'lucide-react'
+import { JoinCode } from './join-code.jsx'
+import { Tracker } from './tracker.jsx'
+import { id, check, initial, validate, normalized } from './model.js'
+import { compile } from './theme-engine.js'
+import { Offline } from './scanner.jsx'
+import { Modal, Mark } from './ui.jsx'
+
+const service = window.afHosted
+const route = (tid) => '#t=' + tid
+const link = (tid) => location.origin + '/' + route(tid)
+async function request(user, tid, body) {
+  check(user && user.uid === service.auth.currentUser?.uid, 'Sign in again.')
+  const key = 'af-device-1'
+  const device = localStorage.getItem(key) || id()
+  localStorage.setItem(key, device)
+  const label = navigator.userAgentData?.platform || navigator.platform || 'Browser'
+  const token = await user.getIdToken()
+  check(service.auth.currentUser?.uid === user.uid, 'Sign in again.')
+  const r = await fetch('/api', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ ...body, tid, device, label }),
+    signal: AbortSignal.timeout(30000),
+  })
+  const result = await r.json()
+  if (result.error)
+    throw Object.assign(Error(result.error), {
+      rejected: r.ok && !/limit|sign in|interrupted/i.test(result.error),
+    })
+  check(r.ok && result.data, 'Unable to reach the service. Try again.')
+  return result.data
+}
+export function Publish({ project, doc }) {
+  const [busy, B] = useState(false),
+    [msg, M] = useState('')
+  if (!service)
+    return (
+      <div className="note">
+        For one-click publishing, open your organizer’s AttendForge website.{' '}
+        {doc
+          ? 'Save a private backup, restore it there and choose Publish & share.'
+          : 'You can also deploy a separate installation below.'}
+      </div>
+    )
+  async function publish() {
+    if (busy) return
+    B(true)
+    M('')
+    try {
+      const user = service.auth.currentUser || (await service.login())
+      const draft = normalized({
+        ...project,
+        id: doc?.uid || project.id,
+        owner: project.owner.trim() || user.email,
+      })
+      check(
+        draft.owner.toLowerCase() === user.email.toLowerCase(),
+        'Use the designated Google account. Sign out under Shared trackers to switch.',
+      )
+      validate(draft)
+      const seed = doc
+        ? {
+            people: doc.people.map(({ id, name, qr }) => ({ id, name, qr })),
+            rows: doc.records.map(({ id, at, status, action }) => ({ id, at, status, action })),
+          }
+        : undefined
+      const res = await request(user, null, { action: 'publish', project: draft, seed })
+      location.hash = route(res.tid) + (res.existing ? '&existing=1' : '&published=1')
+    } catch (e) {
+      M(e.message)
+    } finally {
+      B(false)
+    }
+  }
+  return (
+    <div className="stack afPublish">
+      <strong>Share across devices</strong>
+      <small>
+        Your verified Google account becomes the owner. Only invited staff can join. Publishing the same
+        project again opens the existing tracker.
+      </small>
+      {doc && (
+        <small>
+          Creates a separate daily check-in tracker with one group. Copies {doc.people.length} names, IDs
+          and QR credentials and {doc.records.length} scans. Contacts, notes, custom columns and event
+          names stay here. After publishing, scan through the shared link on every device.
+        </small>
+      )}
+      <button className="primary" disabled={busy} onClick={publish}>
+        <Cloud />
+        {busy ? 'Publishing…' : 'Publish & share'}
+      </button>
+      {msg && (
+        <p className="note warn" role="alert">
+          {msg}
+        </p>
+      )}
+    </div>
+  )
+}
+function Manage({ p, api, done }) {
+  const [data, D] = useState(null),
+    [msg, M] = useState(''),
+    [busy, B] = useState(false),
+    [deleting, X] = useState(false),
+    [title, T] = useState('')
+  const url = link(p.id)
+  async function go(fn) {
+    B(true)
+    M('')
+    try {
+      await fn()
+    } catch (e) {
+      M(e.message)
+    } finally {
+      B(false)
+    }
+  }
+  const refresh = async () => D(await api({ action: 'dashboard' }))
+  useEffect(() => {
+    if (p.owner) go(refresh)
+  }, [])
+  const act = (action, more = {}) =>
+    go(async () => {
+      await api({ action, ...more })
+      if (action === 'deleteTracker') {
+        location.hash = 'shared'
+        return
+      }
+      if (['pause', 'resume'].includes(action)) return location.reload()
+      await refresh()
+    })
+  return (
+    <div className="stack">
+      {msg && (
+        <p role="status" className="note">
+          {msg}
+        </p>
+      )}
+      {!p.paused && (
+        <>
+          <div className="hubCode">
+            <JoinCode value={url} />
+            <div className="stack">
+              <strong>{p.title}</strong>
+              <small>
+                Staff can scan this code with their phone. Invite new staff under Team first. This link
+                alone does not grant access.
+              </small>
+              <input
+                aria-label="Shared tracker address"
+                readOnly
+                value={url}
+                onFocus={(e) => e.target.select()}
+              />
+              <div className="row wrap">
+                <button
+                  onClick={() =>
+                    go(async () => {
+                      await navigator.clipboard.writeText(url)
+                      M('Copied')
+                    })
+                  }
+                >
+                  <Copy />
+                  Copy link
+                </button>
+                {navigator.share && (
+                  <button onClick={() => go(() => navigator.share({ title: p.title, url }))}>
+                    <Share2 />
+                    Share
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+          <button className="primary" onClick={done}>
+            Open tracker
+          </button>
+        </>
+      )}
+      {data && (
+        <>
+          <div className="row between">
+            <h3>Device access</h3>
+            <button aria-label="Refresh devices and usage" onClick={() => go(refresh)}>
+              <RefreshCw />
+            </button>
+          </div>
+          {data.devices.map((d) => (
+            <div key={d.ref} className="hubItem">
+              <div>
+                <b>
+                  {d.label} {d.current ? '· This device' : ''}
+                </b>
+                <small>
+                  {d.email} · {new Date(d.seen).toLocaleString()} {d.revoked ? '· Revoked' : ''}
+                </small>
+              </div>
+              {!d.current && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (d.revoked || confirm('Block future requests from this browser?'))
+                      act(d.revoked ? 'restoreDevice' : 'revoke', { ref: d.ref })
+                  }}
+                >
+                  {d.revoked ? 'Restore' : 'Revoke'}
+                </button>
+              )}
+            </div>
+          ))}
+          <small>
+            Revocation blocks this browser on future requests. To prevent rejoining, remove the staff
+            member. Previously downloaded copies stay on their devices.
+          </small>
+          <h3>Cloud usage</h3>
+          <small>
+            Estimated tracker use today (UTC) against local pilot budgets. Storage is cumulative.
+            Provider limits apply across the service.
+          </small>
+          {Object.entries(data.caps).map(([k, max]) => {
+            const n = data.usage[k] || 0
+            return (
+              <div key={k}>
+                <b>
+                  {
+                    {
+                      requests: 'Database calls',
+                      reads: 'Rows read',
+                      writes: 'Rows written',
+                      bytes: 'Storage in bytes',
+                    }[k]
+                  }
+                </b>
+                <small>
+                  {' '}
+                  {n.toLocaleString()} / {max.toLocaleString()}
+                </small>
+                <progress aria-label={k} value={n} max={max} />
+                {n >= max * 0.75 && <strong role="alert">Approaching limit · save a backup</strong>}
+              </div>
+            )
+          })}
+          <small>
+            Maintenance ·{' '}
+            {data.last?.at ? new Date(data.last.at).toLocaleString() : 'Waiting for first scheduled run'}
+          </small>
+          <small>
+            Scheduled Google check · {data.identityCheck ? 'Configured' : 'Optional · not configured'}
+          </small>
+          {data.last?.alerts?.length > 0 && (
+            <p className="note warn">Review maintenance · {data.last.alerts.join(', ')}</p>
+          )}
+          <h3>Publishing</h3>
+          {data.paused ? (
+            <>
+              <p>Unpublished. Staff access and scans are paused.</p>
+              <button disabled={busy} onClick={() => act('resume')}>
+                Resume publishing
+              </button>
+              {!deleting ? (
+                <button className="danger" onClick={() => X(true)}>
+                  Delete tracker
+                </button>
+              ) : (
+                <>
+                  <p>
+                    Removes the live database permanently. Provider recovery windows and downloaded
+                    copies can remain. Type “{p.title}” to confirm.
+                  </p>
+                  <input
+                    aria-label="Confirm tracker name"
+                    value={title}
+                    onChange={(e) => T(e.target.value)}
+                  />
+                  <button
+                    className="danger"
+                    disabled={title !== p.title || busy}
+                    onClick={() => act('deleteTracker', { confirm: title })}
+                  >
+                    Permanently delete
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    'Pause all staff access and cancel pending invitations and ownership offers? Save a backup and synchronize first.',
+                  )
+                )
+                  act('pause')
+              }}
+            >
+              Unpublish
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+export function HubPortal({ hash }) {
+  const query = new URLSearchParams(hash.slice(1)),
+    tid = query.get('t')
+  const [user, U] = useState(null),
+    [ready, R] = useState(false),
+    [list, L] = useState(null),
+    [p, P] = useState(null),
+    [busy, B] = useState(false),
+    [msg, M] = useState(''),
+    [manage, D] = useState(query.has('published') || query.has('existing')),
+    [offline, O] = useState(!!tid && !navigator.onLine)
+  const api = useMemo(() => (body) => request(user, tid, body), [user, tid])
+  async function go(fn) {
+    B(true)
+    M('')
+    try {
+      await fn()
+    } catch (e) {
+      M(e.message)
+    } finally {
+      B(false)
+    }
+  }
+  useEffect(() => {
+    let alive = true
+    service.ready().then(() => {
+      if (alive) {
+        U(service.auth.currentUser)
+        R(true)
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  const logout = async () => {
+    await service.logout()
+    U(null)
+    P(null)
+    L(null)
+    M('')
+  }
+  const load = async () => {
+    if (!tid) return L(await api({ action: 'list' }))
+    const code = new URLSearchParams(location.hash.slice(1)).get('invite')
+    const data = await api(code ? { action: 'accept', code } : { action: 'profile' })
+    history.replaceState(null, '', route(tid))
+    const x = { ...initial(), ...data }
+    P({ ...x, appearance: compile(x), hosted: true })
+    if (x.paused) D(true)
+  }
+  useEffect(() => {
+    if (user && !offline) go(load)
+  }, [user, offline])
+  if (offline)
+    return (
+      <div className="hubPage">
+        <Offline
+          p={p || { id: tid, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }}
+          uid={user?.uid}
+          api={api}
+          close={() => O(false)}
+        />
+      </div>
+    )
+  return (
+    <>
+      <header className="hubBar">
+        <button onClick={() => (location.hash = tid ? 'shared' : '')}>
+          <ArrowLeft />
+          {tid ? 'My trackers' : 'Home'}
+        </button>
+        {p && (
+          <button onClick={() => D(true)}>
+            <Share2 />
+            {p.owner ? 'Share & manage' : 'Share'}
+          </button>
+        )}
+        {user && (
+          <button onClick={logout}>
+            <LogOut />
+            Sign out
+          </button>
+        )}
+      </header>
+      {p && !p.paused ? (
+        <Tracker key={tid} p={p} api={api} logout={logout} />
+      ) : (
+        <div className="hubPage stack">
+          <Mark />
+          <h1>{p?.paused ? 'Unpublished' : tid ? 'Open shared tracker' : 'Shared trackers'}</h1>
+          {msg && (
+            <div className="note warn" role="alert">
+              {msg}
+            </div>
+          )}
+          {!ready || busy ? (
+            <p>Connecting…</p>
+          ) : !user ? (
+            <>
+              <p>
+                {query.has('invite')
+                  ? 'Sign in with the invited email address to join.'
+                  : 'Use the Google account you used to publish or join.'}
+              </p>
+              <button className="primary" onClick={() => go(async () => U(await service.login()))}>
+                Continue with Google
+              </button>
+            </>
+          ) : (
+            <>
+              <p>{user.email}</p>
+              {list?.map((item) => (
+                <button
+                  key={item.tid}
+                  className="hubItem"
+                  onClick={() => (location.hash = route(item.tid))}
+                >
+                  <b>{item.title}</b>
+                  <small>{item.paused ? 'Paused' : item.owner ? 'Owner' : 'Staff'}</small>
+                </button>
+              ))}
+              {list?.length === 0 && (
+                <p>
+                  Nothing shared yet. Create a tracker and select Publish & share in Settings, or use
+                  your staff invitation.
+                </p>
+              )}
+              {p?.paused ? (
+                <button onClick={() => D(true)}>Manage tracker</button>
+              ) : (
+                <button onClick={() => go(load)}>Refresh</button>
+              )}
+            </>
+          )}
+          {tid && (
+            <button onClick={() => O(true)}>
+              <Smartphone />
+              Open prepared offline scanner
+            </button>
+          )}
+        </div>
+      )}
+      {manage && p && (
+        <Modal
+          title={
+            p.paused
+              ? 'Manage tracker'
+              : query.has('existing')
+                ? 'Already published · original data kept'
+                : 'Share tracker'
+          }
+          close={() => D(false)}
+        >
+          <Manage {...{ p, api }} done={() => D(false)} />
+        </Modal>
+      )}
+    </>
+  )
+}
