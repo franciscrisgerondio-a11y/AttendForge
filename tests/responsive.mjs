@@ -132,7 +132,7 @@ export async function responsive(origin, chrome, engine) {
     await p.locator('details').evaluateAll((list) => list.forEach((d) => (d.open = true)))
     await inspect('deploy guide', [sizes[0], sizes[5], sizes[9]])
     await size(sizes[0])
-    await p.goto(pathToFileURL(resolve('AttendForge.html')).href)
+    await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
     await p.getByText('Attendance trend').waitFor()
     await frames(p)
     await arrows('.steps .navStrip')
