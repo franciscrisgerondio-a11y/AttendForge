@@ -26,16 +26,14 @@ const project = edit(
 )
 const click = (name, root = p) => root.getByRole('button', { name, exact: true }).first().click()
 try {
-  await p.goto(pathToFileURL(resolve('AttendForge.html')).href)
+  await p.goto(pathToFileURL(resolve('AttendForge.html')).href + '#advanced')
   await p.getByText('Attendance trend').waitFor()
   await click('Projects')
-  await p
-    .locator('dialog input[accept*="attendforge"]')
-    .setInputFiles({
-      name: 'Trial.attendforge',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(project)),
-    })
+  await p.locator('dialog input[accept*="attendforge"]').setInputFiles({
+    name: 'Trial.attendforge',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(project)),
+  })
   await p.locator('dialog').waitFor({ state: 'detached' })
   await click('Open preview')
   for (const width of [1440, 320, 820]) {
