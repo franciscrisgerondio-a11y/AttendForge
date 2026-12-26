@@ -1,111 +1,155 @@
-AttendForge 0.7.1  |  Local verification
-20 December 2026, Manila  |  Linux x64, Node 24.24.0
+AttendForge 0.8.0 | 20 December 2026 | Local verification
 
-The release uses the existing free-plan configuration. All browser records are fictional.
-No live Firebase, Cloudflare or Google service was provisioned or billed.
+Built a second copy from clean dependencies and compared the HTML byte for byte. Windows installer extracted and payload matched. npm audit returned zero known vulnerabilities at build time.
 
-Motion and preview review
-• 23,868 sampled animation cases. Each of 78 effects ran on representative
-  components in 34 designs at 320, 768 and 1366 CSS pixels in Chromium, Firefox
-  and WebKit. The test compares four playback positions, visible bounds, distinct
-  computed style sequences and cancellation. The 14-screen suite is separate.
-• 4,284 additional motion checks on the 14 screens across 34 designs, three
-  widths and three engines. The test tracks the page, logo and current navigation
-  target on entry and checks that camera screens suppress decorative movement.
-  Run node check-page-motion.mjs with the engine name to repeat.
-• The Chromium overview suite crashed in two concurrent runs on this host.
-  The figures below reflect a complete run with lower concurrent load.
-• 234 editor replays. All choices were selected in the offline builder and
-  checked on live preview targets with the intended keyframes and duration.
-• 126 comparisons. A project with eight swatches linked across the component
-  palette, 14 different screen designs, timing overrides and device rules was
-  exported. The complete appearance object was checked. Computed custom properties,
-  root attributes and selected element styles were compared with the same tracker
-  components using the exported CSS and settings at three matched preview widths.
-  These comparisons use fictional data and allow fractional height rounding.
-• Timed runs use groups of six effects and rotating designs. The frames field counts
-  requestAnimationFrame intervals, median and p95 are milliseconds and over50
-  counts intervals longer than 50.5 ms. Headless Linux results only.
-• Fixes include invisible glows, duplicated motion, countdown direction, drawing
-  the scan checkmark, cleanup, targeting real controls when replaying, matching
-  preview width and height, and showing copied screen overrides.
+All three generated project ZIPs passed source comparisons, validation checksums and public filename checks.
 
-Additional checks
-• A fresh install and build produced byte-identical offline HTML. The npm audit of
-  the locked project dependency graph returned zero known issues at test time.
-  This is not an independent security audit.
-• The unsigned Windows installer was cross-compiled with MinGW and NSIS.
-  Its extracted launcher, offline HTML and third-party notices matched the originals.
-• Generated private packages from all three engines passed content and checksum checks.
-• The page matrix covered 34 styles on 14 screens at phone, tablet and desktop sizes.
-  Chromium ran 102 rotating axe samples. Pointer and keyboard CSV picker activation
-  were checked separately in fresh tabs.
-• The overview tests rotate widths and navigation across 10 layouts and two modes.
-• Motion tests mount representative content with the real appearance hook and
-  presets. Checks cover activation of 78 effects, 34 styles with 12 motion presets,
-  and 34 styles with both light and dark modes under reduced motion at three widths.
-  These tests do not measure physical device frame rates or compare every frame.
-• The test of per-page overrides navigated 27 page changes across nine distinct
-  staff screens at three sizes. Add student and QR card dialogs were exercised
-  separately for the 34 designs at four sizes.
-• Browser tests use simulated roles and sample data. The mobile profiles are
-  emulations. They cannot prove physical camera, keyboard or printer compatibility.
+Quick Attendance uses the browser's IndexedDB storage. Each tracker runs locally. Back up your records before changing browsers, addresses or devices.
 
-CHROMIUM
-chromium 1428 page checks and 102 accessibility samples passed
+Quick Attendance and web app checks
+
+Chromium media capture with a virtual Y4M camera passed. Preview decoded a QR, released video and saved no record. Holding a code produced one scan. Navigation released the camera.
+
+Live simulated camera QR decode, stop, flip, errors, isolated previews and personal Google export passed.
+Offline installed web app, capture, restart and persistence passed.
+
+Camera unavailable fallback, existing QR mapping, duplicate IDs, concurrent tab protection, paired scans, filtered export, snapshot recovery and malformed backup checks passed.
+
+Quick QR card read back from rendered A4 PDF at 150 dpi.
+
+Standalone release started without setup, recorded a code, reloaded and exported CSV.
+Web release integrity, offline builder, camera permission handling and local save passed.
+
+chromium | local offline browser checks
+
+chromium quick workflow, real QR image, duplicate, CSV, package separation, design, lock and encrypted restore passed
+
+chromium 320 0 screens with issues []
+chromium 768 0 screens with issues []
+chromium 1366 0 screens with issues []
+chromium 408 quick layout checks passed
+
+Project setup automated accessibility sample passed
+Attendance automated accessibility sample passed
+Roles & access automated accessibility sample passed
+Brand & layout automated accessibility sample passed
+Maintenance automated accessibility sample passed
+Review & export automated accessibility sample passed
+Legacy project import with new card defaults passed.
+Offline workflow, roles, styles, QR image scan, CSV, ZIP isolation, autosave and mobile width passed.
+[]
+
 chromium palette, motion, screen edits, comparison, samples, sizes and export passed.
-chromium gallery, comparison, overrides, locks, palette, uploads, favorites, persistence, undo/redo, selected fonts, tracker ZIP, local sign-in, offline scanner and setup recovery passed.
-chromium 244 responsive view checks passed across 320–1920 px, portrait and landscape.
-chromium 34 designs, 78 effects, 5 viewport sizes and static mode passed
-chromium 1428 screen motion checks passed
-chromium 7956 sampled effects passed
-chromium 42 preview and export comparisons passed
+
+replays 78 issues []
 chromium 78 live preview replays passed
-chromium 320 {"count":78,"frames":309,"median":"16.7","p95":"16.8","over50":1}
-chromium 768 {"count":78,"frames":331,"median":"16.7","p95":"16.8","over50":0}
-chromium 1366 {"count":78,"frames":317,"median":"16.7","p95":"16.8","over50":1}
-chromium timed playback and cleanup passed
-chromium design matrix passed
+
+Desktop 1080
+Tablet 760
+Phone 388
+checked 42 mismatches 0
+chromium 42 preview and export comparisons passed
+
+320 78 individual animations
+768 78 individual animations
+1366 78 individual animations
 chromium 1224 motion and 204 reduced motion checks passed
-chromium 272 dialog views passed
 
-FIREFOX
-firefox 1428 page checks and 0 accessibility samples passed
+chromium 320 2652 checked 0 sets with issues
+chromium 768 5304 checked 0 sets with issues
+chromium 1366 7956 checked 0 sets with issues
+chromium 7956 sampled effects passed
+
+chromium 34 designs, 78 effects, 5 viewport sizes and static mode passed
+
+firefox | local offline browser checks
+
+firefox quick workflow, real QR image, duplicate, CSV, package separation, design, lock and encrypted restore passed
+
+firefox 320 0 screens with issues []
+firefox 768 0 screens with issues []
+firefox 1366 0 screens with issues []
+firefox 408 quick layout checks passed
+
+Project setup automated accessibility sample passed
+Attendance automated accessibility sample passed
+Roles & access automated accessibility sample passed
+Brand & layout automated accessibility sample passed
+Maintenance automated accessibility sample passed
+Review & export automated accessibility sample passed
+Legacy project import with new card defaults passed.
+Offline workflow, roles, styles, QR image scan, CSV, ZIP isolation, autosave and mobile width passed.
+[]
+
 firefox palette, motion, screen edits, comparison, samples, sizes and export passed.
-firefox gallery, comparison, overrides, locks, palette, uploads, favorites, persistence, undo/redo, selected fonts, tracker ZIP, local sign-in, offline scanner and setup recovery passed.
-firefox 241 responsive view checks passed across 320–1920 px, portrait and landscape.
-firefox 34 designs, 78 effects, 5 viewport sizes and static mode passed
-firefox 1428 screen motion checks passed
-firefox 7956 sampled effects passed
-firefox 42 preview and export comparisons passed
+
+replays 78 issues []
 firefox 78 live preview replays passed
-firefox 320 {"count":78,"frames":302,"median":"17.1","p95":"17.2","over50":4}
-firefox 768 {"count":78,"frames":318,"median":"17.0","p95":"17.2","over50":0}
-firefox 1366 {"count":78,"frames":307,"median":"17.1","p95":"17.3","over50":0}
-firefox timed playback and cleanup passed
-firefox design matrix passed
+
+Desktop 1080
+Tablet 760
+Phone 388
+checked 42 mismatches 0
+firefox 42 preview and export comparisons passed
+
+320 78 individual animations
+768 78 individual animations
+1366 78 individual animations
 firefox 1224 motion and 204 reduced motion checks passed
-firefox 272 dialog views passed
 
-WEBKIT
-webkit 1428 page checks and 0 accessibility samples passed
+firefox 320 2652 checked 0 sets with issues
+firefox 768 5304 checked 0 sets with issues
+firefox 1366 7956 checked 0 sets with issues
+firefox 7956 sampled effects passed
+
+firefox 34 designs, 78 effects, 5 viewport sizes and static mode passed
+
+webkit | local offline browser checks
+
+webkit quick workflow, real QR image, duplicate, CSV, package separation, design, lock and encrypted restore passed
+
+webkit 320 0 screens with issues []
+webkit 768 0 screens with issues []
+webkit 1366 0 screens with issues []
+webkit 408 quick layout checks passed
+
+Project setup automated accessibility sample passed
+Attendance automated accessibility sample passed
+Roles & access automated accessibility sample passed
+Brand & layout automated accessibility sample passed
+Maintenance automated accessibility sample passed
+Review & export automated accessibility sample passed
+Legacy project import with new card defaults passed.
+Offline workflow, roles, styles, QR image scan, CSV, ZIP isolation, autosave and mobile width passed.
+[]
+
 webkit palette, motion, screen edits, comparison, samples, sizes and export passed.
-webkit gallery, comparison, overrides, locks, palette, uploads, favorites, persistence, undo/redo, selected fonts, tracker ZIP, local sign-in, offline scanner and setup recovery passed.
-webkit 241 responsive view checks passed across 320–1920 px, portrait and landscape.
-webkit 34 designs, 78 effects, 5 viewport sizes and static mode passed
-webkit 1428 screen motion checks passed
-webkit 7956 sampled effects passed
-webkit 42 preview and export comparisons passed
-webkit 78 live preview replays passed
-webkit 320 {"count":78,"frames":283,"median":"17.0","p95":"26.0","over50":3}
-webkit 768 {"count":78,"frames":306,"median":"17.0","p95":"22.0","over50":1}
-webkit 1366 {"count":78,"frames":309,"median":"17.0","p95":"23.0","over50":0}
-webkit timed playback and cleanup passed
-webkit design matrix passed
-webkit 1224 motion and 204 reduced motion checks passed
-webkit 272 dialog views passed
 
-Generated tracker and PWA
+replays 78 issues []
+webkit 78 live preview replays passed
+
+Desktop 1080
+Tablet 760
+Phone 388
+checked 42 mismatches 0
+webkit 42 preview and export comparisons passed
+
+320 78 individual animations
+768 78 individual animations
+1366 78 individual animations
+webkit 1224 motion and 204 reduced motion checks passed
+
+webkit 320 2652 checked 0 sets with issues
+webkit 768 5304 checked 0 sets with issues
+webkit 1366 7956 checked 0 sets with issues
+webkit 7956 sampled effects passed
+
+webkit 34 designs, 78 effects, 5 viewport sizes and static mode passed
+
+chromium gallery, comparison, overrides, locks, palette, uploads, favorites, persistence, undo/redo, selected fonts, tracker ZIP, local sign-in, offline scanner and setup recovery passed.
+
+Generated online project | Local rehearsal
+
 Touch simulation Pixel 7 portrait, landscape, QR image and search passed.
 Touch simulation iPhone 13 portrait, landscape, QR image and search passed.
 All 20 rendered PDF codes at 150 dpi decoded in order and matched the original passes.
@@ -117,93 +161,97 @@ Ten layouts fit three viewports.
 Generated PWA cold launch, simulated camera, encrypted queue recovery and reconnect passed.
 Nine tracker accessibility samples passed.
 
-Local deployment rehearsal
+SQL usage counters, repeated scheduled invocations, 32 simultaneous scans and one saved visit passed.
+Worker on local workerd passed mocked Google JWT, activation, rollback and concurrent write tests.
+
+Local Worker detected a stale schedule, recovered and completed one mocked Google exchange.
+1,200 students, 24 local staff clients, 2,400 arrival/departure events, 240 device timestamps, 24 safe replay attempts.
+Local elapsed 4.1 s. Median 31.9 ms. p95 69.3 ms.
+Scan phase delta {"requests":2425,"reads":35046,"writes":26473}
+Local recovery into separate empty storage in 323.7 ms. Encrypted backup 1364789 characters.
+Source SQL usage snapshot {"day":"2026-12-20","requests":2538,"reads":65029,"writes":39084,"bytes":1679360}
+Recovery SQL usage snapshot {"day":"2026-12-20","requests":53,"reads":34511,"writes":20784,"bytes":1236992}
+All restored rows, visit records, credentials, staff roles and enrollments matched. Local runtime only.
+
 Generated Worker configuration and Wrangler dry run passed.
 First deployment with real local consent callback, simulated Google responses, distinct identity requirement and credential isolation passed.
 Simulated update, live verification, stale release detection and monitor setup with isolated secret passed.
 Local preflight, headers, public/private boundary, update protection and checksum checks passed.
-SQL usage counters, repeated scheduled invocations, 32 simultaneous scans and one saved visit passed.
-Worker on local workerd passed mocked Google JWT, activation, rollback and concurrent write tests.
 
-Local workload and restore simulation
-Local Worker detected a stale schedule, recovered and completed one mocked Google exchange.
-1,200 students, 24 local staff clients, 2,400 arrival/departure events, 240 device timestamps, 24 safe replay attempts.
-Local elapsed 4.9 s. Median 42 ms. p95 74.7 ms.
-Scan phase delta {"requests":2425,"reads":35046,"writes":26473}
-Local recovery into separate empty storage in 520.5 ms. Encrypted backup 1364789 characters.
-Source SQL usage snapshot {"day":"2026-12-20","requests":2538,"reads":65029,"writes":39084,"bytes":1667072}
-Recovery SQL usage snapshot {"day":"2026-12-20","requests":53,"reads":34511,"writes":20784,"bytes":1228800}
-All restored rows, visit records, credentials, staff roles and enrollments matched. Local runtime only.
+Unit and integration checks
 
-Node tests
-✔ non-destructive legacy migration builds exactly one visit and keeps the owner
-✔ recurring sessions respect yearly holidays, half days, local times, replay and sync window
-✔ replayed offline event, multiple visits and weighted grading stay consistent
-✔ custom credits and exclusions are frozen when the session opens
-✔ typed fields, delegated roles, nested branches and restricted directory
-✔ expired passes cannot scan or prepare, replacement invalidates prior pass
-✔ year change preserves history, archives graduates and separates enrollment
-✔ privacy removes only the selected identity and purges expired closed sessions
-✔ backup pages and staged restore capture visits, fields, roles and year atomically
-✔ 1,200 students, 1,200 individual scans and 7,200 paged attendance records
-✔ point-in-time rollback needs owner, fresh backup, permit and unchanged access
-✔ optional time formula uses planned duration and never awards an incomplete stay
-✔ version 1 archive can be recovered without changing the new owner
-✔ legacy sessions retain original full late credit after policy changes
-✔ invalid policies fail validation before generation
-✔ simultaneous year mapping moves each original group once
-✔ offline vault and backup require a matching passphrase and reject corrupted data
-✔ Old themes and advanced projects round trip, including device preferences
-✔ Every preset and category maps to checked keyframes, including None
-✔ Overridden screens inherit unaffected settings and stay isolated
-✔ Modes, overrides, automatic foreground, deletion and gradients
-✔ Linked colors report affected screens and honor screen-specific overrides
-✔ Palette conversion, accessible bright colors and large linked palettes
-✔ Reject imported CSS, unknown scopes, invalid timings and dangling links
-✔ All 78 motion choices compile to distinct sequences in every design
-✔ Copy targets and feedback previews follow the affected pages
-✔ independent mail monitor installs exactly one trigger and delays outage email until two failures
-✔ monitor limits messages to known problem classes, retries exhausted mail quota and honors its lock
-✔ external status cannot make a stale heartbeat current and reports no private information
-✔ simulated 191 days with zero student traffic, including missed UTC midnights
-✔ revocation holds an alert through retry cooldown and recovers on a later grant
-✔ offline recovery saves progress every 25 entries and preserves the receipt for an uncertain delivery
-✔ a rejected arrival blocks its dependent departure and permits other students to sync
-✔ legacy drafts, checkout slots and session counts give a scan-only quota estimate
-✔ credential checks fail closed on redirects without forwarding or logging credentials
-✔ All 34 designs compile across ten templates in both modes with readable base colors
-✔ Allowlisted components and both endpoints of every slider serialize and reset
-✔ Locks persist through preset, institution and random changes without touching access
-✔ Legacy imports retain their original style. Theme files exclude school and access data
-✔ Reject invalid editions, foreign keys, scripts, unsafe images and style values
-✔ Per-screen changes preserve global branding, override fonts and omit unused assets
-✔ Forced scanner budget, limited devices, unsupported effects and contrast corrections
-✔ All presets retain distinct inline artwork and readable navigation with one locked school color
-✔ owner activation requires designated identity and one-time code
-✔ invitation binds email, expires, consumes once and respects scopes
-✔ scanner receives no directory and cannot export, edit or read reports
-✔ protected single owner, fresh reauthentication and outgoing owner removed
-✔ duplicate scan rejection, time-out and roster snapshot survive transfers
-✔ offline scans recheck staff, time, revoked QR and session status
-✔ reject unsafe role configuration and atomic import rollback
-✔ role edits propagate and cancel stale invitations
-✔ backup restores only to an empty tracker with matching identity
-✔ scheduled OAuth test uses the same client, confirms subject and observes interval
-✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown
-✔ scope changes, disabled roles and audit access remain enforced
-✔ computation excludes pending, suspended and excused sessions correctly
-ℹ tests 56
+✔ non-destructive legacy migration builds exactly one visit and keeps the owner (34.880687ms)
+✔ recurring sessions respect yearly holidays, half days, local times, replay and sync window (13.795718ms)
+✔ replayed offline event, multiple visits and weighted grading stay consistent (14.750627ms)
+✔ custom credits and exclusions are frozen when the session opens (9.775067ms)
+✔ typed fields, delegated roles, nested branches and restricted directory (11.772333ms)
+✔ expired passes cannot scan or prepare, replacement invalidates prior pass (10.589326ms)
+✔ year change preserves history, archives graduates and separates enrollment (12.218507ms)
+✔ privacy removes only the selected identity and purges expired closed sessions (6.520615ms)
+✔ backup pages and staged restore capture visits, fields, roles and year atomically (12.118086ms)
+✔ 1,200 students, 1,200 individual scans and 7,200 paged attendance records (722.573126ms)
+✔ point-in-time rollback needs owner, fresh backup, permit and unchanged access (2.260437ms)
+✔ optional time formula uses planned duration and never awards an incomplete stay (8.388568ms)
+✔ version 1 archive can be recovered without changing the new owner (4.54539ms)
+✔ legacy sessions retain original full late credit after policy changes (4.562896ms)
+✔ invalid policies fail validation before generation (0.970381ms)
+✔ simultaneous year mapping moves each original group once (1.874174ms)
+✔ offline vault and backup require a matching passphrase and reject corrupted data (769.037462ms)
+✔ Old themes and advanced projects round trip, including device preferences (14.466434ms)
+✔ Every preset and category maps to checked keyframes, including None (11.752544ms)
+✔ Overridden screens inherit unaffected settings and stay isolated (3.235736ms)
+✔ Modes, overrides, automatic foreground, deletion and gradients (4.82079ms)
+✔ Linked colors report affected screens and honor screen-specific overrides (21.845043ms)
+✔ Palette conversion, accessible bright colors and large linked palettes (6.636586ms)
+✔ Reject imported CSS, unknown scopes, invalid timings and dangling links (0.992083ms)
+✔ All 78 motion choices compile to distinct sequences in every design (383.51608ms)
+✔ Copy targets and feedback previews follow the affected pages (2.758327ms)
+✔ One-column CSV, Unicode, quoted names and unique credentials (3.513568ms)
+✔ Column mapping, skip, update, preserved leading zeros, duplicate QR and extra fields (1.446398ms)
+✔ Daily duplicates roll over at local midnight and preserve seconds (20.41551ms)
+✔ Per-event, unlimited, in and out, formula-safe CSV and extra columns (2.22161ms)
+✔ Optional institutional fields, disabled schedules and owner enforcement (2.530007ms)
+✔ Shared daily roster includes new participants and rolls over without manual setup (9.995885ms)
+✔ Owner-only import preserves local credentials and check-in timestamps (5.020235ms)
+✔ independent mail monitor installs exactly one trigger and delays outage email until two failures (4.766108ms)
+✔ monitor limits messages to known problem classes, retries exhausted mail quota and honors its lock (2.389599ms)
+✔ external status cannot make a stale heartbeat current and reports no private information (0.42451ms)
+✔ simulated 191 days with zero student traffic, including missed UTC midnights (46.187479ms)
+✔ revocation holds an alert through retry cooldown and recovers on a later grant (0.784836ms)
+✔ offline recovery saves progress every 25 entries and preserves the receipt for an uncertain delivery (0.550367ms)
+✔ a rejected arrival blocks its dependent departure and permits other students to sync (0.272405ms)
+✔ legacy drafts, checkout slots and session counts give a scan-only quota estimate (0.220547ms)
+✔ credential checks fail closed on redirects without forwarding or logging credentials (1.048337ms)
+✔ All 34 designs compile across ten templates in both modes with readable base colors (420.870421ms)
+✔ Allowlisted components and both endpoints of every slider serialize and reset (34.943556ms)
+✔ Locks persist through preset, institution and random changes without touching access (2.463158ms)
+✔ Legacy imports retain their original style. Theme files exclude school and access data (0.583056ms)
+✔ Reject invalid editions, foreign keys, scripts, unsafe images and style values (0.644688ms)
+✔ Per-screen changes preserve global branding, override fonts and omit unused assets (8.07313ms)
+✔ Forced scanner budget, limited devices, unsupported effects and contrast corrections (0.312875ms)
+✔ All presets retain distinct inline artwork and readable navigation with one locked school color (15.599697ms)
+✔ owner activation requires designated identity and one-time code (38.632074ms)
+✔ invitation binds email, expires, consumes once and respects scopes (15.045774ms)
+✔ scanner receives no directory and cannot export, edit or read reports (8.205426ms)
+✔ protected single owner, fresh reauthentication and outgoing owner removed (8.493188ms)
+✔ duplicate scan rejection, time-out and roster snapshot survive transfers (12.713777ms)
+✔ offline scans recheck staff, time, revoked QR and session status (9.217369ms)
+✔ reject unsafe role configuration and atomic import rollback (4.547824ms)
+✔ role edits propagate and cancel stale invitations (9.112514ms)
+✔ backup restores only to an empty tracker with matching identity (6.713841ms)
+✔ scheduled OAuth test uses the same client, confirms subject and observes interval (4.900829ms)
+✔ revocation alerts omit secrets and the scheduler respects the webhook cooldown (1.088406ms)
+✔ scope changes, disabled roles and audit access remain enforced (3.701867ms)
+✔ computation excludes pending, suspended and excused sessions correctly (1.759964ms)
+ℹ tests 63
 ℹ suites 0
-ℹ pass 56
+ℹ pass 63
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
+ℹ duration_ms 1029.641027
 
-Limitations
-Check every institution's logo, palette and per-screen choices before publication.
-The tests sample known cases and cannot exhaust arbitrary combinations.
-A real pilot is required to verify live Google consent, owner recovery, scheduled
-monitoring, deployment credentials, quota usage, Windows installation and removal,
-actual mobile devices, backup recovery and rollback. No uptime guarantee is implied.
-See docs/VERIFICATION.md and the update procedure in docs/START-HERE.html.
+Coverage limits
+These checks use local browser engines, virtual cameras, a local Worker runtime and simulated Google responses. Actual Android file access, real camera hardware, permission dialogs, iOS installation, Windows installation, real account sign-in and provider deployment require a device or authorized account. This test report cannot establish uptime or certify arbitrary customizations. Verify your production site with sample data before recording attendance.
+See README.md and docs/VERIFICATION.md. Run node check-quick.mjs for recovery and concurrency and node check-video.mjs for virtual camera checks in Chromium.
