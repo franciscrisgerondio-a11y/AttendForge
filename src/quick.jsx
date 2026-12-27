@@ -1117,6 +1117,12 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
               </button>
             </header>
             <main>
+              {window.afHosted && (
+                <button onClick={() => (location.hash = 'shared')}>
+                  <Cloud />
+                  My trackers
+                </button>
+              )}
               <div className="startHero">
                 <div className="introCopy">
                   <small>
@@ -1143,12 +1149,6 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
                   <small>Start with just a list of names.</small>
                 </div>
               </div>
-              {window.afHosted && (
-                <button onClick={() => (location.hash = 'shared')}>
-                  <Cloud />
-                  Shared trackers
-                </button>
-              )}
               {list.length > 0 && (
                 <section className="stack">
                   <h2>On this device</h2>
@@ -1183,11 +1183,13 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
                   <b>Shared attendance</b>
                   <small>One roster across devices</small>
                 </button>
-                <button onClick={advanced}>
-                  <Settings />
-                  <b>Advanced builder</b>
-                  <small>Schedules, staff and previous projects</small>
-                </button>
+                {!window.afHosted && (
+                  <button onClick={advanced}>
+                    <Settings />
+                    <b>Advanced builder</b>
+                    <small>Schedules, staff and previous projects</small>
+                  </button>
+                )}
               </div>
               <small className="homeHint">
                 Local records stay in this browser. Back up before clearing site data or switching
