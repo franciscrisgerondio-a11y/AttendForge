@@ -14,9 +14,9 @@ javac -source 8 -target 8 -bootclasspath "$tools/core-lambda-stubs.jar:$platform
 "$tools/d8" --min-api 26 --lib "$platform" --output "$tmp" "$tmp"/classes/org/attendforge/offline/*.class
 (cd "$tmp"; zip -q base.apk classes.dex)
 "$tools/zipalign" -f -p 4 "$tmp/base.apk" "$tmp/aligned.apk"
-out=AttendForge-0.9.0.apk
+out=AttendForge-1.0.0.apk
 if [ "${1:-}" = --preview ]; then
-  out=AttendForge-0.9.0-Preview.apk
+  out=AttendForge-1.0.0-Preview.apk
   export AF_KEYSTORE="$tmp/preview.p12" AF_KEY_ALIAS=attendforge AF_PASSWORD=$(openssl rand -hex 24)
   keytool -genkeypair -keystore "$AF_KEYSTORE" -alias "$AF_KEY_ALIAS" -keyalg RSA -keysize 3072 -dname "CN=AttendForge Temporary Preview" -validity 3650 -storepass:env AF_PASSWORD >/dev/null
 fi
