@@ -66,7 +66,7 @@ const bundle = {
   'setup.mjs': read('cloud/setup.mjs'),
   'START-HERE.html': read('docs/START-HERE.html'),
 }
-for (const dir of ['src', 'cloud', 'tests', 'docs'])
+for (const dir of ['src', 'cloud', 'tests', 'docs', 'hub', 'android'])
   for (const file of fs.readdirSync(dir))
     if (!file.endsWith('.png')) bundle['source/' + dir + '/' + file] = read(dir + '/' + file)
 for (const file of ['package.json', 'package-lock.json', 'build.mjs', 'README.md'])
