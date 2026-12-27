@@ -11,7 +11,7 @@ const keys = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
 )
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
-const caps = { requests: 5000, reads: 250000, writes: 4800, bytes: 100000000 }
+const caps = { requests: 2000, reads: 200000, writes: 4000, bytes: 100000000 }
 const day = () => new Date().toISOString().slice(0, 10)
 const hub = (env, key) => env.HUB.get(env.HUB.idFromName(key))
 const index = (env) => hub(env, 'directory')
@@ -56,27 +56,123 @@ export class Hub extends DurableObject {
     return this.one('SELECT MAX(t) t FROM monitor WHERE kind=?', kind)?.t || 0
   }
   directory() {
+    if (this.directoryReady) return
     this.q(
       'CREATE TABLE IF NOT EXISTS projects (tid TEXT PRIMARY KEY,creator TEXT, draft TEXT,created INTEGER,ready INTEGER, UNIQUE(creator,draft))',
     )
+    this.q('CREATE TABLE IF NOT EXISTS aliases (slug TEXT PRIMARY KEY,tid TEXT UNIQUE)')
+    this.q('CREATE TABLE IF NOT EXISTS launches (account TEXT,stamp INTEGER)')
+    this.q('CREATE INDEX IF NOT EXISTS launches_by_account ON launches(account,stamp)')
+    this.q('CREATE TABLE IF NOT EXISTS memberships (uid TEXT,tid TEXT,PRIMARY KEY(uid,tid))')
+    this.q('CREATE TABLE IF NOT EXISTS indexed (tid TEXT PRIMARY KEY)')
+    this.directoryReady = true
   }
-  reserve(uid, draft) {
+  // Rate windows live in the singleton directory. Persistent reservations and daily
+  // creation limits continue to apply after eviction. No raw IP addresses are stored.
+  admit(uid, network, action, key) {
     this.directory()
-    this.q('DELETE FROM projects WHERE ready=0 AND created<?', Date.now() - 3600000)
-    const old = this.one('SELECT * FROM projects WHERE creator=? AND draft=?', uid, draft)
-    if (old) return old
-    if (this.one('SELECT count(*) n FROM projects').n >= 16)
-      return { error: 'Free pilot capacity reached. Use Quick Attendance or a separate deployment.' }
-    if (this.one('SELECT count(*) n FROM projects WHERE creator=?', uid).n >= 5)
-      return { error: 'Five trackers per creator in this free pilot.' }
-    const tid = id()
-    this.q('INSERT INTO projects VALUES(?,?,?,?,0)', tid, uid, draft, Date.now())
-    return { tid }
+    const minute = Math.floor(Date.now() / 60000)
+    if (this.minute !== minute) {
+      this.hits = new Map()
+      this.minute = minute
+    }
+    const hit = (k, max) => {
+      const n = 1 + (this.hits.get(k) || 0)
+      if (n > max) return false
+      this.hits.set(k, n)
+      return true
+    }
+    const rare = ['publish', 'list', 'account', 'invite', 'accept'].includes(action)
+    if (
+      !hit('global', 1500) ||
+      !hit('u:' + uid, 180) ||
+      !hit('ip:' + network, 600) ||
+      (rare &&
+        (!hit(action + ':' + uid, action === 'publish' ? 8 : 18) || !hit(action + ':ip:' + network, 55)))
+    )
+      return { error: 'Too many requests. Wait a minute and try again.' }
+    if (action === 'publish') return { ok: true }
+    if (action === 'list' || action === 'account') {
+      const projects = this.q(
+        'SELECT p.tid,a.slug FROM projects p LEFT JOIN aliases a ON p.tid=a.tid LEFT JOIN indexed i ON p.tid=i.tid WHERE p.ready=1 AND (i.tid IS NULL OR p.tid IN (SELECT tid FROM memberships WHERE uid=?)) ORDER BY p.created DESC',
+        uid,
+      )
+      if (action === 'list') return { projects }
+      return {
+        projects,
+        used: this.one('SELECT count(*) n FROM projects WHERE creator=?', uid).n,
+        full: this.one('SELECT count(*) n FROM projects').n >= 16,
+      }
+    }
+    const row = this.one(
+      'SELECT p.tid,a.slug FROM projects p LEFT JOIN aliases a ON p.tid=a.tid WHERE p.ready=1 AND ' +
+        (uuid.test(key) ? 'p.tid=?' : 'a.slug=?'),
+      key,
+    )
+    return row || {}
+  }
+  syncMembers(tid, uids) {
+    this.directory()
+    if (!this.one('SELECT 1 FROM projects WHERE tid=? AND ready=1', tid)) return
+    this.ctx.storage.transactionSync(() => {
+      const actual = new Set(uids)
+      for (const { uid } of this.q('SELECT uid FROM memberships WHERE tid=?', tid)) {
+        if (!actual.delete(uid)) this.q('DELETE FROM memberships WHERE uid=? AND tid=?', uid, tid)
+      }
+      for (const uid of actual) this.q('INSERT OR IGNORE INTO memberships VALUES(?,?)', uid, tid)
+      this.q('INSERT OR IGNORE INTO indexed VALUES(?)', tid)
+    })
+  }
+  members() {
+    this.init()
+    return this.q('SELECT uid FROM staff').map((x) => x.uid)
+  }
+  reserve(uid, draft, slug, publicMode) {
+    this.directory()
+    return this.ctx.storage.transactionSync(() => {
+      const now = Date.now()
+      for (const { tid } of this.q(
+        'SELECT tid FROM projects WHERE ready=0 AND created<?',
+        now - 3600000,
+      ))
+        this.finish(tid, false)
+      const old = this.one(
+        'SELECT p.tid,a.slug FROM projects p LEFT JOIN aliases a ON a.tid=p.tid WHERE creator=? AND draft=?',
+        uid,
+        draft,
+      )
+      if (old) return old
+      if (slug && this.one('SELECT 1 FROM aliases WHERE slug=?', slug))
+        return { error: 'That address is taken. Choose a different one.' }
+      if (this.one('SELECT count(*) n FROM projects').n >= 16)
+        return { error: 'This service is full. Try local attendance or your own deployment.' }
+      const limit = publicMode ? 3 : 5
+      if (this.one('SELECT count(*) n FROM projects WHERE creator=?', uid).n >= limit)
+        return { error: 'You have reached the ' + limit + ' tracker limit.' }
+      this.q('DELETE FROM launches WHERE stamp<?', now - 86400000)
+      if (
+        this.one('SELECT count(*) n FROM launches WHERE account=?', uid).n >= 8 ||
+        this.one('SELECT count(*) n FROM launches').n >= 80
+      )
+        return { error: 'Daily publishing limit reached. Try again tomorrow.' }
+      const tid = id()
+      this.q('INSERT INTO launches VALUES(?,?)', uid, now)
+      this.q('INSERT INTO projects VALUES(?,?,?,?,0)', tid, uid, draft, now)
+      if (slug) this.q('INSERT INTO aliases VALUES(?,?)', slug, tid)
+      return { tid, slug }
+    })
   }
   finish(tid, ok) {
     this.directory()
-    if (ok) this.q('UPDATE projects SET ready=1 WHERE tid=?', tid)
-    else this.q('DELETE FROM projects WHERE tid=?', tid)
+    if (ok) this.q('UPDATE projects SET ready=1 WHERE tid=? AND ready=0', tid)
+    else {
+      for (const table of ['aliases', 'memberships', 'indexed', 'projects'])
+        this.q('DELETE FROM ' + table + ' WHERE tid=?', tid)
+    }
+  }
+  discardPending(tid) {
+    this.directory()
+    if (this.one('SELECT 1 FROM projects WHERE tid=? AND ready=0', tid)) this.finish(tid, false)
   }
   all() {
     this.directory()
@@ -291,6 +387,11 @@ export class Hub extends DurableObject {
           !['restorePoint', 'activate', 'quickMigration'].includes(a),
           'Unavailable in managed mode.',
         )
+        if (a === 'invite')
+          check(
+            one('SELECT count(*) n FROM invites WHERE expires>?', Date.now()).n < 40,
+            'Too many active invitations. Cancel an invitation first.',
+          )
         const data = run(q, p, u, b)
         if (a === 'remove') q('DELETE FROM devices WHERE uid=?', b.uid)
         return { data }
@@ -318,7 +419,7 @@ export class Hub extends DurableObject {
       this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
       this.usage()
     })
-    return true
+    return this.members()
   }
 }
 
@@ -376,44 +477,114 @@ export default {
     }
     try {
       if (+req.headers.get('Content-Length') > 3500000) return fail('Reduce the upload size.', 413)
-      const raw = await req.text()
+      if (!req.body) return fail('Missing request.', 400)
+      let bytes = 0,
+        raw = ''
+      const reader = req.body.getReader(),
+        decoder = new TextDecoder()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        bytes += value.byteLength
+        if (bytes > 3500000) {
+          await reader.cancel()
+          return fail('Reduce the upload size.', 413)
+        }
+        raw += decoder.decode(value, { stream: true })
+      }
+      raw += decoder.decode()
       if (raw.length > 3500000) return fail('Reduce the upload size.', 413)
-      const { action, tid, device, label, ...body } = JSON.parse(raw)
+      let input
+      try {
+        input = JSON.parse(raw)
+      } catch {
+        return fail('Invalid JSON.', 400)
+      }
+      if (!input || typeof input !== 'object') return fail('Invalid request.', 400)
+      const { action, tid: key, device, label, ...body } = input
       if (!uuid.test(device) || typeof action !== 'string') return fail('Invalid device or action.', 400)
       u.device = await digest(JSON.stringify([u.uid, device]))
       u.label = String(label || 'Web browser').slice(0, 60)
       const directory = index(env)
+      const publicMode = env.CREATORS === '*'
+      const allowed =
+        publicMode ||
+        String(env.CREATORS || '')
+          .toLowerCase()
+          .split(',')
+          .map((x) => x.trim())
+          .includes(u.email)
+      const slugPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+      const validSlug = (v) =>
+        typeof v === 'string' &&
+        v.length >= 3 &&
+        v.length <= 32 &&
+        slugPattern.test(v) &&
+        ![
+          'api',
+          'admin',
+          'shared',
+          'login',
+          'settings',
+          'help',
+          'local',
+          'support',
+          'attendforge',
+        ].includes(v)
+      if (
+        !['publish', 'list', 'account'].includes(action) &&
+        !(typeof key === 'string' && (uuid.test(key) || validSlug(key)))
+      )
+        return fail('Tracker unavailable.', 404)
+      const network = await digest(day() + ':' + (req.headers.get('CF-Connecting-IP') || u.uid))
+      const access = await directory.admit(u.uid, network, action, key)
+      if (access.error) return fail(access.error, 429)
+      const tid = access.tid
       if (action === 'invite' && String(body.email).trim().toLowerCase() === env.MAINT_EMAIL)
         return fail('Maintenance account reserved.')
       if (action === 'publish') {
         if (!u.fresh) return fail('Sign back in before publishing.')
-        if (
-          !String(env.CREATORS || '')
-            .toLowerCase()
-            .split(',')
-            .map((x) => x.trim())
-            .includes(u.email)
-        )
+        if (!allowed)
           return fail(
             'Ask the service operator for publishing access. You can still use Quick Attendance.',
           )
         if (!uuid.test(body.project?.id)) return fail('Invalid draft identifier.', 400)
         if (body.project.owner && body.project.owner.toLowerCase().trim() !== u.email)
           return fail('Sign in as the designated owner.')
-        const slot = await directory.reserve(u.uid, body.project.id)
+        const slug = body.slug ?? ''
+        if (slug !== '' && !validSlug(slug))
+          return fail(
+            'Choose an available address with 3–32 lowercase letters, numbers or single hyphens. Start with a letter.',
+            400,
+          )
+        const slot = await directory.reserve(u.uid, body.project.id, slug, publicMode)
         if (slot.error) return reply(slot)
         const result = await hub(env, slot.tid).start(u, slot.tid, body)
-        if (result.data) await directory.finish(slot.tid, true)
+        if (result.data) {
+          await directory.finish(slot.tid, true)
+          await directory.syncMembers(slot.tid, await hub(env, slot.tid).members())
+          result.data.slug = slot.slug || ''
+        } else await directory.discardPending(slot.tid)
         return reply(result)
       }
-      const list = await directory.all()
-      if (action === 'list') {
-        const results = await Promise.all(list.map(async (key) => await hub(env, key).summary(u)))
-        return reply({ data: results.filter((x) => x?.tid) })
+      if (action === 'list' || action === 'account') {
+        const results = await Promise.all(
+          access.projects.map(async ({ tid, slug }) => ({ ...(await hub(env, tid).summary(u)), slug })),
+        )
+        const items = results.filter((x) => x.tid)
+        return reply({
+          data:
+            action === 'list'
+              ? items
+              : { items, allowed, full: access.full, used: access.used, limit: publicMode ? 3 : 5 },
+        })
       }
-      if (!uuid.test(tid) || !list.includes(tid)) return fail('Tracker unavailable.', 404)
+      if (!tid) return fail('Tracker unavailable.', 404)
       if (action !== 'restorePart' && raw.length > 600000) return fail('Request too large.', 413)
       const result = await hub(env, tid).execute(u, { ...body, action })
+      if (result.data && ['profile', 'accept'].includes(action)) result.data.slug = access.slug || ''
+      if (result.data && ['accept', 'remove', 'takeOwnership'].includes(action))
+        await directory.syncMembers(tid, await hub(env, tid).members())
       if (result.data?.deleted) await directory.finish(tid, false)
       if (action === 'prepare' && result.data)
         result.data.tokens = await Promise.all(result.data.tokens.map(digest))
@@ -436,8 +607,9 @@ export default {
           : []
         for (const tid of await directory.all()) {
           try {
-            if (!(await hub(env, tid).maintain(event.scheduledTime, alerts)))
-              await directory.finish(tid, false)
+            const members = await hub(env, tid).maintain(event.scheduledTime, alerts)
+            if (!members) await directory.finish(tid, false)
+            else await directory.syncMembers(tid, members)
           } catch {
             console.error('Scheduled maintenance failed for a workspace.')
           }
