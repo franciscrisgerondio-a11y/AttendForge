@@ -10,7 +10,7 @@ const rl = createInterface({ input: process.stdin, output: process.stdout })
 const ask = async (text) => (await rl.question(text + ' ')).trim()
 const random = () => randomBytes(32).toString('base64url')
 const callback = 'http://127.0.0.1:49217/consent'
-async function authorize(client_id, publishers) {
+async function authorize(client_id, publishers, dedicated) {
   console.log(
     'Add this exact redirect URI to the same web OAuth client used by Firebase, then download its client JSON. Keep that file private.\n' +
       callback,
@@ -97,8 +97,14 @@ async function authorize(client_id, publishers) {
       headers: { Authorization: 'Bearer ' + tokens.access_token },
     })
   ).json()
-  if (!me.sub || me.email_verified !== true || !me.email || publishers.includes(me.email.toLowerCase()))
-    throw Error('Use a separate verified account.')
+  if (
+    !me.sub ||
+    me.email_verified !== true ||
+    !me.email ||
+    me.email.toLowerCase() !== dedicated ||
+    publishers.includes(me.email.toLowerCase())
+  )
+    throw Error('Use a separate verified account matching the dedicated email you entered.')
   console.log('Authorized. Remove the temporary loopback redirect URI after setup.')
   return {
     OAUTH_SECRET: web.client_secret,
@@ -136,15 +142,26 @@ try {
   const appId = check ? 'local-app' : await ask('Firebase web app ID')
   const creators = check
     ? 'owner@example.org'
-    : await ask('Allowed publisher Google emails separated by commas (include yourself)')
+    : await ask(
+        'Allowed publishers · type PUBLIC for any verified Google account, or enter approved Google emails separated by commas',
+      )
   if (
     !/^[a-z][a-z0-9-]{2,52}$/.test(name) ||
     !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project) ||
     !apiKey ||
     !appId ||
-    !creators.split(',').every((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim()))
+    (creators !== 'PUBLIC' &&
+      !creators.split(',').every((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())))
   )
     throw Error('Review the project details and creator emails.')
+  if (
+    prior &&
+    prior.vars?.CREATORS !== '*' &&
+    creators === 'PUBLIC' &&
+    (await ask('Open registration to every verified Google account? Type PUBLIC again to confirm.')) !==
+      'PUBLIC'
+  )
+    throw Error('Cancelled before changing registration.')
   const settings = {
     name,
     main: 'worker.mjs',
@@ -152,11 +169,12 @@ try {
     workers_dev: true,
     preview_urls: false,
     assets: { directory: './site', binding: 'ASSETS', run_worker_first: ['/api'] },
-    vars: { PROJECT: project, CREATORS: creators },
+    vars: { PROJECT: project, CREATORS: creators === 'PUBLIC' ? '*' : creators },
     durable_objects: { bindings: [{ name: 'HUB', class_name: 'Hub' }] },
     migrations: [{ tag: 'v1', new_sqlite_classes: ['Hub'] }],
     triggers: { crons: ['*/15 * * * *'] },
   }
+  await (await import('./kit.cjs')).default()
   fs.writeFileSync('wrangler.json', JSON.stringify(settings, null, 2))
   fs.writeFileSync('site/health.json', JSON.stringify({ project }))
   fs.writeFileSync(
@@ -173,6 +191,11 @@ try {
   )
   if (!check) {
     console.log(
+      creators === 'PUBLIC'
+        ? 'Public registration enabled. Each verified Google account can publish up to three trackers.'
+        : 'Only the listed Google accounts can publish.',
+    )
+    console.log(
       'Publishing updates the named Worker. Check that you control it and are using the right account. Preserve the same name and Firebase project for upgrades.',
     )
     if ((await ask('Type ' + name + ' to continue.')) !== name)
@@ -182,10 +205,18 @@ try {
   if (!check && process.argv.includes('--maintenance')) {
     const client = await ask('Web OAuth client ID used for Firebase Google sign-in')
     if (!client.endsWith('.apps.googleusercontent.com')) throw Error('Invalid client ID.')
+    const dedicated = (
+      await ask(
+        'Dedicated Google maintenance email (this account will be denied access to all trackers)',
+      )
+    ).toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dedicated))
+      throw Error('Enter the dedicated Google account email.')
     secrets = {
       ...(await authorize(
         client,
         creators.split(',').map((x) => x.trim().toLowerCase()),
+        dedicated,
       )),
       CLIENT_ID: client,
     }
