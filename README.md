@@ -1,8 +1,20 @@
-# AttendForge 0.8.0
+# AttendForge 0.9.0
+
+## What's new
+
+- On Android install AttendForge-0.9.0-Preview.apk for offline use. Launch, choose Test camera, grant camera access and try a sample QR code. Choose Create tracker to start recording. The APK packages the complete builder, including the scanner and QR decoder. It has no INTERNET permission. Keep Android System WebView up to date. The system file picker handles imports and exports. Export a private backup before clearing app data, uninstalling or changing builds.
+- For synchronized use, the operator sets up one shared website. See hub/START-HERE.md. The operator ZIP includes the prebuilt service. Publishers and staff do not run deployment tools. Open that website and use Settings → Publish & share. Team manages invitations and ownership. Share & manage handles device access, usage, unpublishing and deletion. The website and installed APK store separate data. Transfer a local tracker with a backup before publishing.
+- Use the existing Advanced builder ZIP workflow for an independent, self-managed installation. The optional static web ZIP is the local-only builder. Uploading it to a site does not activate synchronized attendance.
+
+### Build from source
+
+Install Node 24 and run npm ci. Run npm run build:hub for both the standalone builder and the prebuilt operator folder. See hub/START-HERE.md for deployment. Run npm test and npm run test:hub. After building, set UI9=1 and ENGINE=chromium, firefox or webkit and run node hub/test.mjs with the matching Playwright browser installed. Tests substitute local provider fixtures. Set CHROME to override the Chromium executable. Use node web-release.mjs to build the optional offline HTML and PWA.
+ 
+On Linux install a JDK, Android SDK platform 35, build-tools 35.0.0, zip and unzip. Set ANDROID_HOME. Run sh android/build.sh --preview for an ephemeral test signature. For updates use your own private keystore and set AF_KEYSTORE, AF_KEY_ALIAS and AF_PASSWORD securely. Run sh android/build.sh without --preview. Keep the keystore outside the source tree. The supplied preview uses a temporary test signer. It cannot be updated in place by a differently signed release.
 
 ## Quick Attendance
 
-1. Open AttendForge.html. Choose **Create tracker** to go straight to Scan, or **Import participants** to begin with a CSV. No sign-in, organization, schedule or roster is required. The separate Attendance-Quick-0.8.0.html opens a single tracker directly.
+1. Open AttendForge.html. Choose **Create tracker** to go straight to Scan, or **Import participants** to begin with a CSV. No sign-in, organization, schedule or roster is required. The separate Attendance-Quick-0.9.0.html opens a single tracker directly.
 2. If you have a list, start with docs/participants.csv. A header called Name and one name per row are enough. Map an existing QR column explicitly to reuse printed codes. Use a stable ID column when updating a roster. Reimporting names alone creates new people. Review skipped rows before confirming. **People → All QR cards** prints or saves the codes. Keep them private.
 3. Open **Scan → Start camera**. For an unfamiliar code, register a person or record anonymously. Anonymous entries retain a code for future matching. Avoid scanning codes containing confidential information. You can also load a QR image or type the code. Confirm the recorded time on screen. Dates and times use the device clock and selected time zone. The default rule prevents a second check-in on the same day.
 4. **Export CSV** saves today's entries. **Records** exports the filtered history with seconds. **Settings** controls duplicates, events, paired entry and exit, late arrivals, extra columns, sounds and the design. Enable Action and Duration columns for paired visits. Give each event a distinct name when using Once per event.
@@ -10,7 +22,7 @@
 
 ### Phone cameras and installation
 
-Android file viewers may open HTML under content:// and block camera access or storage. Use a browser tab at an HTTPS address. On Cloudflare Pages Free, choose Direct Upload, upload only AttendForge-0.8.0-Web.zip, then open the new pages.dev address. Choose Test camera and grant camera access to both the browser and site. No scan is stored during this test. Use Install app or Add to Home Screen if available. After initial loading, test reopening offline. Keep a stable production address. Use a separate site for each exported web app.
+Android file viewers may open HTML under content:// and block camera access or storage. Use a browser tab at an HTTPS address. On Cloudflare Pages Free, choose Direct Upload, upload only AttendForge-0.9.0-Web.zip, then open the new pages.dev address. Choose Test camera and grant camera access to both the browser and site. No scan is stored during this test. Use Install app or Add to Home Screen if available. After initial loading, test reopening offline. Keep a stable production address. Use a separate site for each exported web app.
 
 The web ZIP publishes the blank builder. For a branded single tracker, select Settings → Download installable web app and upload its ZIP instead. Anyone with the URL can see the branding and settings. Each device keeps independent data. Never upload a backup, roster, private deployment bundle or the full source archive to static hosting.
 
@@ -66,7 +78,7 @@ Existing trackers need a regenerated package to receive UI fixes. Save a backup,
 
 ## Advanced deployment instructions
 
-1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.8.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
+1. Open **AttendForge.html** in an up-to-date desktop browser. Windows x64 users can optionally run **AttendForge-Setup-0.9.0.exe** from the full release ZIP. The unsigned installer places the builder and a native launcher under the current user’s LocalAppData folder and adds a Start menu shortcut. It uses an existing Edge installation or your default browser. Windows may warn about unsigned software. Follow your organization’s software policy.
 2. Select **Advanced builder**. Enter the main administrator’s Google email. Customize the organization, groups, schedule, scoring and student fields as needed.
 3. Edit staff permissions before export. Compare roles and preview each role. Upload a logo and banner, choose a layout and design the cards. Use a fictional roster for the first installation.
 4. Choose **Save project** to keep an editable copy. **Review & export → Generate tracker ZIP** produces your school's site, Worker, configuration, deployment assistant, source, import template and checksums. Keep this package private.
