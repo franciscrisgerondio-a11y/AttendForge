@@ -1,3 +1,4 @@
+import { JoinCode } from './join-code.jsx'
 import { useAppearance } from './appearance.js'
 import { flushSync } from 'react-dom'
 import { Badge, UnitPicker } from './design.jsx'
@@ -482,6 +483,22 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
     const list = available(state.role)
     if (list.includes(request.view) && request.view !== page) change(request.view)
   }, [request?.view, request?.serial, state?.role?.id, api])
+  useEffect(() => {
+    if (!p.hosted || local || modal || !['Overview', 'Reports', 'Scanner'].includes(page)) return
+    function sync() {
+      if (!document.hidden && navigator.onLine && !lock.current) reload()
+    }
+    window.addEventListener('online', sync)
+    document.addEventListener('visibilitychange', sync)
+    const timer = setInterval(() => {
+      if (page !== 'Scanner') sync()
+    }, 60000)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [page, p.hosted, modal, local])
   if (!state?.role)
     return (
       <Entry p={originalProject} screen={msg ? 'Error' : state ? 'Activation' : 'Loading'}>
@@ -938,8 +955,9 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
               <button
                 onClick={() =>
                   task(async () => {
-                    await api({ action: 'report', from, to, export: true })
-                    window.print()
+                    await api({ action: 'report', from, to, export: true })(
+                      window.AttendForgeFiles ? window.AttendForgeFiles.print() : window.print(),
+                    )
                   })
                 }
               >
@@ -1267,7 +1285,13 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
             {modal === 'QR cards' ? (
               <>
                 <div className="row wrap noprint">
-                  <button onClick={() => window.print()}>Print / PDF</button>
+                  <button
+                    onClick={() =>
+                      window.AttendForgeFiles ? window.AttendForgeFiles.print() : window.print()
+                    }
+                  >
+                    Print / PDF
+                  </button>
                   {cards.length === 1 && (
                     <>
                       <button
@@ -1305,6 +1329,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
               </>
             ) : modal === 'Invitation link' ? (
               <>
+                {p.hosted && <JoinCode value={form.link} />}
                 <p>Share privately with the recipient. Expires in 48 hours.</p>
                 <input
                   aria-label="Invitation link"
@@ -1455,7 +1480,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
                           open('Invitation link', {
                             link:
                               (preview ? 'https://preview.invalid' : location.origin) +
-                              '/#invite=' +
+                              (p.hosted ? '/#t=' + p.id + '&invite=' : '/#invite=') +
                               r.code,
                           }),
                         )
