@@ -1,4 +1,4 @@
-# AttendForge 0.8.0 release verification
+# AttendForge 0.9.0 release verification
 
 ## Quick Attendance
 
@@ -131,3 +131,10 @@ Stop if a record is missing, duplicated, visible to unauthorized staff or unreco
 - [Cloudflare point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
 - [Cloudflare object lifecycle](https://developers.cloudflare.com/durable-objects/api/state/)
 - [W3C accessibility criteria](https://www.w3.org/TR/WCAG22/)
+
+## Android and shared publishing
+
+- From the source folder run `node tests/android-assets.mjs` against the supplied preview or pass an APK path. The test reads the embedded HTML, compares its bytes and exercises it in Chromium with a simulated Android bridge. For native acceptance on a physical phone, turn on airplane mode before first launch. Deny camera access once and test image import. Enable the camera in Android settings and open Test camera. Scan a test card and close the dialog. Verify no attendance was logged and the camera indicator turns off.
+- Import docs/participants.csv, save and print one QR card, then scan it. Keep it in view and check for duplicates. Background the app, rotate, reopen and confirm permission recovery. Save CSV and an encrypted backup via the Android document provider. Restart and restore into a new tracker. Compare the date, seconds, names and totals. Verify the app lock on return from the home screen.
+- Run `npm run build:hub`, then `node tests/shared-setup.mjs`. This exercises the wizard locally with simulated Google and Wrangler, including authorization failure, callback handling, successful deployment and upgrade. It binds a temporary loopback callback on port 49217. Run `node operator/setup.mjs --check` in a fresh build for the actual Wrangler dry run.
+- Use the live pilot checklist in hub/START-HERE.md with synthetic data. Confirm successful owner sign-in on the authorized domain and create a workspace. Invite a second verified account on another device. Record one online scan and one from a prepared offline session, reconnect in the same open session and check for exactly two rows. Verify reports after refresh, revoke that browser and confirm the next server request fails. Remove the staff account as well to block a new registration. Check the next scheduled run and make an independent backup before testing pause, resume and permanent deletion on the demo workspace.
