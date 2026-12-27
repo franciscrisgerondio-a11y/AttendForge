@@ -705,3 +705,420 @@ dialog progress {
     display: none;
   }
 }
+
+.afSpace {
+  min-height: 100dvh;
+  background: #f5f8fb;
+  color: #122841;
+  --accent: #00685e;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.afSpace header {
+  background: white;
+  border-bottom: 1px solid #dbe3ec;
+}
+.afShelf,
+.afSpace main {
+  max-width: 1140px;
+  margin: auto;
+  padding: 0 32px;
+}
+.afShelf,
+.afIdentity,
+.afHelp,
+.afSpace footer,
+.afMeter,
+.afTools,
+.afFilter,
+.afTools label,
+.afHero,
+.afKicker,
+.afActions,
+.afExample > div,
+.afExample span,
+.afExample small,
+.afWarning {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.afShelf {
+  min-height: 76px;
+}
+.afIdentity {
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  font-size: 22px;
+  margin-right: auto;
+  gap: 8px;
+}
+.afIdentity svg {
+  width: 34px;
+  height: 34px;
+}
+.afSpace button,
+.afHelp {
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.afHelp,
+.afSpace footer button {
+  font-weight: 600;
+  color: #354e68;
+  gap: 6px;
+  padding: 10px;
+  background: transparent;
+  border: 0;
+}
+.afSpace main {
+  padding-block: 38px 20px;
+}
+.afWelcome,
+.afHero {
+  border-radius: 26px;
+  background: radial-gradient(ellipse at right top, #08635f, transparent 65%), #10243e;
+  color: white;
+  padding: clamp(26px, 5vw, 63px);
+}
+.afWelcome {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 38px;
+  align-items: center;
+}
+.afSpace h1 {
+  font-weight: 740;
+  font-size: clamp(34px, 4.1vw, 57px);
+  letter-spacing: -0.054em;
+  line-height: 1.05;
+  margin: 17px 0;
+}
+.afSpace p {
+  line-height: 1.55;
+}
+.afKicker {
+  color: #86f4d5;
+  font-size: 12px;
+  letter-spacing: 1.6px;
+  font-weight: 750;
+  gap: 8px;
+}
+.afWelcome p,
+.afHero p {
+  color: #e1edf3;
+  max-width: 455px;
+  font-size: 17px;
+}
+.afWelcome small,
+.afSpace small {
+  line-height: 1.5;
+  font-size: 13px;
+  color: #52657b;
+  display: block;
+  font-weight: 450;
+}
+.afWelcome > div > small {
+  color: #cfdee7;
+  max-width: 415px;
+}
+.afActions {
+  margin: 28px 0 15px;
+  flex-wrap: wrap;
+}
+.afActions button,
+.afSpace .afMain {
+  min-height: 50px;
+  padding-inline: 18px;
+  color: #102f3e;
+  border: 0;
+  background: white;
+}
+.afSpace .afMain {
+  background: #84f1cf;
+  font-weight: 700;
+}
+.afSpace .afMain:hover:not(:disabled) {
+  background: #bcffe9;
+}
+.afExample {
+  background: #fff;
+  color: #172f4d;
+  padding: 9px 22px;
+  border-radius: 20px;
+  box-shadow: 0 14px 36px #021a324f;
+  transform: rotate(2deg);
+}
+.afExample > div {
+  min-height: 63px;
+  justify-content: space-between;
+  font-weight: 640;
+  font-size: 15px;
+}
+.afExample > div + div {
+  border-top: 1px solid #e2eaf2;
+}
+.afExample i,
+.afIcon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #e5eefa;
+  color: #2144aa;
+  font-style: normal;
+}
+.afExample small {
+  display: flex;
+  color: #096658;
+  gap: 4px;
+}
+.afExample svg {
+  color: #057868;
+}
+.afHero,
+.afMeter,
+.afSpace footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.afHero {
+  padding: 34px 40px;
+}
+.afHero h1 {
+  font-size: 39px;
+  margin: 9px 0;
+}
+.afHero p {
+  font-size: 15px;
+}
+.afMeter {
+  padding: 14px 6px;
+  color: #475d76;
+  font-size: 14px;
+}
+.afMeter progress {
+  accent-color: #007569;
+  height: 10px;
+  width: 130px;
+}
+.afTools {
+  margin: 22px 0 16px;
+  flex-wrap: wrap;
+}
+.afTools label {
+  background: white;
+  border: 1px solid #d3dfeb;
+  border-radius: 12px;
+  gap: 5px;
+  padding-left: 12px;
+  color: #425971;
+  min-width: 0;
+}
+.afTools input {
+  background: transparent;
+  border: none;
+  min-height: 42px;
+  width: 200px;
+}
+.afFilter {
+  margin-right: auto;
+  gap: 3px;
+}
+.afFilter button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #40566e;
+  padding-inline: 16px;
+}
+.afFilter [aria-pressed='true'] {
+  background: #152e49;
+  color: white;
+}
+.afExtras,
+.afProjects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.afExtras {
+  margin-top: 24px;
+}
+.afProjects button,
+.afExtras button {
+  border: 1px solid #d7e2ee;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 16px;
+  padding: 21px;
+  border-radius: 17px;
+  min-width: 0;
+}
+.afExtras button > svg:first-child,
+.afIcon {
+  color: #006a60;
+  background: #e1f7f0;
+  border-radius: 12px;
+  padding: 10px;
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.afExtras button > svg:last-child,
+.afProjects button > svg:last-child {
+  margin-left: auto;
+  flex: none;
+  color: #536780;
+}
+.afSpace strong {
+  font-weight: 680;
+  font-size: 16px;
+  display: block;
+  margin-bottom: 4px;
+}
+.afEmpty {
+  text-align: center;
+  background: white;
+  border: 1px dashed #bccddb;
+  padding: 36px 16px;
+  border-radius: 16px;
+}
+.afEmpty h2 {
+  font-size: 19px;
+  margin: 10px auto 5px;
+  letter-spacing: -0.45px;
+}
+.afEmpty p {
+  font-size: 14px;
+  color: #485f76;
+}
+.afEmpty svg {
+  width: 32px;
+  height: 32px;
+  color: #06796d;
+}
+.afSpace footer {
+  margin-top: 30px;
+  border-top: 1px solid #d9e2ed;
+  padding-top: 12px;
+  font-size: 13px;
+  color: #54657a;
+}
+.afWarning {
+  padding: 15px;
+  background: #fff1cf;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+.afSpace :focus-visible {
+  outline: 3px solid #3479f4;
+  outline-offset: 3px;
+}
+.afSpace .afHero :focus-visible,
+.afSpace .afWelcome :focus-visible {
+  outline-color: white;
+}
+.afSetup input {
+  max-width: 100%;
+}
+@media (max-width: 880px) {
+  .afWelcome {
+    grid-template-columns: 1fr;
+  }
+  .afWelcome aside {
+    display: none;
+  }
+  .afActions button {
+    flex: 1;
+  }
+  .afExtras,
+  .afProjects {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 660px) {
+  .afSpace main,
+  .afShelf {
+    padding-inline: 15px;
+  }
+  .afSpace main {
+    padding-top: 18px;
+  }
+  .afShelf {
+    min-height: 66px;
+    gap: 7px;
+  }
+  .afShelf button,
+  .afHelp {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .afShelf button svg,
+  .afHelp svg {
+    display: none;
+  }
+  .afIdentity {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .afIdentity svg {
+    width: 28px;
+  }
+  .afHero,
+  .afWelcome {
+    padding: 23px;
+    border-radius: 20px;
+  }
+  .afHero .afMain {
+    width: 100%;
+  }
+  .afHero h1 {
+    font-size: 32px;
+  }
+  .afActions {
+    display: grid;
+    gap: 9px;
+  }
+  .afWelcome p {
+    font-size: 15px;
+  }
+  .afSpace footer {
+    gap: 4px;
+  }
+  .afSpace footer button {
+    padding-inline: 0;
+    font-size: 13px;
+  }
+  .afFilter {
+    width: 100%;
+  }
+  .afFilter button {
+    flex: 1;
+    padding: 8px;
+  }
+  .afTools label {
+    flex: 1;
+  }
+  .afTools input {
+    width: 100%;
+  }
+  .afTools {
+    margin-top: 8px;
+  }
+  .afExtras button,
+  .afProjects button {
+    padding: 15px;
+    gap: 12px;
+  }
+  .afExtras {
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .afMeter progress {
+    width: 100%;
+  }
+}
