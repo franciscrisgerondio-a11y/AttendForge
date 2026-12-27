@@ -869,7 +869,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 0.9.0</summary>
+              <summary>Updates & recovery · 1.0.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -1040,6 +1040,9 @@ function LocalDesign({ doc, cancel, commit }) {
 }
 function SharedSetup({ doc, close, more }) {
   const [custom, adjust] = useState({})
+  const [design, Design] = useState(false),
+    [slug, Slug] = useState('')
+  const update = (diff) => adjust((prev) => ({ ...prev, ...diff }))
   const [owner, set] = useState(''),
     [name, N] = useState(doc?.options.title || 'Shared attendance'),
     [busy, B] = useState(false),
@@ -1065,60 +1068,85 @@ function SharedSetup({ doc, close, more }) {
     school: name.trim() || 'Shared attendance',
     owner: owner.trim(),
   }
+  if (design)
+    return (
+      <LocalDesign
+        doc={blank({ uid: p.id, options: { title: p.title, zone: p.zone }, design: snapshot(p) })}
+        cancel={() => Design(false)}
+        commit={async (value) => {
+          update(value)
+          Design(false)
+        }}
+      />
+    )
   return (
     <Modal title="Shared attendance" close={close}>
       <div className="stack">
         <p>
-          Share a roster and daily attendance across devices. Sign in with Google after deployment.
-          Participants need no accounts.
+          Share daily check-ins across devices. A personal Google account works. Participants need no
+          accounts.
         </p>
         <Field label="Tracker name" maxLength={70} value={name} onChange={N} />
+        {window.afHosted && (
+          <button onClick={() => Design(true)}>
+            <Palette />
+            Brand & layout
+          </button>
+        )}
         {window.afHosted && (
           <details>
             <summary>Customize staff roles</summary>
             <Roles p={p} set={(diff) => adjust((prev) => ({ ...prev, ...diff }))} />
           </details>
         )}
-        <Publish project={p} doc={doc} />
-        {window.afHosted && (
-          <small>Optional separate deployment · enter an owner below only for ZIP export.</small>
-        )}
-        <Field
-          label="Owner Google account"
-          type="email"
-          placeholder="Personal Gmail is welcome"
-          value={owner}
-          onChange={set}
-        />
-        <small>
-          One group · automatic daily check-in · no schedule. Optional staff roles and branding are
-          available in the builder.
-        </small>
-        {doc && (
-          <p className="note">
-            First save a private Quick backup. After deployment, open Students and choose Import Quick
-            backup to move your roster and scan history. This device keeps its own copy.
-          </p>
-        )}
-        {msg && <p role="status">{msg}</p>}
-        <button
-          className="primary"
-          disabled={busy}
-          onClick={async () => {
-            B(true)
-            try {
-              await projectZip(p)
-              M('Ready. Extract the ZIP and open START-HERE.html.')
-            } catch (e) {
-              M(e.message)
-            } finally {
-              B(false)
-            }
-          }}
-        >
-          Download deployment ZIP
-        </button>
-        <button onClick={() => more(p)}>Customize roles and design</button>
+        <Publish project={{ ...p, owner: '' }} doc={doc} address={slug} setAddress={Slug} />
+        <details open={!window.afHosted}>
+          <summary>Developer settings</summary>
+          <div className="stack">
+            <p>Deploy this tracker separately on your own account. These steps are optional.</p>
+            {window.afHosted && (
+              <a href="/guide.html#single" target="_blank" rel="noopener">
+                Self-hosting guide
+              </a>
+            )}
+            <Field
+              label="Owner Google account"
+              type="email"
+              placeholder="Personal Gmail is welcome"
+              value={owner}
+              onChange={set}
+            />
+            <small>
+              One group · automatic daily check-in · no schedule. Optional staff roles and branding are
+              available in the builder.
+            </small>
+            {doc && (
+              <p className="note">
+                First save a private Quick backup. After deployment, open Students and choose Import
+                Quick backup to move your roster and scan history. This device keeps its own copy.
+              </p>
+            )}
+            {msg && <p role="status">{msg}</p>}
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={async () => {
+                B(true)
+                try {
+                  await projectZip(p)
+                  M('Ready. Extract the ZIP and open START-HERE.html.')
+                } catch (e) {
+                  M(e.message)
+                } finally {
+                  B(false)
+                }
+              }}
+            >
+              Download deployment ZIP
+            </button>
+            <button onClick={() => more(p)}>Customize roles and design</button>
+          </div>
+        </details>
       </div>
     </Modal>
   )
@@ -1128,19 +1156,37 @@ function Root() {
     [share, S] = useState(null),
     [config, C] = useState(null)
   useEffect(() => {
-    const route = () => set(location.hash)
+    const route = () => {
+      S(null)
+      set(location.hash)
+      window.scrollTo(0, 0)
+    }
     addEventListener('hashchange', route)
     return () => removeEventListener('hashchange', route)
   }, [])
-  if (window.afHosted && (route === '#shared' || route.startsWith('#t=')))
-    return <HubPortal key={route} hash={route} />
+  if (window.afHosted && (route === '' || route === '#shared' || route.startsWith('#t=')))
+    return (
+      <>
+        <HubPortal key={route} hash={route} create={() => S({})} />
+        {share && (
+          <SharedSetup
+            close={() => S(null)}
+            more={(p) => {
+              C(p)
+              S(null)
+              location.hash = 'advanced'
+            }}
+          />
+        )}
+      </>
+    )
   if (route === '#advanced')
     return (
       <App
         shared={config}
         home={() => {
           C(null)
-          location.hash = ''
+          location.hash = window.afHosted ? 'shared' : ''
         }}
       />
     )
@@ -1152,7 +1198,7 @@ function Root() {
           location.hash = 'advanced'
         }}
         shared={(d) => S({ doc: d })}
-        pack={quickPackage}
+        pack={window.afHosted ? null : quickPackage}
         customize={(doc, cancel, commit) => <LocalDesign {...{ doc, cancel, commit }} />}
       />
       {share && (
