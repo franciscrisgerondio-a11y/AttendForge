@@ -11,7 +11,7 @@ try {
   const errs = []
   p.on('pageerror', (e) => errs.push(e.message))
   p.setDefaultTimeout(6500)
-  await p.goto(pathToFileURL('AttendForge-0.9.0-Gallery.html').href)
+  await p.goto(pathToFileURL('AttendForge-1.0.0-Gallery.html').href)
   await p.locator('.artbox .track').waitFor()
   assert.equal(await p.locator('.catalog button').count(), 34)
   const val = (key, v) => p.getByLabel(key, { exact: true }).selectOption(v)
