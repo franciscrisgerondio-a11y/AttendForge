@@ -59,3 +59,13 @@ fs.writeFileSync(
 )
 fs.writeFileSync('operator/sw-template.js', fs.readFileSync('hub/sw.js'))
 console.log('Operator package built.')
+await build({
+  ...defaults,
+  entryPoints: ['hub/kit.cjs'],
+  outfile: 'operator/kit.cjs',
+  platform: 'node',
+  format: 'cjs',
+})
+fs.copyFileSync('AttendForge-1.0.0-Guide.html', dir + 'guide.html')
+process.chdir('operator')
+await (await import('../operator/kit.cjs')).default()
