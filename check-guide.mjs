@@ -7,20 +7,41 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
   )
   try {
     const page = await browser.newPage({ offline: true })
-    await page.goto(pathToFileURL('AttendForge-0.9.0-Guide.html').href)
+    await page.goto(pathToFileURL('AttendForge-1.0.0-Guide.html').href)
     for (const width of [320, 390, 510, 768, 820, 1280]) {
       await page.setViewportSize({ width, height: 800 })
-      const { over, loaded, links } = await page.evaluate(() => ({
+      if (name === 'chromium' && width === 1280) await page.screenshot({ path: '/tmp/guide100.png' })
+      const { over, loaded, links, marked, steps } = await page.evaluate(() => ({
         over: document.documentElement.scrollWidth - window.innerWidth,
         loaded: Array.from(document.images).filter((i) => i.complete && i.naturalWidth > 100 && i.alt)
           .length,
-        links: Array.from(document.links).every((x) => document.getElementById(x.hash.slice(1))),
+        steps: document.querySelectorAll('article figure').length,
+        marked: [...document.querySelectorAll('.mark')].filter((el) => {
+          const m = el.getBoundingClientRect(),
+            p = el.parentNode.getBoundingClientRect()
+          return (
+            m.width > 0 &&
+            m.height > 0 &&
+            m.x >= p.x - 1 &&
+            m.y >= p.y - 1 &&
+            m.right <= p.right + 1 &&
+            m.bottom <= p.bottom + 1
+          )
+        }).length,
+        links: Array.from(document.links)
+          .filter((a) => a.getAttribute('href').startsWith('#'))
+          .every((x) => document.getElementById(x.hash.slice(1))),
       }))
       assert.equal(over, 0, name + ' ' + width)
-      assert.equal(loaded, 6)
+      assert.equal(loaded, 34)
+      assert.equal(marked, 34)
+      assert.equal(steps, 50)
       assert.ok(links)
     }
-    console.log(name, 'offline guide, six screenshots, all links and six widths passed')
+    console.log(
+      name,
+      'offline guide, 50 steps, 34 aligned screenshots, all internal links and six widths passed',
+    )
   } finally {
     await browser.close()
   }
