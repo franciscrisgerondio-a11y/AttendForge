@@ -12,7 +12,7 @@ const js = (
 ).outputFiles[0].text
 const css = fs.readFileSync('AttendForge.html', 'utf8').split('<style>')[1].split('</style>')[0]
 fs.writeFileSync(
-  'AttendForge-0.9.0-Gallery.html',
+  'AttendForge-1.0.0-Gallery.html',
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:"><title>AttendForge · Motion gallery</title><style>' +
     css +
     fs.readFileSync('gallery.css', 'utf8') +
