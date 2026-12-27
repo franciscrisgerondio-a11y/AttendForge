@@ -194,12 +194,25 @@ try {
     ['Phone', 390],
   ]) {
     await click(device + ' preview')
-    await p.waitForTimeout(120)
-    const actual = await p.locator('.stage .viewportinner').evaluate((n) => n.clientWidth)
+    // WebKit may deliver the ResizeObserver updates after a fixed timeout.
+    // Measure both dimensions together after the preview has settled.
+    const [actual, height] = await p.locator('.stage .viewportinner').evaluate(async (pane) => {
+      await document.fonts.ready
+      const start = performance.now()
+      let stable = 0,
+        previous = ''
+      for (let i = 0; i < 150; i++) {
+        await new Promise(requestAnimationFrame)
+        const dimensions = [pane.clientWidth, pane.offsetHeight]
+        const key = dimensions.join(',') + ':' + pane.style.transform
+        stable = key === previous ? stable + 1 : 0
+        if (stable >= 6 && performance.now() - start > 350) return dimensions
+        previous = key
+      }
+      throw Error('Preview dimensions did not settle')
+    })
     console.log(device, actual)
     assert.ok(device === 'Phone' ? actual <= 390 && actual >= 300 : actual === width)
-    await p.waitForTimeout(120)
-    const height = await p.locator('.stage .viewportinner').evaluate((n) => n.offsetHeight)
     await live.setViewportSize({ width: actual, height })
     for (const view of [...screens.filter((v) => !sections.includes(v)), ...sections]) {
       const screen = '[data-area="' + view + '"][data-skin="' + project.studio.screens[view] + '"]'
