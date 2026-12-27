@@ -5,7 +5,8 @@ import { Tracker } from './tracker.jsx'
 import { id, check, initial, validate, normalized } from './model.js'
 import { compile } from './theme-engine.js'
 import { Offline } from './scanner.jsx'
-import { Modal, Mark } from './ui.jsx'
+import { Workspace } from './workspace.jsx'
+import { Modal, Mark, Field } from './ui.jsx'
 
 const service = window.afHosted
 const route = (tid) => '#t=' + tid
@@ -16,7 +17,9 @@ async function request(user, tid, body) {
   const device = localStorage.getItem(key) || id()
   localStorage.setItem(key, device)
   const label = navigator.userAgentData?.platform || navigator.platform || 'Browser'
-  const token = await user.getIdToken()
+  const token = await user.getIdToken().catch(() => {
+    throw Error('Reconnect or sign back in with your Google account.')
+  })
   check(service.auth.currentUser?.uid === user.uid, 'Sign in again.')
   const r = await fetch('/api', {
     method: 'POST',
@@ -24,7 +27,9 @@ async function request(user, tid, body) {
     body: JSON.stringify({ ...body, tid, device, label }),
     signal: AbortSignal.timeout(30000),
   })
-  const result = await r.json()
+  const result = await r.json().catch(() => {
+    throw Error('The service is busy or offline. Keep unsent scans and retry later.')
+  })
   if (result.error)
     throw Object.assign(Error(result.error), {
       rejected: r.ok && !/limit|sign in|interrupted/i.test(result.error),
@@ -32,7 +37,10 @@ async function request(user, tid, body) {
   check(r.ok && result.data, 'Unable to reach the service. Try again.')
   return result.data
 }
-export function Publish({ project, doc }) {
+export function Publish({ project, doc, address, setAddress }) {
+  const [localSlug, localChange] = useState('')
+  const slug = address ?? localSlug,
+    onChange = setAddress || localChange
   const [busy, B] = useState(false),
     [msg, M] = useState('')
   if (!service)
@@ -49,7 +57,13 @@ export function Publish({ project, doc }) {
     B(true)
     M('')
     try {
-      const user = service.auth.currentUser || (await service.login())
+      const before = service.auth.currentUser
+      const stale = Date.now() - Date.parse(before?.metadata?.lastSignInTime) > 270000
+      const user = stale || !before ? await service.login() : before
+      check(
+        !before || before.uid === user.uid,
+        'Sign in again with the original account before publishing.',
+      )
       const draft = normalized({
         ...project,
         id: doc?.uid || project.id,
@@ -66,8 +80,13 @@ export function Publish({ project, doc }) {
             rows: doc.records.map(({ id, at, status, action }) => ({ id, at, status, action })),
           }
         : undefined
-      const res = await request(user, null, { action: 'publish', project: draft, seed })
-      location.hash = route(res.tid) + (res.existing ? '&existing=1' : '&published=1')
+      const res = await request(user, null, {
+        action: 'publish',
+        project: draft,
+        seed,
+        slug: slug.trim().toLowerCase(),
+      })
+      location.hash = route(res.slug || res.tid) + (res.existing ? '&existing=1' : '&published=1')
     } catch (e) {
       M(e.message)
     } finally {
@@ -76,6 +95,18 @@ export function Publish({ project, doc }) {
   }
   return (
     <div className="stack afPublish">
+      <Field
+        label="Custom address (optional)"
+        maxLength={32}
+        placeholder="e.g. robotics-club"
+        value={slug}
+        onChange={(v) => onChange(v.toLowerCase())}
+        help={
+          slug
+            ? link(slug)
+            : 'Leave blank for an automatic address. Use 3–32 letters, numbers or single hyphens. Start with a letter.'
+        }
+      />
       <strong>Share across devices</strong>
       <small>
         Your verified Google account becomes the owner. Only invited staff can join. Publishing the same
@@ -106,7 +137,7 @@ function Manage({ p, api, done }) {
     [busy, B] = useState(false),
     [deleting, X] = useState(false),
     [title, T] = useState('')
-  const url = link(p.id)
+  const url = link(p.slug || p.id)
   async function go(fn) {
     B(true)
     M('')
@@ -218,8 +249,8 @@ function Manage({ p, api, done }) {
           </small>
           <h3>Cloud usage</h3>
           <small>
-            Estimated tracker use today (UTC) against local pilot budgets. Storage is cumulative.
-            Provider limits apply across the service.
+            Estimated tracker use today (UTC) against the service’s free-tier budgets. Storage is
+            cumulative. Provider limits apply across the service.
           </small>
           {Object.entries(data.caps).map(([k, max]) => {
             const n = data.usage[k] || 0
@@ -306,7 +337,7 @@ function Manage({ p, api, done }) {
     </div>
   )
 }
-export function HubPortal({ hash }) {
+export function HubPortal({ hash, create }) {
   const query = new URLSearchParams(hash.slice(1)),
     tid = query.get('t')
   const [user, U] = useState(null),
@@ -317,7 +348,8 @@ export function HubPortal({ hash }) {
     [msg, M] = useState(''),
     [manage, D] = useState(query.has('published') || query.has('existing')),
     [offline, O] = useState(!!tid && !navigator.onLine)
-  const api = useMemo(() => (body) => request(user, tid, body), [user, tid])
+  // Resolve a custom address once, then bind the open session to its immutable ID.
+  const api = useMemo(() => (body) => request(user, p?.id || tid, body), [user, tid, p?.id])
   async function go(fn) {
     B(true)
     M('')
@@ -331,12 +363,20 @@ export function HubPortal({ hash }) {
   }
   useEffect(() => {
     let alive = true
-    service.ready().then(() => {
-      if (alive) {
-        U(service.auth.currentUser)
-        R(true)
-      }
-    })
+    service
+      .ready()
+      .then(() => {
+        if (alive) {
+          U(service.auth.currentUser)
+          R(true)
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          M('Sign-in could not load. Reopen the page when online.')
+          R(true)
+        }
+      })
     return () => {
       alive = false
     }
@@ -349,10 +389,11 @@ export function HubPortal({ hash }) {
     M('')
   }
   const load = async () => {
-    if (!tid) return L(await api({ action: 'list' }))
+    if (!tid) return L(await api({ action: 'account' }))
     const code = new URLSearchParams(location.hash.slice(1)).get('invite')
     const data = await api(code ? { action: 'accept', code } : { action: 'profile' })
-    history.replaceState(null, '', route(tid))
+    history.replaceState(null, '', route(data.slug || data.id))
+    if (data.slug) localStorage.setItem('af-route/' + data.slug, data.id)
     const x = { ...initial(), ...data }
     P({ ...x, appearance: compile(x), hosted: true })
     if (x.paused) D(true)
@@ -360,11 +401,25 @@ export function HubPortal({ hash }) {
   useEffect(() => {
     if (user && !offline) go(load)
   }, [user, offline])
+  if (!tid)
+    return (
+      <Workspace
+        {...{ ready, user, busy, msg, logout, create }}
+        account={list}
+        login={() => go(async () => U(await service.login()))}
+        refresh={() => go(load)}
+      />
+    )
   if (offline)
     return (
       <div className="hubPage">
         <Offline
-          p={p || { id: tid, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }}
+          p={
+            p || {
+              id: localStorage.getItem('af-route/' + tid) || tid,
+              zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            }
+          }
           uid={user?.uid}
           api={api}
           close={() => O(false)}
@@ -418,22 +473,6 @@ export function HubPortal({ hash }) {
           ) : (
             <>
               <p>{user.email}</p>
-              {list?.map((item) => (
-                <button
-                  key={item.tid}
-                  className="hubItem"
-                  onClick={() => (location.hash = route(item.tid))}
-                >
-                  <b>{item.title}</b>
-                  <small>{item.paused ? 'Paused' : item.owner ? 'Owner' : 'Staff'}</small>
-                </button>
-              ))}
-              {list?.length === 0 && (
-                <p>
-                  Nothing shared yet. Create a tracker and select Publish & share in Settings, or use
-                  your staff invitation.
-                </p>
-              )}
               {p?.paused ? (
                 <button onClick={() => D(true)}>Manage tracker</button>
               ) : (
