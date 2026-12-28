@@ -109,7 +109,7 @@ export function Meter({ api, p, state }) {
     <>
       <h3>Free tier usage · tracker only</h3>
       {stats ? (
-        Object.entries(quota).map(([k, max]) => {
+        Object.entries(state.caps || quota).map(([k, max]) => {
           const n = stats[k],
             pc = (n / max) * 100
           return (
