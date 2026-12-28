@@ -415,13 +415,33 @@ function Gallery({ p, onApply, prefs, change, Sample, close, startCompare = fals
     </Modal>
   )
 }
-export function Studio({ p, set, notify, Sample, history, director }) {
+export function Studio({
+  p,
+  set,
+  notify,
+  Sample,
+  history,
+  director,
+  tab,
+  selectTab,
+  choices = screens,
+}) {
+  const group = (key) => ({ 'data-group': key, hidden: !!tab && tab !== key, className: 'studioGroup' })
   const [gallery, browse] = useState(''),
     [prefs, store] = useState(initialPrefs),
     [ready, loaded] = useState(false),
     [screen, focus] = useState('Scanner'),
     [label, type] = useState('')
   const [error, warn] = useState('')
+  useEffect(() => {
+    if (!tab) return
+    const root = document.querySelector('.qDesign')
+    const detail = root?.querySelector('[data-group="' + tab + '"] > details')
+    if (detail && ['Motion', 'Screens', 'QR cards'].includes(tab)) detail.open = true
+    if (tab === 'QR cards') director.move({ view: 'Students', scenario: 'QR card' })
+    else if (tab === 'Screens') director.show(screen)
+    else if (director.scenario === 'QR card') director.show('Scanner')
+  }, [tab])
   const s = p.studio
   const current = byId(s.id)
   const props = { ...byId('flat2').detail, ...current?.detail, ...s.edits }
@@ -457,6 +477,7 @@ export function Studio({ p, set, notify, Sample, history, director }) {
     history.past = [...history.past.slice(-39), snapshot(p)]
     history.future = []
     warn('')
+    if (tab) notify('')
     director.change({ ...p, ...theme }, hint)
     set(theme)
     if (theme.studio.id !== 'original' && theme.studio.id !== s.id)
@@ -636,7 +657,7 @@ export function Studio({ p, set, notify, Sample, history, director }) {
         <div className="row between">
           <h3>
             <Palette />
-            Design Studio
+            {tab ? tab : 'Design Studio'}
           </h3>
           <div className="row slimTools">
             <button
@@ -662,349 +683,366 @@ export function Studio({ p, set, notify, Sample, history, director }) {
             {error}
           </div>
         )}
-        <Jump notify={notify} />
-        <div className="styleNow">
-          <div className="miniButton">
-            <Mini p={p} />
-          </div>
-          <div className="row between">
-            <div>
-              <small>Current design</small>
-              <h3>{title(p)}</h3>
+        <Jump notify={notify} reveal={selectTab} />
+        <section {...group('Themes')}>
+          <div className="styleNow">
+            <div className="miniButton">
+              <Mini p={p} />
             </div>
-            <PaletteDots p={p} />
-          </div>
-          <button className="primary" onClick={() => browse('all')}>
-            <LayoutGrid /> Browse 34 designs <ArrowRight />
-          </button>
-          <div className="row">
-            <button onClick={() => browse('compare')}>
-              <Columns2 />
-              Compare
-            </button>
-            <button onClick={() => record(shuffle(p))}>
-              <Shuffle />
-              Surprise me
-            </button>
-          </div>
-        </div>
-        <div className="row between wrap">
-          <button onClick={clear}>
-            <RotateCcw />
-            Reset style
-          </button>
-          <button
-            onClick={() => {
-              const e = document.querySelector('.lockPanel')
-              e.open = true
-              e.scrollIntoView({ block: 'center' })
-            }}
-          >
-            <LockKeyhole />
-            {s.locks.length} locked
-          </button>
-        </div>
-        <h3>School branding</h3>
-        <div className="pair">
-          {image('logo', 'Upload logo')}
-          {image('banner', 'Login banner')}
-        </div>
-        <div className="row wrap">
-          {colors.map((c) => (
-            <button
-              key={c}
-              aria-label={'Use ' + c}
-              aria-pressed={p.brand === c}
-              className="swatch"
-              style={{ background: c }}
-              onClick={() => patch({ brand: c })}
-            >
-              {p.brand === c && <Check />}
-            </button>
-          ))}
-        </div>
-        <div className="pair">
-          {pickColor('brand', p.brand)}
-          {pickColor('secondary', s.secondary || current?.secondary || '#309fbe')}
-        </div>
-        <small>
-          Image colors and manual choices carry over when you try another preset. Lock a color to keep it
-          during a shuffle or reset.
-        </small>
-        {grades.passed ? (
-          <small>
-            <Check /> White text contrast {themeRatio(p.brand).toFixed(2)} to 1
-          </small>
-        ) : (
-          <div className="note warn">
-            The chosen brand color needs more contrast on white. Preview uses a safe shade.
-            <button onClick={() => patch({ brand: grades.fix })}>Use {grades.fix}</button>
-          </div>
-        )}
-        <Toggle value={s.whiteLabel} onChange={(v) => patch({ whiteLabel: v })}>
-          White label · only your branding
-        </Toggle>
-        {optionsGroup(
-          'Institution presets & suggestions',
-          <>
-            <Field
-              label="Institution type"
-              value={s.institution}
-              options={Object.keys(institutions)}
-              onChange={(v) => patch({ institution: v })}
-            />
-            <button onClick={() => record(institutionDesign(p, s.institution))}>
-              <Wand2 />
-              Apply {s.institution.toLowerCase()} preset
-            </button>
-            <small>Recommended for your palette, appearance and institution</small>
-            {suggestions.map((t) => (
-              <button className="row between" key={t.id} onClick={() => useStyle(t.id)}>
-                {t.name}
-                <PaletteDots p={applyPreset(p, t.id)} />
-              </button>
-            ))}
-          </>,
-        )}
-        <PaletteManager {...panel} />
-        <MotionEditor {...panel} />
-        <h3>Layout templates</h3>
-        <div className="pair">
-          {layouts.map((x, i) => (
-            <button
-              key={x}
-              aria-pressed={p.layout === x}
-              className={'layoutbtn ' + (x === p.layout ? 'chosen' : '')}
-              onClick={() => patch({ layout: x })}
-            >
-              <span className={'skeleton sk' + i}>
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-              {x}
-            </button>
-          ))}
-        </div>
-        <h3>Component styles</h3>
-        <div className="pair">
-          {[
-            'mode',
-            'nav',
-            'buttons',
-            'shape',
-            'border',
-            'shadow',
-            'table',
-            'density',
-            'spacing',
-            'inputStyle',
-            'font',
-            'feedback',
-          ].map(select)}
-        </div>
-        {range('radius')}
-        <Toggle value={p.motion} onChange={(v) => patch({ motion: v })}>
-          Enable interface transitions
-        </Toggle>
-        <CardDesigner p={display(p)} set={patch} />
-        <DeviceTuning {...panel} />
-        {optionsGroup(
-          'Typography & icons',
-          <>
-            {range('scale')}
-            {range('weight')}
-            {range('tracking')}
-            {select('icons')}
-            {select('navIcons')}
-            <small>
-              Decorative and pixel typefaces apply to headings. Student records retain readable text.
-            </small>
-          </>,
-        )}
-        {optionsGroup(
-          'Surfaces, charts & effects',
-          <>
-            {image('image', 'Upload background')}
-            {select('background')}
-            {range('intensity')}
-            {range('blur')}
-            {range('opacity')}
-            {range('stroke')}
-            {select('chart')}
-            {select('badges')}
-            {select('dialog')}
-            {select('hover')}
-            {range('speed')}
-            <Toggle value={!!props.grid} onChange={(v) => patch({ grid: +v })}>
-              Bento dashboard tiles
-            </Toggle>
-          </>,
-        )}
-        {optionsGroup(
-          'Per-screen styles',
-          <>
-            <Field label="Customize screen" options={screens} value={screen} onChange={chooseScreen} />
-            <Field
-              label="Screen design"
-              options={[
-                { value: '', label: 'Use main style' },
-                ...presets.map((t) => ({ value: t.id, label: t.name })),
-              ]}
-              value={s.screens[screen] || ''}
-              onChange={(v) => {
-                const changes = { ...s.screens }
-                if (v) changes[screen] = v
-                else delete changes[screen]
-                patch({ screens: changes }, { screen })
-              }}
-            />
-            <small>
-              Screen designs keep your branding and manual overrides. Scanners always reduce effects.
-            </small>
-            <ScreenOverrides key={screen} {...panel} screen={screen} />
-            {Object.entries(s.screens).map(([n, k]) => (
-              <button key={n} onClick={() => chooseScreen(n)}>
-                {n} · {byId(k)?.name}
-              </button>
-            ))}
-            {grades.screens > 0 && (
-              <button
-                onClick={() =>
-                  patch({
-                    screens: {},
-                    ...(s.advanced ? { advanced: { ...s.advanced, pages: {} } } : {}),
-                  })
-                }
-              >
-                Use main style everywhere
-              </button>
-            )}
-          </>,
-        )}
-        <details className="cardDesigner lockPanel">
-          <summary>Design locks & overrides</summary>
-          <div className="stack">
-            <small>
-              Lock a value to keep it during redesigns. Direct edits remain available. Reset an
-              individual setting to release its lock.
-            </small>
-            {keys.map((k) => (
-              <div className="row between" key={k}>
-                <Toggle value={locks(k)} onChange={() => toggleLock(k)}>
-                  {name(k)}
-                </Toggle>
-                {(s.manual.includes(k) || locks(k)) && (
-                  <button onClick={() => record(resetKey(p, k))}>Default</button>
-                )}
+            <div className="row between">
+              <div>
+                <small>Current design</small>
+                <h3>{title(p)}</h3>
               </div>
-            ))}
-            <button onClick={() => patch({ locks: [] })}>Unlock all</button>
+              <PaletteDots p={p} />
+            </div>
+            <button className="primary" onClick={() => browse('all')}>
+              <LayoutGrid /> Browse 34 designs <ArrowRight />
+            </button>
+            <div className="row">
+              <button onClick={() => browse('compare')}>
+                <Columns2 />
+                Compare
+              </button>
+              <button onClick={() => record(shuffle(p))}>
+                <Shuffle />
+                Surprise me
+              </button>
+            </div>
           </div>
-        </details>
-        <Field
-          label="Rendering quality"
-          options={qualityModes}
-          value={s.quality}
-          onChange={(quality) => patch({ quality })}
-        />
-        {optionsGroup(
-          'Design quality report',
-          <>
-            <h3>
-              <ShieldCheck /> {grades.passed ? 'Contrast checks passed' : 'Action required'}
-            </h3>
-            {grades.pairs.map(([k, v]) => (
-              <div className="row between" key={k}>
-                <span>{k}</span>
-                <strong>{v.toFixed(2)} to 1</strong>
-              </div>
-            ))}
-            <p>
-              {grades.cost} estimated effects cost · {s.quality}
-            </p>
-            <p>
-              {grades.screens} screen variations · {grades.overrides} manual settings · {s.locks.length}{' '}
-              locks.
-            </p>
-            <small>
-              Color checks use solid reference surfaces. Verify transparency, text size, focus and real
-              devices with your final branding.
-            </small>
-          </>,
-        )}
-        <h3>Design library</h3>
-        <Field
-          label="Saved design name"
-          maxLength={56}
-          value={label}
-          onChange={type}
-          placeholder={title(p)}
-        />
-        <button
-          disabled={!ready}
-          onClick={() => {
-            change({
-              saved: [
-                { label: label.trim() || title(p), key: id(), theme: snapshot(p) },
-                ...prefs.saved,
-              ].slice(0, 12),
-            })
-            type('')
-          }}
-        >
-          <Bookmark /> Save locally
-        </button>
-        <small>
-          The latest 12 saved designs stay on this device. Export a theme file to keep a separate copy.
-        </small>
-        {prefs.saved.map((item) => (
-          <div className="row between" key={item.key}>
+          <div className="row between wrap">
+            <button onClick={clear}>
+              <RotateCcw />
+              Reset style
+            </button>
             <button
               onClick={() => {
-                try {
-                  record({ ...p, ...importDesign(item.theme, p) })
-                } catch (e) {
-                  warn(e.message)
-                }
+                const e = document.querySelector('.lockPanel')
+                selectTab?.('More')
+                e.open = true
+                requestAnimationFrame(() => e.scrollIntoView({ block: 'center' }))
               }}
             >
-              {item.label}
-            </button>
-            <button
-              aria-label={'Remove ' + item.label}
-              onClick={() => change({ saved: prefs.saved.filter((x) => x.key !== item.key) })}
-            >
-              <Trash2 />
+              <LockKeyhole />
+              {s.locks.length} locked
             </button>
           </div>
-        ))}
-        <div className="row wrap">
-          <button onClick={() => save('Theme.json', JSON.stringify(snapshot(p)))}>
-            <Download /> Save theme
+        </section>
+        <section {...group('Brand')}>
+          <h3>School branding</h3>
+          <div className="pair">
+            {image('logo', 'Upload logo')}
+            {image('banner', 'Login banner')}
+          </div>
+          <div className="row wrap">
+            {colors.map((c) => (
+              <button
+                key={c}
+                aria-label={'Use ' + c}
+                aria-pressed={p.brand === c}
+                className="swatch"
+                style={{ background: c }}
+                onClick={() => patch({ brand: c })}
+              >
+                {p.brand === c && <Check />}
+              </button>
+            ))}
+          </div>
+          <div className="pair">
+            {pickColor('brand', p.brand)}
+            {pickColor('secondary', s.secondary || current?.secondary || '#309fbe')}
+          </div>
+          <small>
+            Image colors and manual choices carry over when you try another preset. Lock a color to keep
+            it during a shuffle or reset.
+          </small>
+          {grades.passed ? (
+            <small>
+              <Check /> White text contrast {themeRatio(p.brand).toFixed(2)} to 1
+            </small>
+          ) : (
+            <div className="note warn">
+              The chosen brand color needs more contrast on white. Preview uses a safe shade.
+              <button onClick={() => patch({ brand: grades.fix })}>Use {grades.fix}</button>
+            </div>
+          )}
+          <Toggle value={s.whiteLabel} onChange={(v) => patch({ whiteLabel: v })}>
+            White label · only your branding
+          </Toggle>
+          {optionsGroup(
+            'Institution presets & suggestions',
+            <>
+              <Field
+                label="Institution type"
+                value={s.institution}
+                options={Object.keys(institutions)}
+                onChange={(v) => patch({ institution: v })}
+              />
+              <button onClick={() => record(institutionDesign(p, s.institution))}>
+                <Wand2 />
+                Apply {s.institution.toLowerCase()} preset
+              </button>
+              <small>Recommended for your palette, appearance and institution</small>
+              {suggestions.map((t) => (
+                <button className="row between" key={t.id} onClick={() => useStyle(t.id)}>
+                  {t.name}
+                  <PaletteDots p={applyPreset(p, t.id)} />
+                </button>
+              ))}
+            </>,
+          )}
+          <PaletteManager {...panel} />
+        </section>
+        <section {...group('Motion')}>
+          <Toggle value={p.motion} onChange={(v) => patch({ motion: v })}>
+            Enable interface transitions
+          </Toggle>
+          <MotionEditor {...panel} />
+        </section>
+        <section {...group('Layout')}>
+          <h3>Layout templates</h3>
+          <div className="pair">
+            {layouts.map((x, i) => (
+              <button
+                key={x}
+                aria-pressed={p.layout === x}
+                className={'layoutbtn ' + (x === p.layout ? 'chosen' : '')}
+                onClick={() => patch({ layout: x })}
+              >
+                <span className={'skeleton sk' + i}>
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                {x}
+              </button>
+            ))}
+          </div>
+          <h3>Component styles</h3>
+          <div className="pair">
+            {[
+              'mode',
+              'nav',
+              'buttons',
+              'shape',
+              'border',
+              'shadow',
+              'table',
+              'density',
+              'spacing',
+              'inputStyle',
+              'font',
+              'feedback',
+            ].map(select)}
+          </div>
+          {range('radius')}
+        </section>
+        <section {...group('QR cards')}>
+          <CardDesigner p={display(p)} set={patch} expanded={!!tab} />
+        </section>
+        <section {...group('Layout')}>
+          <DeviceTuning {...panel} />
+          {optionsGroup(
+            'Typography & icons',
+            <>
+              {range('scale')}
+              {range('weight')}
+              {range('tracking')}
+              {select('icons')}
+              {select('navIcons')}
+              <small>
+                Decorative and pixel typefaces apply to headings. Student records retain readable text.
+              </small>
+            </>,
+          )}
+          {optionsGroup(
+            'Surfaces, charts & effects',
+            <>
+              {image('image', 'Upload background')}
+              {select('background')}
+              {range('intensity')}
+              {range('blur')}
+              {range('opacity')}
+              {range('stroke')}
+              {select('chart')}
+              {select('badges')}
+              {select('dialog')}
+              {select('hover')}
+              {range('speed')}
+              <Toggle value={!!props.grid} onChange={(v) => patch({ grid: +v })}>
+                Bento dashboard tiles
+              </Toggle>
+            </>,
+          )}
+        </section>
+        <section {...group('Screens')}>
+          {optionsGroup(
+            'Per-screen styles',
+            <>
+              <Field label="Customize screen" options={choices} value={screen} onChange={chooseScreen} />
+              <Field
+                label="Screen design"
+                options={[
+                  { value: '', label: 'Use main style' },
+                  ...presets.map((t) => ({ value: t.id, label: t.name })),
+                ]}
+                value={s.screens[screen] || ''}
+                onChange={(v) => {
+                  const changes = { ...s.screens }
+                  if (v) changes[screen] = v
+                  else delete changes[screen]
+                  patch({ screens: changes }, { screen })
+                }}
+              />
+              <small>
+                Screen designs keep your branding and manual overrides. Scanners always reduce effects.
+              </small>
+              <ScreenOverrides key={screen} {...panel} screen={screen} />
+              {Object.entries(s.screens).map(([n, k]) => (
+                <button key={n} onClick={() => chooseScreen(n)}>
+                  {n} · {byId(k)?.name}
+                </button>
+              ))}
+              {grades.screens > 0 && (
+                <button
+                  onClick={() =>
+                    patch({
+                      screens: {},
+                      ...(s.advanced ? { advanced: { ...s.advanced, pages: {} } } : {}),
+                    })
+                  }
+                >
+                  Use main style everywhere
+                </button>
+              )}
+            </>,
+          )}
+        </section>
+        <section {...group('More')}>
+          <details className="cardDesigner lockPanel">
+            <summary>Design locks & overrides</summary>
+            <div className="stack">
+              <small>
+                Lock a value to keep it during redesigns. Direct edits remain available. Reset an
+                individual setting to release its lock.
+              </small>
+              {keys.map((k) => (
+                <div className="row between" key={k}>
+                  <Toggle value={locks(k)} onChange={() => toggleLock(k)}>
+                    {name(k)}
+                  </Toggle>
+                  {(s.manual.includes(k) || locks(k)) && (
+                    <button onClick={() => record(resetKey(p, k))}>Default</button>
+                  )}
+                </div>
+              ))}
+              <button onClick={() => patch({ locks: [] })}>Unlock all</button>
+            </div>
+          </details>
+          <Field
+            label="Rendering quality"
+            options={qualityModes}
+            value={s.quality}
+            onChange={(quality) => patch({ quality })}
+          />
+          {optionsGroup(
+            'Design quality report',
+            <>
+              <h3>
+                <ShieldCheck /> {grades.passed ? 'Contrast checks passed' : 'Action required'}
+              </h3>
+              {grades.pairs.map(([k, v]) => (
+                <div className="row between" key={k}>
+                  <span>{k}</span>
+                  <strong>{v.toFixed(2)} to 1</strong>
+                </div>
+              ))}
+              <p>
+                {grades.cost} estimated effects cost · {s.quality}
+              </p>
+              <p>
+                {grades.screens} screen variations · {grades.overrides} manual settings ·{' '}
+                {s.locks.length} locks.
+              </p>
+              <small>
+                Color checks use solid reference surfaces. Verify transparency, text size, focus and real
+                devices with your final branding.
+              </small>
+            </>,
+          )}
+          <h3>Design library</h3>
+          <Field
+            label="Saved design name"
+            maxLength={56}
+            value={label}
+            onChange={type}
+            placeholder={title(p)}
+          />
+          <button
+            disabled={!ready}
+            onClick={() => {
+              change({
+                saved: [
+                  { label: label.trim() || title(p), key: id(), theme: snapshot(p) },
+                  ...prefs.saved,
+                ].slice(0, 12),
+              })
+              type('')
+            }}
+          >
+            <Bookmark /> Save locally
           </button>
-          <label className="btn">
-            <Upload /> Load theme
-            <input
-              type="file"
-              accept=".json"
-              hidden
-              onChange={async (e) => {
-                try {
-                  const f = e.target.files[0]
-                  e.target.value = ''
-                  if (!f) return
-                  if (f.size > 7200000) throw Error('Choose a theme smaller than 7.2 MB.')
-                  record({ ...p, ...importDesign(JSON.parse(await f.text()), p) })
-                } catch (err) {
-                  warn(err.message)
-                  notify(err.message)
-                }
-              }}
-            />
-          </label>
-        </div>
+          <small>
+            The latest 12 saved designs stay on this device. Export a theme file to keep a separate copy.
+          </small>
+          {prefs.saved.map((item) => (
+            <div className="row between" key={item.key}>
+              <button
+                onClick={() => {
+                  try {
+                    record({ ...p, ...importDesign(item.theme, p) })
+                  } catch (e) {
+                    warn(e.message)
+                  }
+                }}
+              >
+                {item.label}
+              </button>
+              <button
+                aria-label={'Remove ' + item.label}
+                onClick={() => change({ saved: prefs.saved.filter((x) => x.key !== item.key) })}
+              >
+                <Trash2 />
+              </button>
+            </div>
+          ))}
+          <div className="row wrap">
+            <button onClick={() => save('Theme.json', JSON.stringify(snapshot(p)))}>
+              <Download /> Save theme
+            </button>
+            <label className="btn">
+              <Upload /> Load theme
+              <input
+                type="file"
+                accept=".json"
+                hidden
+                onChange={async (e) => {
+                  try {
+                    const f = e.target.files[0]
+                    e.target.value = ''
+                    if (!f) return
+                    if (f.size > 7200000) throw Error('Choose a theme smaller than 7.2 MB.')
+                    record({ ...p, ...importDesign(JSON.parse(await f.text()), p) })
+                  } catch (err) {
+                    warn(err.message)
+                    notify(err.message)
+                  }
+                }}
+              />
+            </label>
+          </div>
+        </section>
       </div>
       {gallery && (
         <Gallery
