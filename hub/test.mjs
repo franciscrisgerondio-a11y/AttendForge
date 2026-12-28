@@ -26,7 +26,11 @@ const mf = new Miniflare(
         modules: true,
         script: code,
         compatibilityDate: '2026-06-01',
-        bindings: { PROJECT: project, CREATORS: 'owner@example.org,other@example.org' },
+        bindings: {
+          MAINT_EMAIL: 'reserved@example.org',
+          PROJECT: project,
+          CREATORS: process.env.PUBLIC10 ? '*' : 'owner@example.org,other@example.org',
+        },
         durableObjects: { HUB: { className: 'Hub', useSQLite: true } },
         outboundService: async (r) =>
           r.url.startsWith('https://www.googleapis.com/service_accounts/v1/jwk/')
@@ -87,61 +91,109 @@ if (process.env.UI9) {
     assert.ok(res.error, JSON.stringify(args[0]).slice(0, 80))
   }
   try {
-    await deny(payload, guest)
-    await deny(payload, owner, 'bad')
-    await deny(payload, owner, project, 3600)
-    await deny({ ...payload, project: { ...projectData, owner: guest } })
-    const { tid } = await call(payload)
-    assert.equal((await call(payload)).tid, tid)
-    const tid2 = (await call(payload, other)).tid
-    assert.notEqual(tid, tid2)
-    await deny({ tid: tid2, action: 'state' })
-    const a = (action, more = {}, as) => call({ action, tid, ...more }, as)
-    const state = await a('state')
-    assert.equal(state.students.length, 1)
-    assert.equal((await call({ action: 'list' })).length, 1)
-    assert.equal((await call({ action: 'list' }, guest)).length, 0)
-    const evt = { action: 'scan', tid, event: id(), value: 'MYCODE', sid: state.sessions[0].id }
-    const replies = await Promise.all([call(evt), call(evt)])
-    assert.equal(replies.filter((x) => /synchronized/.test(x.message)).length, 1)
-    await deny({ ...evt, event: id() })
-    assert.equal((await call({ ...evt, tid: tid2, event: id() }, other)).message.includes('Kai'), true)
-    const inv = await a('invite', { email: guest, role: projectData.roles[2].id, groups: ['Everyone'] })
-    await deny({ tid, action: 'accept', code: inv.code }, other)
-    await a('accept', { code: inv.code }, guest)
-    await deny({ tid, action: 'accept', code: inv.code }, guest)
-    await deny({ tid, action: 'report' }, guest)
-    const guest2 = id()
-    await a('profile', { device: guest2 }, guest)
-    const board = await a('dashboard')
-    assert.ok(board.usage.requests > 0)
-    const target = board.devices.find((x) => x.email === guest)
-    await a('revoke', { ref: target.ref })
-    const active = (await request({ tid, action: 'state' }, guest)).error ? guest2 : device
-    await deny({ tid, action: 'state', device: active === device ? guest2 : device }, guest)
-    await deny({ tid, action: 'state', device: id() }, guest, project, 350)
-    await a('restoreDevice', { ref: target.ref })
-    await a('state', {}, guest)
-    await a('pause')
-    await deny({ tid, action: 'state' }, guest)
-    await deny({ tid, action: 'resume' }, guest)
-    await a('resume')
-    const worker = await mf.getWorker('demo')
-    await worker.scheduled({ scheduledTime: Date.now(), cron: '*/15 * * * *' })
-    assert.ok((await a('dashboard')).last.at)
-    await a('transfer', { uid: guest })
-    await a('takeOwnership', {}, guest)
-    await deny({ tid, action: 'dashboard' })
-    await deny(payload)
-    await a('pause', {}, guest)
-    await deny({ tid, action: 'deleteTracker', confirm: 'wrong' }, guest)
-    await a('deleteTracker', { confirm: projectData.title }, guest)
-    await deny({ tid, action: 'profile' }, guest)
-    assert.equal((await call({ action: 'list' }, guest)).length, 0)
-    assert.equal((await call({ action: 'state', tid: tid2 }, other)).students.length, 1)
-    console.log(
-      'Local Worker passed verified identity fixtures, creator allowlist, isolation, publishing, retry, device controls, usage, maintenance, invitations, pause, transfer and deletion.',
-    )
+    await deny({ action: 'account' }, 'reserved@example.org')
+    if (process.env.PUBLIC10) {
+      const ag = 'new-organizer@example.org'
+      const draft = (slug, mod = {}) => ({
+        ...payload,
+        slug,
+        project: { ...projectData, id: id(), ...mod },
+      })
+      for (const bad of ['admin', 'a', '1abc', 'team/abc', 'abc--club', 'a'.repeat(33)])
+        await deny(draft(bad), 'bad-name@example.org')
+      const x = draft('new-club')
+      const created = await call(x, ag)
+      assert.equal(created.slug, 'new-club')
+      assert.equal((await call(x, ag)).tid, created.tid)
+      await deny(draft('new-club'), owner)
+      await deny({ tid: 'new-club', action: 'profile' }, owner)
+      assert.equal((await call({ tid: 'new-club', action: 'profile' }, ag)).id, created.tid)
+      assert.equal((await call({ action: 'account' }, ag)).items[0].slug, 'new-club')
+      assert.equal((await call({ action: 'account' }, owner)).items.length, 0)
+      await call(draft('second-club'), ag)
+      await call(draft('third-club'), ag)
+      await deny(draft('fourth-club'), ag)
+      assert.equal((await call({ action: 'account' }, ag)).used, 3)
+      const racers = await Promise.all(
+        ['first@example.org', 'second@example.org'].map((email) =>
+          request(draft('same-address'), email),
+        ),
+      )
+      assert.equal(racers.filter((r) => r.data).length, 1)
+      const same = draft('one-address')
+      const retries = await Promise.all([request(same, guest), request(same, guest)])
+      assert.ok(retries[0].data && retries[1].data)
+      assert.equal(retries[0].data.tid, retries[1].data.tid)
+      await deny(draft('invalid-data', { roles: null }), other)
+      await call(draft('invalid-data'), other)
+      const burst = await Promise.all(
+        Array.from({ length: 22 }, () => request({ action: 'account' }, 'burst@example.org')),
+      )
+      assert.ok(burst.some((r) => /Too many/.test(r.error)))
+      console.log(
+        'Public signup, private listing, custom URLs, concurrent reservations, retry, creation quotas, throttling and invalid data cleanup passed',
+      )
+    } else {
+      await deny(payload, guest)
+      await deny(payload, owner, 'bad')
+      await deny(payload, owner, project, 3600)
+      await deny({ ...payload, project: { ...projectData, owner: guest } })
+      const { tid } = await call(payload)
+      assert.equal((await call(payload)).tid, tid)
+      const tid2 = (await call(payload, other)).tid
+      assert.notEqual(tid, tid2)
+      await deny({ tid: tid2, action: 'state' })
+      const a = (action, more = {}, as) => call({ action, tid, ...more }, as)
+      const state = await a('state')
+      assert.equal(state.students.length, 1)
+      assert.equal((await call({ action: 'list' })).length, 1)
+      assert.equal((await call({ action: 'list' }, guest)).length, 0)
+      const evt = { action: 'scan', tid, event: id(), value: 'MYCODE', sid: state.sessions[0].id }
+      const replies = await Promise.all([call(evt), call(evt)])
+      assert.equal(replies.filter((x) => /synchronized/.test(x.message)).length, 1)
+      await deny({ ...evt, event: id() })
+      assert.equal((await call({ ...evt, tid: tid2, event: id() }, other)).message.includes('Kai'), true)
+      const inv = await a('invite', {
+        email: guest,
+        role: projectData.roles[2].id,
+        groups: ['Everyone'],
+      })
+      await deny({ tid, action: 'accept', code: inv.code }, other)
+      await a('accept', { code: inv.code }, guest)
+      await deny({ tid, action: 'accept', code: inv.code }, guest)
+      await deny({ tid, action: 'report' }, guest)
+      const guest2 = id()
+      await a('profile', { device: guest2 }, guest)
+      const board = await a('dashboard')
+      assert.ok(board.usage.requests > 0)
+      const target = board.devices.find((x) => x.email === guest)
+      await a('revoke', { ref: target.ref })
+      const active = (await request({ tid, action: 'state' }, guest)).error ? guest2 : device
+      await deny({ tid, action: 'state', device: active === device ? guest2 : device }, guest)
+      await deny({ tid, action: 'state', device: id() }, guest, project, 350)
+      await a('restoreDevice', { ref: target.ref })
+      await a('state', {}, guest)
+      await a('pause')
+      await deny({ tid, action: 'state' }, guest)
+      await deny({ tid, action: 'resume' }, guest)
+      await a('resume')
+      const worker = await mf.getWorker('demo')
+      await worker.scheduled({ scheduledTime: Date.now(), cron: '*/15 * * * *' })
+      assert.ok((await a('dashboard')).last.at)
+      await a('transfer', { uid: guest })
+      await a('takeOwnership', {}, guest)
+      await deny({ tid, action: 'dashboard' })
+      await deny(payload)
+      await a('pause', {}, guest)
+      await deny({ tid, action: 'deleteTracker', confirm: 'wrong' }, guest)
+      await a('deleteTracker', { confirm: projectData.title }, guest)
+      await deny({ tid, action: 'profile' }, guest)
+      assert.equal((await call({ action: 'list' }, guest)).length, 0)
+      assert.equal((await call({ action: 'state', tid: tid2 }, other)).students.length, 1)
+      console.log(
+        'Local Worker passed verified identity fixtures, creator allowlist, isolation, publishing, retry, device controls, usage, maintenance, invitations, pause, transfer and deletion.',
+      )
+    }
   } finally {
     await mf.dispose()
   }
