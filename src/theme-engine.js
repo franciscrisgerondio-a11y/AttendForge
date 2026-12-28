@@ -1,3 +1,4 @@
+import { codeSettings, codeDefaults } from './qr-style.js'
 import { validateDesign, mergeStyle, emptyDesign } from './palette-engine.js'
 import { timeline } from './motion-presets.js'
 import { bind } from './color-assignments.js'
@@ -30,8 +31,12 @@ export function checkTheme(p) {
   const s = p.studio === undefined ? defaultStudio() : p.studio
   const card = defaults().card
   check(
+    codeSettings(p.card),
+    'Choose a lighter QR background and darker ink and corners (at least 5:1 contrast).',
+  )
+  check(
     object(p.card) &&
-      Object.keys(p.card).every((k) => Object.hasOwn(card, k)) &&
+      Object.keys(p.card).every((k) => Object.hasOwn(card, k) || Object.hasOwn(codeDefaults, k)) &&
       Object.keys(card).every((k) => typeof p.card[k] === typeof card[k]) &&
       ['Accent', 'Outline', 'Soft'].includes(p.card.frame),
     'Check the QR card design.',
