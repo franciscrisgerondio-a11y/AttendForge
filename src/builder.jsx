@@ -1,10 +1,11 @@
+import { renderCode } from './qr-render.js'
 import { Publish, HubPortal } from './hub.jsx'
 import { useDirector, Tools, Affected, Comparison, PreviewScene } from './preview-controller.jsx'
 import { Studio } from './studio.jsx'
-import { defaultStudio, byId } from './themes.js'
+import { defaultStudio, byId, screens } from './themes.js'
 import { checkTheme, compile } from './theme-engine.js'
 import { defaults, verifyPolicy, estimateUsage } from './policy.js'
-import { PolicyEditor } from './design.jsx'
+import { Badge, PolicyEditor } from './design.jsx'
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -869,7 +870,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 1.0.0</summary>
+              <summary>Updates & recovery · 1.1.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -953,17 +954,67 @@ import { quickPackage } from './quick-package.js'
 import { blank } from './quick-store.js'
 import { participant, mark } from './quick-data.js'
 import { snapshot } from './themes.js'
-function LocalDesign({ doc, cancel, commit }) {
+function LocalDesign({ doc, shared, cancel, commit }) {
+  const [section, pick] = useState('Themes'),
+    [device, resize] = useState(() => (innerWidth < 980 ? 2 : 0))
+  const [saving, saveBusy] = useState(false),
+    [zoom, expand] = useState(false)
+  const panel = useRef(null),
+    root = useRef(null)
+  const selectTab = (k) => {
+    pick(k)
+    if (panel.current) panel.current.scrollTop = 0
+  }
+  useEffect(() => {
+    root.current
+      ?.querySelector('.editGroups [aria-pressed=true]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [section])
+  useEffect(() => {
+    const other = [...root.current.parentElement.children].filter((x) => x !== root.current && !x.inert)
+    other.forEach((x) => (x.inert = true))
+    return () => other.forEach((x) => (x.inert = false))
+  }, [])
+  const choices = shared
+    ? screens.filter((k) => !['Activation', 'Sign in', 'Loading', 'Error'].includes(k))
+    : ['Scanner', 'Students', 'Reports', 'Settings']
+  doc ??= {
+    uid: shared.id,
+    design: snapshot(shared),
+    options: { title: shared.title, zone: shared.zone },
+  }
+
   const [p, set] = useState(() => ({
     ...initial(),
+    studio: defaultStudio(),
     ...doc.design,
+    ...(shared
+      ? {
+          groups: shared.groups || ['Everyone'],
+          shared: shared.shared,
+          type: shared.type,
+          zone: shared.zone,
+          scheduleEnabled: !shared.shared,
+          roles: shared.roles,
+        }
+      : {}),
     id: doc.uid,
-    school: doc.options.title,
+    school: shared?.school || doc.options.title,
     title: doc.options.title,
   }))
   const history = useRef({ past: [], future: [] })
   const director = useDirector(p, 3, 'owner')
-  director.device = () => {}
+  director.device = (v) => resize(Math.max(0, ['Desktop', 'Tablet', 'Phone'].indexOf(v)))
+  if (shared && !choices.includes(director.view)) director.view = 'Overview'
+  if (!director.serial) director.view = 'Scanner'
+  const actual = director.view
+  const cardSample = useMemo(
+    () =>
+      section === 'QR cards' ? renderCode('AF1-00000000-0000-0000-0000-000000000000', p.card) : null,
+    [p.card, section],
+  )
+  const cardTheme = useMemo(() => (cardSample ? compile(p) : null), [p, cardSample])
+
   const [notice, notify] = useState('')
   const [demo, D] = useState(() => {
     const person = participant({ id: 'P-101', name: 'Mia Santos' })
@@ -981,59 +1032,158 @@ function LocalDesign({ doc, cancel, commit }) {
     if (director.serial) T(page)
   }, [page, director.serial])
   return (
-    <div className="qDesign">
-      <div className="controls">
-        <div className="qDesignBar">
-          <button onClick={cancel}>Cancel</button>
-          <button
-            className="primary"
-            onClick={() => commit(snapshot(p)).catch((e) => notify(e.message))}
-          >
-            Apply design
-          </button>
+    <div ref={root} className={'qDesign editor11' + (zoom ? ' zoom11' : '')}>
+      <header className="editTop">
+        <div>
+          <Palette />
+          <strong>Design Studio</strong>
+          <small>{p.title}</small>
         </div>
-        {notice && <p role="status">{notice}</p>}
-        <Studio
-          p={p}
-          set={(diff) => set((old) => ({ ...old, ...diff }))}
-          notify={notify}
-          history={history.current}
-          Sample={Sample}
-          director={director}
-        />
-      </div>
-      <div className="quickPreview">
-        <div className="qDesignBar">
-          <small>Live preview · sample data only</small>
-          <select aria-label="Quick preview screen" value={tab} onChange={(e) => T(+e.target.value)}>
-            {['Scan', 'People', 'Records', 'Settings'].map((x, i) => (
-              <option value={i} key={i}>
-                {x}
-              </option>
-            ))}
-          </select>
-        </div>
-        <QuickBoard
-          key={tab}
-          preview
-          start={tab}
-          doc={{ ...demo, design: snapshot(p) }}
-          replay={director.replay}
-          replayKind={director.replayKind}
-          run={async (fn, fail) => {
+        <button disabled={saving} onClick={cancel}>
+          Cancel
+        </button>
+        <button
+          className="primary"
+          disabled={saving}
+          onClick={async () => {
+            saveBusy(true)
+            notify('')
             try {
-              await fn()
+              await commit(snapshot(p))
             } catch (e) {
-              fail?.(e)
+              notify(e.message)
+            } finally {
+              saveBusy(false)
             }
           }}
-          change={async (fn) => {
-            const next = fn(demo)
-            D(next)
-            return next
-          }}
-          lock={() => notify('Set your lock in the actual tracker.')}
-        />
+        >
+          {saving ? 'Saving…' : 'Apply design'}
+        </button>
+      </header>
+      <div className="editSide">
+        <nav className="editGroups" aria-label="Design categories">
+          {['Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
+            <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
+              {k}
+            </button>
+          ))}
+        </nav>
+        {notice && (
+          <button className="note warn studioNotice" onClick={() => notify('')}>
+            {notice} ×
+          </button>
+        )}
+        <div className="controls" ref={panel}>
+          <Studio
+            p={p}
+            set={(diff) => set((old) => ({ ...old, ...diff }))}
+            notify={notify}
+            history={history.current}
+            tab={section}
+            selectTab={selectTab}
+            choices={choices}
+            Sample={Sample}
+            director={director}
+          />
+        </div>
+      </div>
+      <div className="quickPreview">
+        <div className="previewTools">
+          <strong>Live preview</strong>
+          {cardSample ? (
+            <small>Printed card</small>
+          ) : shared ? (
+            <select
+              aria-label="Preview screen"
+              value={actual}
+              onChange={(e) => director.show(e.target.value)}
+            >
+              {choices.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          ) : (
+            <select
+              aria-label="Quick preview screen"
+              value={tab}
+              onChange={(e) => {
+                T(+e.target.value)
+                director.show(choices[+e.target.value])
+              }}
+            >
+              {['Scan', 'People', 'Records', 'Settings'].map((x, i) => (
+                <option value={i} key={i}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          )}
+          {!cardSample &&
+            shared &&
+            [Monitor, Tablet, Smartphone].map((Icon, i) => (
+              <button
+                key={i}
+                aria-label={['Desktop', 'Tablet', 'Phone'][i] + ' preview'}
+                aria-pressed={device === i}
+                onClick={() => resize(i)}
+              >
+                <Icon />
+              </button>
+            ))}
+          <button
+            title={zoom ? 'Return to editor' : 'Expand preview'}
+            aria-label={zoom ? 'Return to editor' : 'Expand preview'}
+            aria-pressed={zoom}
+            onClick={() => expand(!zoom)}
+          >
+            <Expand />
+          </button>
+        </div>
+        <div
+          className={'previewFrame' + (shared ? ' dev' + device : '')}
+          data-device={shared ? device : 0}
+        >
+          {cardSample ? (
+            <div className="qrCanvas" style={(cardTheme?.screens?.Students || cardTheme?.base)?.vars}>
+              <Badge
+                p={p}
+                record={{ id: 'S-101', name: 'Mia Santos', g: p.groups[0], url: cardSample }}
+              />
+            </div>
+          ) : shared ? (
+            <Sample
+              p={p}
+              device={device}
+              rid="owner"
+              large
+              d={director}
+              exit={() => director.show('Scanner')}
+            />
+          ) : (
+            <QuickBoard
+              key={tab}
+              preview
+              start={tab}
+              doc={{ ...demo, design: snapshot(p) }}
+              replay={director.replay}
+              replayKind={director.replayKind}
+              run={async (fn, fail) => {
+                try {
+                  await fn()
+                } catch (e) {
+                  fail?.(e)
+                }
+              }}
+              change={async (fn) => {
+                const next = fn(demo)
+                D(next)
+                return next
+              }}
+              lock={() => notify('Set your lock in the actual tracker.')}
+            />
+          )}
+        </div>
+        <small className="previewLabel">Sample data only · Changes appear here as you edit</small>
       </div>
     </div>
   )
@@ -1071,7 +1221,7 @@ function SharedSetup({ doc, close, more }) {
   if (design)
     return (
       <LocalDesign
-        doc={blank({ uid: p.id, options: { title: p.title, zone: p.zone }, design: snapshot(p) })}
+        shared={p}
         cancel={() => Design(false)}
         commit={async (value) => {
           update(value)
@@ -1167,7 +1317,7 @@ function Root() {
   if (window.afHosted && (route === '' || route === '#shared' || route.startsWith('#t=')))
     return (
       <>
-        <HubPortal key={route} hash={route} create={() => S({})} />
+        <HubPortal Editor={LocalDesign} key={route} hash={route} create={() => S({})} />
         {share && (
           <SharedSetup
             close={() => S(null)}
