@@ -17,9 +17,10 @@ const answers = {
   'Firebase project ID': 'demo-attendforge',
   'Firebase web API': 'example-key',
   'Firebase web app ID': 'example-app',
-  'Allowed publisher': email,
+  'Allowed publisher': process.env.PUBLIC10 ? 'PUBLIC' : email,
   'Type example-test': 'example-test',
   'Web OAuth': client_id,
+  'Dedicated Google': nonce + 'service-setup-fixture-47@example.org',
   'Path to': 'fixture.json',
 }
 readline.createInterface = () => ({
@@ -99,7 +100,7 @@ try {
   assert.deepEqual(commands, ['login', 'deploy', 'secret bulk'])
   const config = JSON.parse(fs.readFileSync('wrangler.json'))
   assert.equal(config.name, 'example-test')
-  assert.equal(config.vars.CREATORS, email)
+  assert.equal(config.vars.CREATORS, process.env.PUBLIC10 ? '*' : email)
   assert.deepEqual(config.triggers.crons, ['*/15 * * * *'])
   assert.deepEqual(config.migrations[0].new_sqlite_classes, ['Hub'])
   const file1 = fs.readFileSync('site/sw.js', 'utf8')
