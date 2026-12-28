@@ -1,5 +1,7 @@
+import { ConfirmRemoval } from './remove.jsx'
 import React, { useEffect, useState } from 'react'
 import {
+  Trash2,
   Plus,
   ArrowUpRight,
   ChevronRight,
@@ -25,7 +27,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   installEvent = e
 })
-export function Workspace({ user, ready, account, busy, msg, login, logout, refresh, create }) {
+export function Workspace({ user, ready, account, busy, msg, login, logout, refresh, create, remove }) {
+  const [target, choose] = useState(null)
   const [filter, F] = useState('All'),
     [search, S] = useState(''),
     [dialog, D] = useState(''),
@@ -191,21 +194,31 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
             ) : items.length ? (
               <div className="afProjects">
                 {items.map((item) => (
-                  <button
-                    key={item.tid}
-                    onClick={() => (location.hash = 't=' + (item.slug || item.tid))}
-                  >
-                    <span className="afIcon">{item.owner ? <UserRound /> : <Users />}</span>
-                    <span>
-                      <strong>{item.title}</strong>
-                      <small>
-                        {item.owner ? 'Owner' : 'Joined'}
-                        {item.paused ? ' · Unpublished' : ''}
-                        {item.slug ? ' · ' + item.slug : ''}
-                      </small>
-                    </span>
-                    <ChevronRight />
-                  </button>
+                  <article key={item.tid} className="projectTile">
+                    <button onClick={() => (location.hash = 't=' + (item.slug || item.tid))}>
+                      <span className="afIcon">{item.owner ? <UserRound /> : <Users />}</span>
+                      <span>
+                        <strong>{item.title}</strong>
+                        <small>
+                          {item.owner ? 'Owner' : 'Joined'}
+                          {item.paused ? ' · Unpublished' : ''}
+                          {item.slug ? ' · ' + item.slug : ''}
+                        </small>
+                      </span>
+                      <ChevronRight />
+                    </button>
+                    {item.owner && (
+                      <button
+                        aria-label={'Delete tracker ' + item.title}
+                        title="Delete tracker"
+                        className="removeProject"
+                        onClick={() => choose(item)}
+                      >
+                        <Trash2 />
+                        Delete
+                      </button>
+                    )}
+                  </article>
                 ))}
               </div>
             ) : (
@@ -248,13 +261,26 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           </button>
         </section>
         <footer>
-          <span>AttendForge · 1.0.0</span>
+          <span>AttendForge · 1.1.0</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
           </button>
         </footer>
       </main>
+      {target && user && (
+        <Modal title="Delete tracker" close={() => choose(null)}>
+          <ConfirmRemoval
+            title={target.title}
+            address={location.origin + '/#t=' + (target.slug || target.tid)}
+            cancel={() => choose(null)}
+            remove={async (text) => {
+              await remove(target.tid, text)
+              choose(null)
+            }}
+          />
+        </Modal>
+      )}
       {dialog && (
         <Modal title={dialog} close={() => D('')}>
           <div className="stack">
@@ -297,7 +323,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-1.0.0-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-1.1.0-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
