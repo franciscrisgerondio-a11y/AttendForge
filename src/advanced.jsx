@@ -893,7 +893,7 @@ export function DeviceTuning(props) {
     </details>
   )
 }
-export function Jump({ notify }) {
+export function Jump({ notify, reveal }) {
   const [q, search] = useState(''),
     [fav, setFav] = useState([]),
     ref = useRef(null)
@@ -969,6 +969,8 @@ export function Jump({ notify }) {
                 onClick={() => {
                   const el = find().find((x) => x.textContent.trim().startsWith(n))
                   if (!el) return notify('Open the relevant section and try again.')
+                  const group = el.closest('[data-group]')
+                  if (group) reveal?.(group.dataset.group)
                   for (let node = el; node; node = node.parentElement)
                     if (node.tagName === 'DETAILS') node.open = true
                   search('')
