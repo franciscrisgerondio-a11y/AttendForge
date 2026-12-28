@@ -119,6 +119,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
   if (
     ![
       'report',
+      'revision',
       'state',
       'prepare',
       'backupPage',
@@ -161,6 +162,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     return one('SELECT * FROM sessions WHERE id=?', sid)
   }
   switch (act) {
+    case 'revision':
+      return { revision: get('revision') }
     case 'state': {
       const scope = config.groups.filter(permitted)
       if (config.shared && has('scan') && scope.length) daily()
@@ -214,6 +217,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         )
       if (config.shared && out.sessions)
         out.sessions = out.sessions.filter((x) => x.day === today.date || x.closed)
+      out.revision = get('revision')
       return out
     }
     case 'report': {
@@ -514,8 +518,15 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           '{}',
           expiry,
         )
-      if (act === 'edit') q('UPDATE students SET name=?,g=? WHERE id=?', str(b.name), group(b.g), b.id)
-      else if (act === 'archive')
+      if (act === 'edit') {
+        q('UPDATE students SET name=?,g=? WHERE id=?', str(b.name), group(b.g), b.id)
+        q(
+          'UPDATE marks SET name=? WHERE student=? AND sid IN (SELECT id FROM sessions WHERE closed=0 AND g=?)',
+          str(b.name),
+          b.id,
+          b.g,
+        )
+      } else if (act === 'archive')
         q('UPDATE students SET active=1-active,qr=? WHERE id=?', 'AF1-' + id(), b.id)
       else q('UPDATE students SET qr=? WHERE id=?', 'AF1-' + id(), b.id)
       log(b.id)
