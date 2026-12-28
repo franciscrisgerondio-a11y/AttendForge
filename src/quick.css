@@ -1122,3 +1122,429 @@ dialog progress {
     width: 100%;
   }
 }
+
+/* Hosted and local design workspace */
+body:has(.editor11) {
+  overflow: hidden;
+}
+.editor11.qDesign {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #eef3f7;
+  grid-template-columns: clamp(354px, 33vw, 438px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  color: #172e44;
+  --accent: #006b62;
+  --line: #d8e3e9;
+}
+.editTop,
+.editTop > div,
+.previewTools,
+.editGroups {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.editTop {
+  grid-column: 1/-1;
+  padding: 12px 19px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.editTop > div {
+  flex: 1;
+  gap: 12px;
+}
+.editTop > div svg {
+  color: var(--accent);
+}
+.editTop strong {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+.editTop small {
+  font-size: 14px;
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.editSide {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border-right: 1px solid var(--line);
+}
+.editGroups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.editGroups button,
+.previewTools button {
+  font-size: 13px;
+  border: none;
+  min-height: 38px;
+  padding: 4px;
+  line-height: 1.1;
+  color: #466079;
+  background: transparent;
+  font-weight: 590;
+}
+.editGroups button:hover,
+.previewTools button:hover {
+  background: #eef5f6;
+}
+.editGroups button[aria-pressed='true'],
+.previewTools button[aria-pressed='true'],
+.codePresets button[aria-pressed='true'] {
+  color: #00594f;
+  background: #dcf6ef;
+  box-shadow: inset 0 0 0 1px #a1d8cf;
+}
+.editSide .controls {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 16px 20px 40px;
+}
+.editSide .studioEditor {
+  gap: 12px;
+}
+.studioGroup:not([hidden]) {
+  display: contents;
+}
+.studioGroup[hidden] {
+  display: none !important;
+}
+.editor11 .quickPreview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0 18px;
+}
+.previewTools {
+  padding: 10px 0;
+  justify-content: center;
+}
+.previewTools strong {
+  margin-right: auto;
+  font-size: 13px;
+}
+.previewTools select {
+  width: auto;
+  max-width: 170px;
+  min-height: 38px;
+  background: white;
+  border: 1px solid #cad9e2;
+  padding: 6px 10px;
+  border-radius: 9px;
+}
+.previewTools button {
+  min-width: 38px;
+}
+.previewFrame {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: auto;
+  border-radius: 14px;
+  box-shadow:
+    0 4px 12px #0f334214,
+    0 0 0 1px #cdd9e2;
+  background: white;
+  overscroll-behavior: contain;
+}
+.previewFrame[data-device='2'] {
+  max-width: 390px;
+}
+.previewFrame[data-device='1'] {
+  max-width: 760px;
+}
+.previewLabel {
+  padding: 10px 0;
+  text-align: center;
+}
+.editor11 .previewFrame .viewport {
+  width: 100%;
+  display: flex;
+  min-height: 100%;
+}
+.editor11.zoom11 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor11.zoom11 .editSide {
+  display: none;
+}
+.editor11.zoom11 .quickPreview {
+  grid-column: 1;
+}
+.editor11 .studioNotice {
+  flex: none;
+  max-height: 72px;
+  overflow: auto;
+  padding: 8px;
+  margin: 4px;
+  font-size: 13px;
+}
+.codeColors,
+.codePresets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.codePresets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.codePresets button {
+  padding: 6px;
+  min-height: 42px;
+}
+.codePresets i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid;
+  box-shadow: 0 0 0 1px #bac6d5;
+}
+.codeColors label {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.codeColors input {
+  width: 100%;
+  padding: 1px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+}
+.codeColors small {
+  font-size: 11px;
+}
+.projectTile {
+  display: flex;
+  align-items: center;
+  padding-right: 10px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  min-width: 0;
+}
+.afProjects .projectTile button:first-child {
+  flex: 1;
+  align-self: stretch;
+  border: 0;
+}
+.afProjects button.removeProject {
+  padding: 9px;
+  gap: 6px;
+  font-size: 13px;
+  color: #a02f36;
+  border-color: transparent;
+}
+.afProjects button.removeProject:hover {
+  background: #fff3f3;
+}
+.afProjects button.removeProject svg {
+  color: inherit;
+  width: 16px;
+}
+.removal small {
+  overflow-wrap: anywhere;
+}
+.removal .warn {
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 8px;
+}
+.syncStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.syncStatus:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: #ce861b;
+  border-radius: 50%;
+}
+.syncStatus[data-live='true']:before {
+  background: #16996f;
+}
+@media (max-width: 830px) {
+  .editor11.qDesign {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 39%) minmax(0, 1fr);
+  }
+  .editor11 .quickPreview {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0 10px 10px;
+  }
+  .editTop {
+    padding: 8px;
+    gap: 5px;
+  }
+  .editTop strong {
+    font-size: 15px;
+    white-space: normal;
+  }
+  .editTop > div {
+    gap: 5px;
+  }
+  .editTop button {
+    padding: 8px;
+    font-size: 13px;
+    min-height: 42px;
+  }
+  .editTop small,
+  .previewLabel {
+    display: none;
+  }
+  .editGroups {
+    display: flex;
+    overflow: auto;
+    gap: 4px;
+    padding: 6px 10px;
+    flex-shrink: 0;
+    scrollbar-width: thin;
+  }
+  .editGroups button {
+    flex: none;
+    padding: 6px 10px;
+    min-height: 42px;
+  }
+  .editSide {
+    grid-row: 3;
+    border-top: 1px solid var(--line);
+  }
+  .previewTools {
+    padding: 4px 0;
+    gap: 3px;
+  }
+  .previewTools select {
+    flex: 1;
+    width: 110px;
+    font-size: 13px;
+  }
+  .previewTools strong {
+    font-size: 11px;
+  }
+  .previewTools button {
+    min-width: 34px;
+  }
+  .editor11.zoom11 {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .editSide .controls {
+    padding: 12px 16px 40px;
+  }
+  .afProjects .projectTile button:first-child {
+    padding: 12px 8px;
+    gap: 8px;
+  }
+}
+@media (max-width: 412px) {
+  .editor11 .previewTools:has(button:nth-of-type(2)) strong,
+  .editTop > div svg {
+    display: none;
+  }
+  .afProjects .projectTile .afIcon {
+    display: none;
+  }
+}
+@media (max-height: 510px) and (min-width: 620px) {
+  .editor11.qDesign:not(.zoom11) {
+    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .editor11 .editSide {
+    grid-row: 2;
+  }
+  .editor11:not(.zoom11) .quickPreview {
+    grid-column: 2;
+  }
+  .editor11 .previewTools strong {
+    display: none;
+  }
+  .editGroups {
+    display: flex;
+    overflow: auto;
+    flex-shrink: 0;
+    padding: 4px;
+  }
+  .editGroups button {
+    flex: none;
+    padding-inline: 8px;
+  }
+}
+.editor11 .previewFrame.dev2 .track {
+  flex-direction: column;
+}
+.editor11 .previewFrame.dev2 .viewportinner {
+  overflow-x: hidden;
+}
+.qrCanvas {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background-color: #edf2f7;
+  background-image: radial-gradient(#bcccd7 0.8px, transparent 0.8px);
+  background-size: 14px 14px;
+}
+.qrCanvas .pass {
+  background: var(--pick-pass, #fff);
+  box-shadow: 0 14px 35px #1a32471a;
+}
+.editor11 .qrDesigner {
+  border: 0;
+  padding: 0;
+}
+.editor11 .qrDesigner > summary {
+  display: none;
+}
+.editor11 .qrDesigner .stack {
+  gap: 16px;
+}
+.editor11 .qrDesigner h3 {
+  font-size: 14px;
+}
+@media (max-width: 830px) and (min-height: 680px) {
+  .editGroups {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 4px 9px;
+  }
+  .editGroups button {
+    padding: 2px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+  .qrCanvas {
+    padding: 5px;
+  }
+  .editor11:not(.zoom11) .qrCanvas .pass {
+    zoom: 0.78;
+  }
+}
