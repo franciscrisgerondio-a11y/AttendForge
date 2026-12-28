@@ -7,7 +7,7 @@ import { useAppearance } from './appearance.js'
 import { Entry, Logo, Tracker, shellClass, brandStyle, screenProject } from './tracker.jsx'
 import { CameraTest } from './quick.jsx'
 import { Badge } from './design.jsx'
-import QRCode from 'qrcode'
+import { renderCode } from './qr-render.js'
 import { Field } from './ui.jsx'
 const modes = [
   'Automatic',
@@ -130,10 +130,10 @@ export function Affected({ d }) {
   )
 }
 function Pass({ p }) {
-  const [url, set] = useState('')
-  useEffect(() => {
-    QRCode.toDataURL('DEMO-card-only', { width: 260, margin: 4 }).then(set)
-  }, [])
+  const url = React.useMemo(
+    () => renderCode('AF1-00000000-0000-0000-0000-000000000000', p.card),
+    [p.card],
+  )
   return (
     <div className="card sampleDialog">
       <h2>QR card</h2>
