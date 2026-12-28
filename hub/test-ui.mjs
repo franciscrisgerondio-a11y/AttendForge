@@ -1,3 +1,4 @@
+import { WebSocketServer } from 'ws'
 import { chromium, webkit, firefox } from '@playwright/test'
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -66,6 +67,34 @@ export async function test(mf, origin, token) {
       )
     res.end(readFileSync(dir + path))
   })
+  const relay = new WebSocketServer({ noServer: true })
+  server.on('upgrade', async (req, socket, head) => {
+    try {
+      const proxied = await mf.dispatchFetch(origin + req.url, {
+        headers: {
+          Origin: origin,
+          Upgrade: 'websocket',
+          'Sec-WebSocket-Protocol': req.headers['sec-websocket-protocol'],
+        },
+      })
+      if (!proxied.webSocket) throw Error('WS ' + proxied.status + ' ' + (await proxied.text()))
+      const inner = proxied.webSocket
+      relay.handleUpgrade(req, socket, head, (outer) => {
+        outer.on('message', (m) => inner.send(m.toString()))
+        inner.addEventListener('message', (e) => outer.send(e.data))
+        inner.addEventListener('close', (e) => outer.close(e.code === 4001 ? 4001 : 1000))
+        outer.on('close', () => {
+          try {
+            inner.close()
+          } catch {}
+        })
+        inner.accept()
+      })
+    } catch (e) {
+      console.log(e.message)
+      socket.destroy()
+    }
+  })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const errors = []
@@ -76,8 +105,11 @@ export async function test(mf, origin, token) {
     })
     await ctx.addInitScript((i) => (localStorage.actor = i), actor)
     const p = await ctx.newPage()
-    p.setDefaultTimeout(16000)
-    p.on('pageerror', (e) => errors.push(e.message))
+    p.setDefaultTimeout(14000)
+    p.on('pageerror', (e) => {
+      console.log('pageerror', e.stack?.slice(0, 420))
+      errors.push(e.message)
+    })
     p.on('console', (e) => {
       if (e.type() === 'error') console.log('console', e.text().slice(0, 128))
     })
@@ -155,6 +187,53 @@ export async function test(mf, origin, token) {
       await snap('style', first, btn(first, 'Brand & layout'))
       await click('Brand & layout', first)
       await see('Design Studio', first)
+      await first.waitForTimeout(650)
+      await first.locator('.viewportinner .track').waitFor()
+      assert.ok(
+        await first
+          .locator('.viewportinner')
+          .evaluate(
+            (x) =>
+              x.scrollWidth <= x.clientWidth + 2 &&
+              x.querySelector('.org').getBoundingClientRect().top < x.getBoundingClientRect().bottom,
+          ),
+      )
+      await first.screenshot({ path: '/tmp/afedit11' + name + '.png' })
+      await first.setViewportSize({ width: 1366, height: 840 })
+      await first.waitForTimeout(350)
+      await first.screenshot({ path: '/tmp/afdesk11' + name + '.png' })
+      await click('QR cards', first.locator('.editGroups'))
+      await click('Iris', first)
+      await first.waitForTimeout(350)
+      assert.equal(
+        await first.locator('.qrCanvas .pass').evaluate((x) => getComputedStyle(x).backgroundColor),
+        'rgb(255, 255, 255)',
+      )
+      await first.screenshot({ path: '/tmp/afqr11' + name + '.png' })
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await first.setViewportSize({ width, height: 820 })
+        for (const label of ['Themes', 'Brand', 'Layout', 'Motion', 'Screens', 'QR cards', 'More']) {
+          await click(label, first.locator('.editGroups'))
+          const problems = await first
+            .locator('.editor11')
+            .evaluate((x) =>
+              [
+                x,
+                x.querySelector('.editSide .controls'),
+                x.querySelector('.previewTools'),
+                x.querySelector('.previewFrame'),
+              ]
+                .filter((t) => t.scrollWidth > t.clientWidth + 2)
+                .map((t) => [t.className, t.scrollWidth, t.clientWidth]),
+            )
+          assert.deepEqual(problems, [], label + ' ' + width + ' ' + JSON.stringify(problems))
+        }
+      }
+      await click('QR cards', first.locator('.editGroups'))
+      assert.equal(await first.getByLabel('QR pattern').inputValue(), 'Dots')
+      console.log('35 design panel width checks passed')
+
+      await first.setViewportSize({ width: 420, height: 840 })
       await snap('design', first, btn(first, 'Apply design'))
       await click('Apply design', first)
       assert.equal(await first.getByLabel('Custom address (optional)').inputValue(), 'robotics-club')
@@ -169,6 +248,7 @@ export async function test(mf, origin, token) {
       await snap('usage', first, first.locator('progress').first())
       await click('Open tracker', first)
       await click('Students', first)
+      await first.locator('.syncStatus[data-live=true]').waitFor()
       await snap('roster', first, first.getByText('Import CSV', { exact: true }))
       await first
         .locator('input[accept=".csv"]')
@@ -188,6 +268,78 @@ export async function test(mf, origin, token) {
       await btn(first, 'Print / PDF').waitFor()
       await snap('print', first, btn(first, 'Print / PDF'))
       await click('Close', form)
+      const admin = await make(1)
+      const dialogue = first.locator('dialog')
+      await click('Team', first)
+      await click('Invite staff', first)
+      await dialogue.getByLabel('Recipient Google email').fill('guest@example.org')
+      await dialogue.locator('select').first().selectOption({ label: 'Coordinator' })
+      await click('Generate invitation', first)
+      const url2 = await dialogue.getByLabel('Invitation link').inputValue()
+      await click('Close', dialogue)
+      await click('Students', first)
+      await admin.goto(url2)
+      await admin.locator('.syncStatus[data-live=true]').waitFor()
+      await click('Students', admin)
+      await click('Add student', admin)
+      await admin.getByLabel('Student ID', { exact: true }).fill('number11')
+      await admin.getByLabel('Student name', { exact: true }).fill('River Garcia')
+      const at = Date.now()
+      await click('Save', admin.locator('dialog'))
+      await see('River Garcia', first)
+      console.log('Multi-device admin to owner automatic roster update', Date.now() - at, 'ms')
+      await click('Add student', first)
+      await first.getByLabel('Student name', { exact: true }).fill('Unfinished entry')
+      await admin
+        .getByRole('row')
+        .filter({ hasText: 'River Garcia' })
+        .getByText('Edit', { exact: true })
+        .click()
+      await admin.getByLabel('Student name', { exact: true }).fill('River B Garcia')
+      await click('Save', admin.locator('dialog'))
+      await see('River B Garcia', first)
+      assert.equal(
+        await first.getByLabel('Student name', { exact: true }).inputValue(),
+        'Unfinished entry',
+      )
+      await click('Close', dialogue)
+      await click('Share & manage', first)
+      await click('Brand & layout', first)
+      await click('QR cards', first.locator('.editGroups'))
+      await first.getByLabel('QR pattern').waitFor()
+      assert.equal(await first.getByLabel('QR pattern').inputValue(), 'Dots')
+      await click('Lagoon', first)
+      await click('Apply design', first)
+      await first.locator('.editTop').waitFor({ state: 'detached' })
+      await admin.waitForTimeout(1400)
+      await admin
+        .getByRole('row')
+        .filter({ hasText: 'River B Garcia' })
+        .getByText('QR', { exact: true })
+        .click()
+      await admin.locator('dialog img[alt^="QR for"]').first().waitFor()
+      assert.equal(
+        await admin
+          .locator('dialog img[alt^="QR for"]')
+          .first()
+          .evaluate(async (img) => {
+            await img.decode()
+            const c = document.createElement('canvas').getContext('2d')
+            c.drawImage(img, 0, 0)
+            return [...c.getImageData(0, 0, 1, 1).data].join(',')
+          }),
+        '238,253,249,255',
+      )
+      await click('Close', admin.locator('dialog'))
+      await click('Health', first)
+      await first.locator('main progress').first().waitFor()
+      await click('Reports', first)
+      await see('River B Garcia', first)
+      await click('My trackers', admin)
+      await see('Robotics Club', admin)
+      assert.equal(await admin.getByRole('button', { name: /Delete tracker/ }).count(), 0)
+      await admin.locator('.afProjects button').first().click()
+      await see('Start camera', admin)
       await click('My trackers', first)
       await see('Robotics Club', first)
       await click('Owned', first)
@@ -206,6 +358,15 @@ export async function test(mf, origin, token) {
         )
       }
       await first.setViewportSize({ width: 420, height: 840 })
+      await first.getByRole('button', { name: 'Delete tracker Robotics Club' }).click()
+      await dialogue.getByLabel('Confirm tracker name').fill('wrong')
+      assert.equal(await btn(dialogue, 'Permanently delete').isDisabled(), true)
+      await dialogue.getByLabel('Confirm tracker name').fill('Robotics Club')
+      await click('Permanently delete', dialogue)
+      await see('No shared trackers yet', first)
+      await see(/unavailable/i, admin)
+      await admin.close()
+      console.log('Delete tracker, concurrent editing, access closure and owner permissions passed')
       await snap('developer', first, btn(first, 'Developer settings'))
       await click('Developer settings', first)
       await snap('kit', first, first.locator('a[download]'))
@@ -287,11 +448,12 @@ export async function test(mf, origin, token) {
     await g.locator('.afProjects button').first().click()
     await see('Start camera', g)
     await snap('scanner', g, btn(g, 'Start camera'))
+    await click('Reports')
+    await see('Kai')
     await g.getByLabel('QR credential').fill('MYCODE')
     await click('Submit', g)
     await see(/Kai · Present/, g)
-    await click('Reports')
-    await see('Kai')
+    await p.getByRole('row').filter({ hasText: 'Kai' }).getByText('Present', { exact: true }).waitFor()
     await snap('reports', p, btn(p, 'Export CSV'))
     const report = p.waitForEvent('download')
     await click('Export CSV')
