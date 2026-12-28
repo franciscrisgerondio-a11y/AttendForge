@@ -53,6 +53,8 @@ fs.writeFileSync(
 )
 fs.copyFileSync('hub/START-HERE.md', 'operator/START-HERE.md')
 fs.copyFileSync('hub/setup.mjs', 'operator/setup.mjs')
+for (const file of ['Update-Windows.cmd', 'update.mjs'])
+  fs.copyFileSync('hub/' + file, 'operator/' + file)
 fs.writeFileSync(
   'operator/Setup-Windows.cmd',
   '@echo off\r\ncd /d "%~dp0"\r\nnode setup.mjs\r\npause\r\n',
@@ -66,6 +68,6 @@ await build({
   platform: 'node',
   format: 'cjs',
 })
-fs.copyFileSync('AttendForge-1.0.0-Guide.html', dir + 'guide.html')
+fs.copyFileSync('AttendForge-1.1.0-Guide.html', dir + 'guide.html')
 process.chdir('operator')
 await (await import('../operator/kit.cjs')).default()
