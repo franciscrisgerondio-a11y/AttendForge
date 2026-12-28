@@ -4,7 +4,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { run, schema } from '../cloud/engine.js'
 import { tick, getValue, putValue } from '../cloud/operations.js'
 import { check, validate, normalized, id, digest } from '../src/model.js'
-import { checkTheme } from '../src/theme-engine.js'
+import { checkTheme, importDesign } from '../src/theme-engine.js'
 import { snapshot } from '../src/themes.js'
 
 const keys = createRemoteJWKSet(
@@ -276,8 +276,76 @@ export class Hub extends DurableObject {
       this.q('UPDATE devices SET seen=? WHERE device=?', Date.now(), u.device)
     return owner
   }
+  // Short-lived one-use tickets keep credentials out of WebSocket URLs and logs.
+  // An evicted ticket just triggers a fresh authenticated subscription.
+  watch(u) {
+    this.init()
+    return protect(() => {
+      check(!this.get('deleted') && this.get('owner'), 'Tracker unavailable.')
+      this.authorize(u)
+      check(!this.get('paused'), 'This tracker is unpublished.')
+      const now = Date.now()
+      this.tickets ??= new Map()
+      for (const [k, v] of this.tickets) if (v.until < now) this.tickets.delete(k)
+      check(this.tickets.size < 300, 'Too many connections. Retry later.')
+      const ticket = id()
+      this.tickets.set(ticket, { until: now + 30000, u })
+      return { data: { ticket, revision: this.get('revision') } }
+    })
+  }
+  fetch(req) {
+    const key = req.headers.get('X-Ticket')
+    const entry = this.tickets?.get(key)
+    this.tickets?.delete(key)
+    if (!entry || entry.until < Date.now() || this.get('paused') || this.get('deleted'))
+      return fail('Reconnect.')
+    try {
+      this.authorize(entry.u)
+    } catch {
+      return fail('Reconnect.')
+    }
+    const sockets = this.ctx.getWebSockets()
+    if (
+      sockets.length >= 250 ||
+      sockets.filter((s) => s.deserializeAttachment()?.uid === entry.u.uid).length >= 12
+    )
+      return fail('Connection limit.', 429)
+    const [client, server] = Object.values(new WebSocketPair())
+    this.ctx.acceptWebSocket(server)
+    server.serializeAttachment({ uid: entry.u.uid, until: entry.u.until })
+    server.send(this.get('revision') || 'ready')
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+      headers: { 'Sec-WebSocket-Protocol': 'af1' },
+    })
+  }
+  webSocketMessage(ws) {
+    ws.close(1008, 'Receive only')
+  }
+  webSocketError(ws) {
+    try {
+      ws.close(1011, 'Reconnect')
+    } catch {}
+  }
+  webSocketClose(ws) {
+    try {
+      ws.close(1000, 'Closed')
+    } catch {}
+  }
+  notify(reset = false, scan = false) {
+    const rev = reset ? null : (scan ? 'scan:' : '') + (this.get('revision') || 'ready')
+    if (reset) this.tickets?.clear()
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        if (reset || ws.deserializeAttachment()?.until <= Date.now()) ws.close(4001, 'Recheck access')
+        else ws.send(rev)
+      } catch {}
+    }
+  }
   execute(u, b) {
     this.init()
+    const before = this.get('revision')
     const q = this.q,
       one = this.one
     const result = protect(() =>
@@ -313,11 +381,13 @@ export class Hub extends DurableObject {
           return {
             data: {
               ...snapshot(p),
+              designVersion: this.get('designVersion') || 'initial',
               id: p.id,
               title: p.title,
               school: p.school,
               zone: p.zone,
               shared: p.shared,
+              ...(owner ? { groups: p.groups } : {}),
               ownerLabel: p.ownerLabel,
               type: p.type,
               privacy: p.privacy,
@@ -334,6 +404,26 @@ export class Hub extends DurableObject {
               paused: !!this.get('paused'),
             },
           }
+        }
+        if (a === 'design') {
+          check(owner, 'Owner access required.')
+          check(
+            b.version === (this.get('designVersion') || 'initial'),
+            'Design changed on another device. Reopen the editor.',
+          )
+          const design = importDesign(b.theme, p)
+          const updated = { ...p, ...design }
+          validate(updated)
+          check(
+            new TextEncoder().encode(JSON.stringify(updated)).length <= 1600000,
+            'Reduce your images.',
+          )
+          const version = id()
+          this.set('configuration', updated)
+          this.set('designVersion', version)
+          this.set('revision', id())
+          q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, 'design', 'Updated appearance')
+          return { data: { version } }
         }
         if (admin.includes(a)) {
           check(owner, 'Owner access required.')
@@ -356,8 +446,8 @@ export class Hub extends DurableObject {
           fresh(u)
           if (a === 'deleteTracker') {
             check(
-              this.get('paused') && b.confirm === p.title,
-              'Unpublish and confirm the tracker name first.',
+              (this.get('paused') || b.confirmId === p.id) && b.confirm === p.title,
+              'Select the tracker and confirm its name first.',
             )
             for (const { name } of q(
               "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
@@ -380,23 +470,35 @@ export class Hub extends DurableObject {
               this.set('transfer', null)
             }
           }
+          this.set('revision', id())
           q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, a, b.ref || '')
           return { data: { ok: true } }
         }
-        check(
-          !['restorePoint', 'activate', 'quickMigration'].includes(a),
-          'Unavailable in managed mode.',
-        )
+        check(!['restorePoint', 'activate'].includes(a), 'Unavailable in managed mode.')
         if (a === 'invite')
           check(
             one('SELECT count(*) n FROM invites WHERE expires>?', Date.now()).n < 40,
             'Too many active invitations. Cancel an invitation first.',
           )
         const data = run(q, p, u, b)
+        if (a === 'usage') data.current = { day: day(), reads: 0, writes: 0, requests: 0, ...total }
+        if (a === 'state') {
+          data.caps = caps
+          data.monitoring = !!this.env.MAINT_REFRESH
+          data.revision = this.get('revision')
+          data.designVersion = this.get('designVersion') || 'initial'
+        }
         if (a === 'remove') q('DELETE FROM devices WHERE uid=?', b.uid)
         return { data }
       }),
     )
+    if (result.data && (result.data.deleted || before !== this.get('revision')))
+      this.notify(
+        ['deleteTracker', 'pause', 'remove', 'revoke', 'roles', 'assign', 'takeOwnership'].includes(
+          b.action,
+        ),
+        b.action === 'scan',
+      )
     if (!result.data?.deleted) this.usage()
     return result
   }
@@ -404,6 +506,7 @@ export class Hub extends DurableObject {
     this.init()
     const p = this.get('configuration')
     if (!p || this.get('deleted')) return false
+    const before = this.get('revision')
     this.ctx.storage.transactionSync(() => {
       if (!this.get('paused')) tick(this.q, p, at)
       this.q('DELETE FROM invites WHERE expires<?', at)
@@ -419,6 +522,7 @@ export class Hub extends DurableObject {
       this.q('DELETE FROM monitor WHERE t<?', at - 30 * 86400000)
       this.usage()
     })
+    if (before !== this.get('revision')) this.notify()
     return this.members()
   }
 }
@@ -432,6 +536,24 @@ const fail = (error, status = 403) => reply({ error }, status)
 export default {
   async fetch(req, env) {
     const url = new URL(req.url)
+    if (
+      req.method === 'GET' &&
+      url.pathname === '/api' &&
+      req.headers.get('Upgrade')?.toLowerCase() === 'websocket'
+    ) {
+      const tid = url.searchParams.get('live')
+      const [protocol, ticket] = String(req.headers.get('Sec-WebSocket-Protocol')).split(/,\s*/)
+      if (
+        req.headers.get('Origin') !== url.origin ||
+        !uuid.test(tid) ||
+        protocol !== 'af1' ||
+        !uuid.test(ticket)
+      )
+        return fail('Invalid subscription.')
+      return hub(env, tid).fetch('https://internal/live', {
+        headers: { Upgrade: 'websocket', 'X-Ticket': ticket },
+      })
+    }
     if (url.pathname !== '/api') return new Response(null, { status: 404 })
     if (
       req.method !== 'POST' ||
@@ -470,6 +592,7 @@ export default {
         uid: p.sub,
         email: p.email.toLowerCase(),
         authTime: p.auth_time * 1000,
+        until: p.exp * 1000,
         fresh: now - p.auth_time <= 300,
       }
     } catch {
@@ -501,7 +624,8 @@ export default {
         return fail('Invalid JSON.', 400)
       }
       if (!input || typeof input !== 'object') return fail('Invalid request.', 400)
-      const { action, tid: key, device, label, ...body } = input
+      const { action, tid: key, device, label, scannedAt, ...body } = input
+      if (action === 'scan' && scannedAt !== undefined) body.device = scannedAt
       if (!uuid.test(device) || typeof action !== 'string') return fail('Invalid device or action.', 400)
       u.device = await digest(JSON.stringify([u.uid, device]))
       u.label = String(label || 'Web browser').slice(0, 60)
@@ -579,8 +703,13 @@ export default {
               : { items, allowed, full: access.full, used: access.used, limit: publicMode ? 3 : 5 },
         })
       }
-      if (!tid) return fail('Tracker unavailable.', 404)
-      if (action !== 'restorePart' && raw.length > 600000) return fail('Request too large.', 413)
+      if (!tid)
+        return action === 'watch'
+          ? reply({ error: 'Tracker unavailable.' })
+          : fail('Tracker unavailable.', 404)
+      if (action === 'watch') return reply(await hub(env, tid).watch(u))
+      if (!['restorePart', 'design', 'quickMigration'].includes(action) && raw.length > 600000)
+        return fail('Request too large.', 413)
       const result = await hub(env, tid).execute(u, { ...body, action })
       if (result.data && ['profile', 'accept'].includes(action)) result.data.slug = access.slug || ''
       if (result.data && ['accept', 'remove', 'takeOwnership'].includes(action))
