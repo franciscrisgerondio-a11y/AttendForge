@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Field, Toggle } from './ui.jsx'
 import { id } from './model.js'
-import QRCode from 'qrcode'
+import { renderCode } from './qr-render.js'
+import { codeDefaults, codeSettings } from './qr-style.js'
 import { unitPaths, expandUnit } from './policy.js'
 
 export function Week({ days, set }) {
@@ -242,9 +243,13 @@ export function Badge({ p, record }) {
       style={{
         '--accent': 'var(--pick-pass-accent,' + p.brand + ')',
         textAlign: c.align,
-        background: 'var(--pick-pass)',
-        color: 'var(--pick-pass-title)',
-        borderColor: 'var(--pick-pass-border)',
+        background:
+          c.frame === 'Soft'
+            ? 'var(--pick-pass, color-mix(in srgb, var(--accent) 6%, white))'
+            : 'var(--pick-pass, #fff)',
+        color: 'var(--pick-pass-title, #152240)',
+        borderColor: 'var(--pick-pass-border, #d5dce6)',
+        borderTopColor: c.frame === 'Accent' ? 'var(--accent)' : 'var(--pick-pass-border, #d5dce6)',
       }}
     >
       {header}
@@ -255,23 +260,72 @@ export function Badge({ p, record }) {
     </div>
   )
 }
-export function CardDesigner({ p, set }) {
-  const [url, U] = useState('')
-  useEffect(() => {
-    QRCode.toDataURL('AF1-00000000-0000-0000-0000-000000000000', { width: 280, margin: 4 }).then(U)
-  }, [])
-  const c = p.card,
+export function CardDesigner({ p, set, expanded = false }) {
+  const c = { ...codeDefaults, ...p.card },
     upd = (o) => set({ card: { ...c, ...o } })
+  const url = React.useMemo(
+    () => renderCode('AF1-00000000-0000-0000-0000-000000000000', p.card),
+    [p.card],
+  )
   const opts = (label, key, options) => (
     <Field label={label} options={options} value={c[key]} onChange={(v) => upd({ [key]: v })} />
   )
   return (
-    <details className="cardDesigner">
+    <details className="cardDesigner qrDesigner" open={expanded || undefined}>
       <summary>Design QR identification cards</summary>
       <div className="stack">
-        <div className="cardview" style={(p.appearance?.screens?.Students || p.appearance?.base)?.vars}>
-          <Badge p={p} record={{ id: 'S-101', name: 'Mia Santos', g: p.groups[0], url }} />
+        {!expanded && (
+          <div
+            className="cardview"
+            style={(p.appearance?.screens?.Students || p.appearance?.base)?.vars}
+          >
+            <Badge p={p} record={{ id: 'S-101', name: 'Mia Santos', g: p.groups[0], url }} />
+          </div>
+        )}
+        <h3>QR appearance</h3>
+        <div className="codePresets">
+          {[
+            ['Classic', '#111827', '#111827', '#ffffff', 'Square'],
+            ['Lagoon', '#004942', '#003553', '#eefdf9', 'Rounded'],
+            ['Iris', '#462274', '#172353', '#fcf7ff', 'Dots'],
+            ['Rust', '#802a11', '#482219', '#fff8ee', 'Rounded'],
+          ].map(([label, ink, eyes, paperColor, pattern]) => (
+            <button
+              key={label}
+              onClick={() => upd({ ink, eyes, paperColor, pattern })}
+              aria-pressed={
+                ink === c.ink && eyes === c.eyes && paperColor === c.paperColor && pattern === c.pattern
+              }
+            >
+              <i style={{ background: ink, borderColor: paperColor }} />
+              {label}
+            </button>
+          ))}
         </div>
+        {opts('QR pattern', 'pattern', ['Square', 'Rounded', 'Dots'])}
+        <div className="codeColors">
+          {[
+            ['ink', 'Ink'],
+            ['eyes', 'Corners'],
+            ['paperColor', 'Background'],
+          ].map(([k, name]) => (
+            <label key={k}>
+              {name}
+              <input
+                aria-label={'QR ' + name}
+                type="color"
+                value={c[k]}
+                onChange={(e) => upd({ [k]: e.target.value })}
+              />
+              <small>{c[k]}</small>
+            </label>
+          ))}
+        </div>
+        <small>
+          Contrast {codeSettings(c)?.contrast.toFixed(1)}:1 · Keep the light margin clear. Styling does
+          not replace issued codes.
+        </small>
+        <h3>Printed card</h3>
         <Field
           label="Orientation"
           options={['Portrait', 'Landscape']}
