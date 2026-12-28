@@ -1,4 +1,4 @@
-# AttendForge 0.9.0 release verification
+# AttendForge 1.0.0 release verification
 
 ## Quick Attendance
 
