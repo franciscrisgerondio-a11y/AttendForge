@@ -1,5 +1,5 @@
 import { chromium, webkit, firefox } from '@playwright/test'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 export async function test(mf, origin, token) {
@@ -62,7 +62,7 @@ export async function test(mf, origin, token) {
       return res.end(
         'const u=' +
           JSON.stringify(creds) +
-          '[Number(localStorage.actor||0)];u.getIdToken=async()=>u.token;window.afHosted={auth:{currentUser:u},ready:async()=>{},login:async()=>u,logout:async()=>{window.afHosted.auth.currentUser=null}}',
+          '[Number(localStorage.actor||0)];u.getIdToken=async()=>u.token;window.afHosted={auth:{currentUser:localStorage.startSignedOut?null:u},ready:async()=>{},login:async()=>{window.afHosted.auth.currentUser=u;return u},logout:async()=>{window.afHosted.auth.currentUser=null}}',
       )
     res.end(readFileSync(dir + path))
   })
@@ -70,7 +70,10 @@ export async function test(mf, origin, token) {
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const errors = []
   const make = async (actor) => {
-    const ctx = await browser.newContext({ viewport: { width: actor ? 360 : 1280, height: 850 } })
+    const ctx = await browser.newContext({
+      viewport: { width: actor ? 360 : 1280, height: 850 },
+      timezoneId: 'Asia/Manila',
+    })
     await ctx.addInitScript((i) => (localStorage.actor = i), actor)
     const p = await ctx.newPage()
     p.setDefaultTimeout(16000)
@@ -87,7 +90,7 @@ export async function test(mf, origin, token) {
   try {
     if (process.env.AF_TEST_TRANSFER) {
       const other = await make(0)
-      await other.goto(url)
+      await other.goto(url + '#local')
       await other.getByRole('button', { name: /^Restore backup/ }).click()
       await other.locator('dialog input[type=file]').setInputFiles(process.env.AF_TEST_TRANSFER)
       await other.getByLabel('Password', { exact: true }).fill('test fixture only')
@@ -106,7 +109,137 @@ export async function test(mf, origin, token) {
         'APK asset backup restored on separate origin, published and historical scan visible in reports.',
       )
     }
-    await p.goto(url)
+    const folder = process.env.AF_GUIDE
+    const snap = async (label, page, el) => {
+      if (!folder) return
+      mkdirSync(folder, { recursive: true })
+      await el.first().evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await page.waitForTimeout(350)
+      const box = await el.first().boundingBox()
+      assert.ok(box, label)
+      const viewport = page.viewportSize()
+      await page.screenshot({ path: folder + '/' + label + '.png' })
+      writeFileSync(
+        folder + '/' + label + '.json',
+        JSON.stringify({ ...box, w: viewport.width, h: viewport.height }),
+      )
+    }
+    const btn = (page, name) => page.getByRole('button', { name, exact: true }).first()
+    if (process.env.PUBLIC10) {
+      const first = await make(0)
+      await first.addInitScript(() => (localStorage.startSignedOut = '1'))
+      const downloads = []
+      first.on('download', (d) => downloads.push(d.suggestedFilename()))
+      await first.goto(url)
+      for (const width of [320, 390, 768, 1280]) {
+        await first.setViewportSize({ width, height: 820 })
+        await btn(first, 'Continue with Google').waitFor()
+        assert.ok(
+          await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          'signed out ' + width,
+        )
+      }
+      await first.setViewportSize({ width: 420, height: 840 })
+      await snap('login', first, btn(first, 'Continue with Google'))
+      await click('Continue with Google', first)
+      await see('No shared trackers yet', first)
+      await snap('create', first, btn(first, 'Create tracker'))
+      await click('Create tracker', first)
+      await first.getByLabel('Tracker name', { exact: true }).fill('Robotics Club')
+      await first.getByLabel('Custom address (optional)').fill('robotics-club')
+      await snap('name', first, first.getByLabel('Custom address (optional)'))
+      await first.getByText('Customize staff roles').first().click()
+      await first.getByLabel('Role name', { exact: true }).fill('Coordinator')
+      await snap('roles', first, first.getByLabel('Role name', { exact: true }))
+      await first.getByText('Customize staff roles').first().click()
+      await snap('style', first, btn(first, 'Brand & layout'))
+      await click('Brand & layout', first)
+      await see('Design Studio', first)
+      await snap('design', first, btn(first, 'Apply design'))
+      await click('Apply design', first)
+      assert.equal(await first.getByLabel('Custom address (optional)').inputValue(), 'robotics-club')
+      await snap('publish', first, btn(first, 'Publish & share'))
+      await click('Publish & share', first)
+      await see('Device access', first)
+      assert.equal(
+        await first.getByLabel('Shared tracker address').inputValue(),
+        url + '#t=robotics-club',
+      )
+      await snap('link', first, btn(first, 'Copy link'))
+      await snap('usage', first, first.locator('progress').first())
+      await click('Open tracker', first)
+      await click('Students', first)
+      await snap('roster', first, first.getByText('Import CSV', { exact: true }))
+      await first
+        .locator('input[accept=".csv"]')
+        .first()
+        .setInputFiles({
+          name: 'names.csv',
+          mimeType: 'text/csv',
+          buffer: Buffer.from('Name\nMia Santos\nAlex Reyes'),
+        })
+      const form = first.locator('dialog')
+      await snap('confirm', first, btn(form, 'Save'))
+      await click('Save', form)
+      await form.waitFor({ state: 'detached' })
+      await see('Mia Santos', first)
+      await snap('cards', first, btn(first, 'Print cards'))
+      await click('Print cards', first)
+      await btn(first, 'Print / PDF').waitFor()
+      await snap('print', first, btn(first, 'Print / PDF'))
+      await click('Close', form)
+      await click('My trackers', first)
+      await see('Robotics Club', first)
+      await click('Owned', first)
+      const find = first.getByLabel('Find tracker')
+      await find.fill('robotics')
+      await snap('dashboard', first, first.locator('.afProjects button'))
+      await click('Joined', first)
+      await see('No matches', first)
+      await click('All', first)
+      await find.fill('')
+      for (const width of [320, 375, 768, 1280]) {
+        await first.setViewportSize({ width, height: 820 })
+        assert.ok(
+          await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          'dashboard ' + width,
+        )
+      }
+      await first.setViewportSize({ width: 420, height: 840 })
+      await snap('developer', first, btn(first, 'Developer settings'))
+      await click('Developer settings', first)
+      await snap('kit', first, first.locator('a[download]'))
+      await snap('advanced', first, btn(first, 'Advanced builder'))
+      await click('Close', first)
+      await snap('install', first, first.getByText('Install app', { exact: true }))
+      await click('Sign out', first)
+      await btn(first, 'Continue with Google').waitFor()
+      assert.deepEqual(downloads, [])
+      if (folder) {
+        await click('Developer settings', first)
+        await click('Advanced builder', first)
+        await first.getByLabel('Tracker name', { exact: true }).fill('Club attendance')
+        await first.getByLabel('Google account', { exact: true }).fill('owner@example.org')
+        await snap('owner', first, first.getByLabel('Google account', { exact: true }))
+        await click('Maintenance', first)
+        const maintenance = first.getByText('Schedule maintenance on Workers Free', { exact: true })
+        await maintenance.click()
+        await snap('maintenance', first, maintenance)
+        await click('Export', first)
+        await snap('generate', first, btn(first, 'Generate tracker ZIP'))
+        const downloaded = first.waitForEvent('download')
+        await click('Generate tracker ZIP', first)
+        await (await downloaded).saveAs(folder + '/tracker.zip')
+      }
+      await first.close()
+      console.log(
+        name,
+        'Signup, browser-only publishing, editable roles, brand editor, alias, filtering, dashboard widths and sign-out passed',
+      )
+    }
+    await p.setViewportSize({ width: 420, height: 840 })
+    await p.goto(url + '#local')
+    await snap('local', p, p.getByText('Import participants').first())
     await p
       .locator('input[accept*="csv"]')
       .first()
@@ -116,9 +249,11 @@ export async function test(mf, origin, token) {
         buffer: Buffer.from('ID,Name,Code\n15,Kai,MYCODE\n16,Lia,OTHER'),
       })
     await p.getByLabel('Existing QR value').selectOption('Code')
+    await snap('import', p, btn(p, 'Import 2 valid rows'))
     await click('Import 2 valid rows')
     await see('Kai')
     await click('Settings')
+    await snap('localpublish', p, btn(p, 'Publish & share'))
     await click('Publish & share')
     await click('Publish & share', p.locator('dialog'))
     await see('Device access')
@@ -126,40 +261,58 @@ export async function test(mf, origin, token) {
     assert.ok(tracker.startsWith(url + '#t='))
     await click('Open tracker')
     await click('Team')
+    await snap('team', p, btn(p, 'Invite staff'))
     await click('Invite staff')
     const modal = p.locator('dialog')
     await modal.getByLabel('Recipient Google email').fill('guest@example.org')
     await modal.locator('select').first().selectOption({ label: 'Scanner' })
     await modal.getByText('Everyone', { exact: true }).last().click()
+    await snap('invite', p, btn(p, 'Generate invitation'))
     await click('Generate invitation')
     const invite = await modal
       .getByLabel('Invitation link', { exact: true })
       .inputValue()
       .catch(() => modal.locator('input[readonly]').inputValue())
     assert.ok(invite.startsWith(tracker + '&invite='))
+    await snap('joinqr', p, modal.locator('img.joinCode'))
     await click('Close', modal)
     await g.goto(invite)
     await see('Start camera', g)
     assert.equal(await g.getByText('Team', { exact: true }).count(), 0)
+    await click('My trackers', g)
+    await click('Joined', g)
+    await g.locator('.afProjects button').first().waitFor()
+    assert.equal(await g.locator('.afProjects button').count(), 1)
+    await snap('joined', g, g.locator('.afProjects button').first())
+    await g.locator('.afProjects button').first().click()
+    await see('Start camera', g)
+    await snap('scanner', g, btn(g, 'Start camera'))
     await g.getByLabel('QR credential').fill('MYCODE')
     await click('Submit', g)
     await see(/Kai · Present/, g)
     await click('Reports')
     await see('Kai')
+    await snap('reports', p, btn(p, 'Export CSV'))
+    const report = p.waitForEvent('download')
+    await click('Export CSV')
+    assert.match(readFileSync(await (await report).path(), 'utf8'), /Kai/)
     await g.evaluate(() => navigator.serviceWorker.ready.then(() => true))
     await g.waitForFunction(() => !!navigator.serviceWorker.controller)
     g.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('sample-password-99') : d.accept()))
     const ready = g.waitForEvent('dialog', (d) => d.type() === 'alert')
+    await snap('prepare', g, btn(g, 'Prepare offline session'))
     await click('Prepare offline session', g)
     await ready
     await g.waitForFunction(() => !document.querySelector('button[disabled].primary'))
     await g.context().setOffline(true)
     await g.reload()
     await g.getByLabel('Offline passphrase').fill('sample-password-99')
+    await snap('unlock', g, btn(g, 'Unlock'))
     await click('Unlock', g)
     await g.getByLabel('QR credential').fill('OTHER')
     await click('Submit', g)
     await see(/1 pending/, g)
+    await snap('sync', g, btn(g, 'Sync now'))
     await g.context().setOffline(false)
     await g
       .getByText(/All scans synchronized/)
@@ -168,6 +321,7 @@ export async function test(mf, origin, token) {
     await click('Share & manage')
     await see('guest@example.org')
     p.once('dialog', (d) => d.accept())
+    await snap('revoke', p, btn(p, 'Revoke'))
     await click('Revoke')
     await see(/Revoked/)
     await g.goto(tracker)
