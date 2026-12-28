@@ -1,3 +1,4 @@
+import { ConfirmRemoval } from './remove.jsx'
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import {
   ScanLine,
@@ -20,7 +21,7 @@ import {
   Printer,
   Trash2,
 } from 'lucide-react'
-import QRCode from 'qrcode'
+import { renderCode } from './qr-render.js'
 import JSZip from 'jszip'
 import { id, initial, check } from './model.js'
 import { Field, Toggle, Modal, Mark, save } from './ui.jsx'
@@ -38,14 +39,14 @@ import {
   columns,
   policies,
 } from './quick-data.js'
-import { read, write, unlock, recent, blank, fromBackup } from './quick-store.js'
+import { removeLocal, read, write, unlock, recent, blank, fromBackup } from './quick-store.js'
 import { Badge } from './design.jsx'
 import { presets, snapshot } from './themes.js'
 import { compile, applyPreset } from './theme-engine.js'
 import { useAppearance } from './appearance.js'
 import { brandStyle, screenProject } from './tracker.jsx'
 const label = (p) => p.name || p.id
-const png = (p) => QRCode.toDataURL(p.qr, { width: 640, margin: 4, errorCorrectionLevel: 'M' })
+const png = async (p, card) => renderCode(p.qr, card)
 const sendCSV = (name, data) => save(name + '.csv', data, 'text/csv;charset=utf-8')
 function UploadFile({ children, accept, onFile }) {
   return (
@@ -127,7 +128,13 @@ function Passes({ people, project, run }) {
       const out = []
       for (const person of people) {
         if (!live) return
-        out.push({ ...person, url: await png(person), name: label(person), g: person.group })
+        if (out.length && out.length % 16 === 0) await new Promise((ok) => setTimeout(ok, 0))
+        out.push({
+          ...person,
+          url: await png(person, project.card),
+          name: label(person),
+          g: person.group,
+        })
       }
       if (live) set(out)
     })
@@ -137,7 +144,11 @@ function Passes({ people, project, run }) {
   }, [])
   async function download() {
     if (codes.length === 1)
-      return save('Participant-QR.png', await (await fetch(codes[0].url)).blob(), 'image/png')
+      return save(
+        'Participant-QR.png',
+        Uint8Array.from(atob(codes[0].url.split(',')[1]), (c) => c.charCodeAt(0)),
+        'image/png',
+      )
     const zip = new JSZip()
     codes.forEach((p, i) =>
       zip.file(i + 1 + '-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_') + '.png', p.url.split(',')[1], {
@@ -388,7 +399,7 @@ const tabs = [
   ['Records', ClipboardList, 'Reports'],
   ['Settings', Settings, 'Settings'],
 ]
-function SettingsPanel({ doc, change, design, backup, download, cloud, lock, restore, locked }) {
+function SettingsPanel({ remove, doc, change, design, backup, download, cloud, lock, restore, locked }) {
   const [o, set] = useState(doc.options)
   const field = (k, label, options, rest) => (
     <Field
@@ -530,12 +541,19 @@ function SettingsPanel({ doc, change, design, backup, download, cloud, lock, res
           <Trash2 />
           Clear records
         </button>
+        {remove && (
+          <button className="danger" onClick={remove}>
+            <Trash2 />
+            Delete tracker
+          </button>
+        )}
       </div>
     </div>
   )
 }
 
 export function QuickBoard({
+  remove,
   doc,
   change,
   run,
@@ -877,6 +895,7 @@ export function QuickBoard({
         {tab === 2 && <Records doc={doc} run={act} change={mutate} />}
         {tab === 3 && (
           <SettingsPanel
+            remove={remove ? () => open({ type: 'Delete tracker' }) : null}
             {...{ doc, change: mutate, design, backup, download, cloud, lock, restore, locked }}
           />
         )}
@@ -884,6 +903,9 @@ export function QuickBoard({
       {modal && (
         <Modal title={modal.type} close={close} wide={modal.type === 'QR cards'}>
           {warn && notification}
+          {modal.type === 'Delete tracker' && (
+            <ConfirmRemoval title={doc.options.title} local remove={remove} cancel={close} />
+          )}
           {modal.type === 'Unknown QR code' && (
             <div className="stack">
               <p>This code is not in your list. Save this scan with a name or an anonymous ID?</p>
@@ -1095,6 +1117,15 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
       {doc ? (
         <QuickBoard
           key={doc.uid}
+          remove={
+            !seed
+              ? async () => {
+                  check(!pending.current, 'Finish saving first.')
+                  await removeLocal(doc)
+                  home()
+                }
+              : null
+          }
           {...{ doc, change, run, opening, lock, restore }}
           clearOpening={() => show(null)}
           locked={!!pass}
