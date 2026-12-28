@@ -1,4 +1,4 @@
-import { get, set, update, createStore, entries } from 'idb-keyval'
+import { get, set, del, update, createStore, entries } from 'idb-keyval'
 import { check, id, initial } from './model.js'
 import { seal, unseal } from './scanner.jsx'
 import { applyPreset, checkTheme } from './theme-engine.js'
@@ -60,7 +60,7 @@ export async function write(doc, pass = '', standalone = false) {
     'tracker',
     (box) => {
       check(
-        (box?.current?.rev || 0) === doc.rev,
+        !box?.removed && (box?.current?.rev || 0) === doc.rev,
         'This tracker changed in another tab. Reopen it before saving.',
       )
       const previous =
@@ -99,4 +99,16 @@ export async function fromBackup(file, pass) {
   const raw = JSON.parse(await file.text())
   const doc = verify(raw.encrypted ? await unseal(pass, raw.encrypted) : raw)
   return { ...doc, uid: id(), rev: 0 }
+}
+
+export async function removeLocal(doc) {
+  await update(
+    'tracker',
+    (box) => {
+      check(box?.current?.rev === doc.rev, 'This tracker changed in another tab. Reopen it first.')
+      return { removed: true }
+    },
+    store(doc.uid),
+  )
+  await del(prefix + doc.uid)
 }
