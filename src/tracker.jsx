@@ -1,3 +1,4 @@
+import { useUpdates } from './updates.js'
 import { JoinCode } from './join-code.jsx'
 import { useAppearance } from './appearance.js'
 import { flushSync } from 'react-dom'
@@ -35,7 +36,8 @@ import {
   ChevronDown,
   UserRoundPlus,
 } from 'lucide-react'
-import QRCode from 'qrcode'
+import { renderCode } from './qr-render.js'
+import JSZip from 'jszip'
 import Papa from 'papaparse'
 import { id, summary, clock, check, available, sections, csvSafe, minutes, validRoles } from './model.js'
 import { Field, Navigation, Modal, Roles, Toggle, save, icons } from './ui.jsx'
@@ -343,7 +345,17 @@ function Analytics({ rows, p, role }) {
     </div>
   )
 }
-export function Tracker({ p, api, logout, offline, preview = false, request, onNavigate }) {
+export function Tracker({
+  p,
+  api,
+  logout,
+  profileChanged,
+  blocked,
+  offline,
+  preview = false,
+  request,
+  onNavigate,
+}) {
   const [state, S] = useState(null),
     [page, P] = useState(''),
     [msg, M] = useState(''),
@@ -434,13 +446,101 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
           o.onended = () => ctx.close()
         } catch {}
       if (after) await after(r)
+      if (action === 'roles') dirty.current = false
       if (action !== 'scan') reload()
     })
+  const loading = useRef(false)
+  const dirty = useRef(false)
+  const updated = useUpdates(
+    !!p.hosted && !local && !preview,
+    api,
+    p.id,
+    state?.revision,
+    () => {
+      if (lock.current || loading.current) return false
+      reload()
+    },
+    (msg) => {
+      S(null)
+      A([])
+      D(null)
+      M(msg)
+      blocked?.(msg)
+    },
+    page,
+  )
+  // Single-tracker exports use their existing authenticated endpoint.
+  useEffect(() => {
+    if (p.hosted || preview || local || !state?.role) return
+    let alive = true,
+      reading = false
+    async function checkVersion() {
+      if (document.hidden || !navigator.onLine || lock.current || loading.current || reading) return
+      reading = true
+      try {
+        const current = await api({ action: 'revision' })
+        if (alive && current.revision !== state.revision && !lock.current) reload()
+      } catch (e) {
+        if (alive && e.rejected) reload()
+      } finally {
+        reading = false
+      }
+    }
+    const timer = setInterval(checkVersion, 30000)
+    window.addEventListener('online', checkVersion)
+    document.addEventListener('visibilitychange', checkVersion)
+    return () => {
+      alive = false
+      clearInterval(timer)
+      window.removeEventListener('online', checkVersion)
+      document.removeEventListener('visibilitychange', checkVersion)
+    }
+  }, [api, p.hosted, local, preview, state?.revision, state?.role?.id])
+  const currentState = useRef()
+  currentState.current = { modal, form, cards }
   useEffect(() => {
     let alive = true
+    loading.current = true
     api({ action: 'state' })
       .then((s) => {
         if (!alive) return
+        loading.current = false
+        if (p.hosted && (s.designVersion !== p.designVersion || (s.role?.id === 'owner') !== p.owner))
+          profileChanged?.()
+        const open = currentState.current
+        if (
+          state &&
+          (JSON.stringify(state.role) !== JSON.stringify(s.role) ||
+            JSON.stringify(state.groups) !== JSON.stringify(s.groups))
+        ) {
+          D(null)
+          Q('')
+          Z('')
+          F({})
+          C([])
+          A([])
+          dirty.current = false
+        } else if (
+          open.modal === 'QR cards' &&
+          (s.designVersion !== state?.designVersion ||
+            open.cards.some(
+              (c) =>
+                !s.students?.some(
+                  (x) => x.id === c.id && x.qr === c.qr && x.active && x.name === c.name && x.g === c.g,
+                ),
+            ))
+        ) {
+          D(null)
+          C([])
+          M('Cards changed. Reopen them to print the current codes.')
+        } else if (
+          open.modal === 'Edit student' &&
+          JSON.stringify(state?.students?.find((x) => x.id === open.form.id)) !==
+            JSON.stringify(s.students?.find((x) => x.id === open.form.id))
+        ) {
+          D(null)
+          M('Another user updated this student. Reopen the record to review the changes.')
+        }
         S(s)
         if (s.locked) return
         const nav = available(s.role)
@@ -450,10 +550,23 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
             ? v
             : s.sessions?.find((x) => !x.closed)?.id || '',
         )
-        V(s.roles)
+        if (!dirty.current) V(s.roles)
       })
       .catch((e) => {
         if (alive) {
+          loading.current = false
+          if (
+            p.hosted &&
+            state &&
+            !e.rejected &&
+            !/unavailable|sign in again|revoked/i.test(e.message)
+          ) {
+            M('Could not sync. Reconnect or use Refresh data.')
+            return
+          }
+          D(null)
+          C([])
+          F({})
           S(null)
           A([])
           M(e.message)
@@ -465,7 +578,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
   }, [rev, api])
   useEffect(() => {
     let alive = true
-    A([])
+    if (!state?.role || !can('records')) A([])
     if ((page === 'Overview' || page === 'Reports') && from && to && can('records'))
       allRows(api, { action: 'report', from, to })
         .then((r) => {
@@ -477,28 +590,26 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
     return () => {
       alive = false
     }
-  }, [page, from, to, rev, api, state?.role?.id])
+  }, [page, from, to, rev, api, state?.role?.id, can('records'), JSON.stringify(state?.groups)])
+  useEffect(() => {
+    A([])
+  }, [page, from, to])
   useEffect(() => {
     if (!preview || !state?.role || !request?.view) return
     const list = available(state.role)
     if (list.includes(request.view) && request.view !== page) change(request.view)
   }, [request?.view, request?.serial, state?.role?.id, api])
   useEffect(() => {
-    if (!p.hosted || local || modal || !['Overview', 'Reports', 'Scanner'].includes(page)) return
-    function sync() {
-      if (!document.hidden && navigator.onLine && !lock.current) reload()
-    }
-    window.addEventListener('online', sync)
-    document.addEventListener('visibilitychange', sync)
-    const timer = setInterval(() => {
-      if (page !== 'Scanner') sync()
-    }, 60000)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('online', sync)
-      document.removeEventListener('visibilitychange', sync)
-    }
-  }, [page, p.hosted, modal, local])
+    if (!p.hosted || preview || local) return
+    const next = setInterval(() => {
+      const date = clock(p.zone).date
+      if (date !== today && !document.hidden && !lock.current) {
+        if (to === today) T(date)
+        reload()
+      }
+    }, 30000)
+    return () => clearInterval(next)
+  }, [today, to, p.zone, p.hosted, preview, local])
   if (!state?.role)
     return (
       <Entry p={originalProject} screen={msg ? 'Error' : state ? 'Activation' : 'Loading'}>
@@ -595,14 +706,12 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
   const printCards = (list) =>
     task(async () => {
       check(list.length, 'No active students selected.')
-      C(
-        await Promise.all(
-          list.map(async (x) => ({
-            ...x,
-            url: await QRCode.toDataURL(x.qr, { width: 240, margin: 4, errorCorrectionLevel: 'M' }),
-          })),
-        ),
-      )
+      const out = []
+      for (const x of list) {
+        if (out.length && out.length % 16 === 0) await new Promise((ok) => setTimeout(ok, 0))
+        out.push({ ...x, url: renderCode(x.qr, p.card, list.length === 1 ? 640 : 420) })
+      }
+      C(out)
       D('QR cards')
     })
   const invite = (role) => ({ role: role || state.roles.find((r) => r.enabled)?.id, groups: [] })
@@ -627,7 +736,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
     Students: () => (
       <div className="card stack">
         <div className="row wrap">
-          {p.shared && owner && !preview && (
+          {p.shared && !students.length && !sessions.length && owner && !preview && (
             <label className="btn">
               Import Quick backup
               <input
@@ -656,7 +765,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
                       rows: d.records.map(({ id, at, action, status }) => ({ id, at, action, status })),
                     }
                     check(
-                      JSON.stringify(data).length <= 600000,
+                      JSON.stringify(data).length <= (p.hosted ? 3400000 : 600000),
                       'Backup too large for one transaction. Keep your original and import a smaller roster.',
                     )
                     if (
@@ -760,6 +869,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
         </div>
         {search}
         <Table
+          key={q}
           headers={[
             'ID',
             'Name',
@@ -1081,8 +1191,9 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
           </div>
         )}
         <small>
-          Use Monitor-Windows.cmd in your deployed folder to set up independent outage and recovery
-          emails. These run separately from the Worker.
+          {p.hosted
+            ? 'Scheduled checks run on the shared service. Contact the site operator if checks stop.'
+            : 'Use Monitor-Windows.cmd in your deployed folder to set up independent outage and recovery emails.'}
         </small>
         {['Hosting', 'Google configuration', 'Google token exchange', 'Alert sent'].map((k) => {
           const item = state.health.find((x) => x.kind === k)
@@ -1098,9 +1209,13 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
           that the encrypted file was saved.
         </small>
         <p>
-          {p.maintenance
-            ? 'Hosting every 15 minutes · Google token check every ' + p.interval + ' days'
-            : 'Identity monitoring disabled'}
+          {p.hosted
+            ? state.monitoring
+              ? 'Google identity check configured · every 30 days'
+              : 'Optional Google identity check not configured'
+            : p.maintenance
+              ? 'Hosting every 15 minutes · Google token check every ' + p.interval + ' days'
+              : 'Identity monitoring disabled'}
         </p>
         {!state.health.length && (
           <p>No checks recorded yet. Confirm the Worker schedule after deployment.</p>
@@ -1116,7 +1231,14 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
         <Year state={state} send={send} />
         <h3>Staff roles</h3>
         <p>Saving roles revokes pending invitations and ownership offers. Check assignments first.</p>
-        <Roles p={{ ...p, roles }} live set={(o) => V(o.roles)} />
+        <Roles
+          p={{ ...p, roles }}
+          live
+          set={(o) => {
+            dirty.current = true
+            V(o.roles)
+          }}
+        />
         <button
           className="primary"
           onClick={() => {
@@ -1233,6 +1355,11 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
               {role.name} · {state.email}
             </small>
             <h1>{page || 'No pages assigned'}</h1>
+            {p.hosted && (
+              <small className="syncStatus noprint" data-live={updated === 'Live'} role="status">
+                {updated}
+              </small>
+            )}
           </div>
           <button aria-label="Refresh data" disabled={busy} onClick={reload}>
             <RotateCw />
@@ -1275,7 +1402,14 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
         {content[page]?.()}
       </main>
       {modal && (
-        <Modal wide={modal === 'QR cards'} title={modal} close={() => D(null)}>
+        <Modal
+          wide={modal === 'QR cards'}
+          title={modal}
+          close={() => {
+            D(null)
+            C([])
+          }}
+        >
           <div className="stack">
             {msg && (
               <p className="note" role="alert">
@@ -1292,6 +1426,30 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
                   >
                     Print / PDF
                   </button>
+                  {cards.length > 1 && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        task(async () => {
+                          const zip = new JSZip()
+                          cards.forEach((x, i) =>
+                            zip.file(
+                              i + 1 + '-' + x.id.replace(/[^a-z0-9_-]/gi, '_') + '.png',
+                              x.url.split(',')[1],
+                              { base64: true },
+                            ),
+                          )
+                          await save(
+                            'QR-cards.zip',
+                            await zip.generateAsync({ type: 'blob' }),
+                            'application/zip',
+                          )
+                        })
+                      }
+                    >
+                      Download ZIP
+                    </button>
+                  )}
                   {cards.length === 1 && (
                     <>
                       <button
@@ -1329,7 +1487,7 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
               </>
             ) : modal === 'Invitation link' ? (
               <>
-                {p.hosted && <JoinCode value={form.link} />}
+                {p.hosted && <JoinCode card={p.card} value={form.link} />}
                 <p>Share privately with the recipient. Expires in 48 hours.</p>
                 <input
                   aria-label="Invitation link"
@@ -1352,7 +1510,12 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
               <>
                 {['Add student', 'Edit student'].includes(modal) && (
                   <>
-                    {modal === 'Add student' && f('id', 'Student ID')}
+                    {modal === 'Add student' && (
+                      <>
+                        <small>Enter a name or ID. Blank IDs are generated automatically.</small>
+                        {f('id', 'Student ID')}
+                      </>
+                    )}
                     {f('name', 'Student name')}
                     {f('g', 'Group', gopt)}
                     {(modal === 'Add student' || can('attributes')) &&
@@ -1441,7 +1604,15 @@ export function Tracker({ p, api, logout, offline, preview = false, request, onN
                   onClick={() => {
                     switch (modal) {
                       case 'Add student':
-                        send('import', { rows: [form] })
+                        send('import', {
+                          rows: [
+                            {
+                              ...form,
+                              id: form.id?.trim() || id().slice(0, 12),
+                              name: form.name?.trim() || form.id?.trim(),
+                            },
+                          ],
+                        })
                         break
                       case 'Import students':
                         task(async () => {
