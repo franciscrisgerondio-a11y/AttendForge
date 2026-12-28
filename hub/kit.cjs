@@ -27,6 +27,8 @@ module.exports = async function () {
   for (const name of [
     'worker.mjs',
     'setup.mjs',
+    'Update-Windows.cmd',
+    'update.mjs',
     'kit.cjs',
     'Setup-Windows.cmd',
     'START-HERE.md',
