@@ -1,3 +1,4 @@
+import { ConfirmRemoval } from './remove.jsx'
 import React, { useState, useEffect, useMemo } from 'react'
 import { Cloud, ArrowLeft, Copy, Share2, LogOut, RefreshCw, Smartphone } from 'lucide-react'
 import { JoinCode } from './join-code.jsx'
@@ -24,7 +25,13 @@ async function request(user, tid, body) {
   const r = await fetch('/api', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-    body: JSON.stringify({ ...body, tid, device, label }),
+    body: JSON.stringify({
+      ...body,
+      tid,
+      device,
+      label,
+      scannedAt: body.action === 'scan' ? body.device : undefined,
+    }),
     signal: AbortSignal.timeout(30000),
   })
   const result = await r.json().catch(() => {
@@ -131,12 +138,11 @@ export function Publish({ project, doc, address, setAddress }) {
     </div>
   )
 }
-function Manage({ p, api, done }) {
+function Manage({ p, api, done, editDesign, remove }) {
   const [data, D] = useState(null),
     [msg, M] = useState(''),
     [busy, B] = useState(false),
-    [deleting, X] = useState(false),
-    [title, T] = useState('')
+    [deleting, X] = useState(false)
   const url = link(p.slug || p.id)
   async function go(fn) {
     B(true)
@@ -152,14 +158,11 @@ function Manage({ p, api, done }) {
   const refresh = async () => D(await api({ action: 'dashboard' }))
   useEffect(() => {
     if (p.owner) go(refresh)
-  }, [])
+    else D(null)
+  }, [p.owner])
   const act = (action, more = {}) =>
     go(async () => {
       await api({ action, ...more })
-      if (action === 'deleteTracker') {
-        location.hash = 'shared'
-        return
-      }
       if (['pause', 'resume'].includes(action)) return location.reload()
       await refresh()
     })
@@ -170,10 +173,11 @@ function Manage({ p, api, done }) {
           {msg}
         </p>
       )}
+      {p.owner && !p.paused && <button onClick={editDesign}>Brand & layout</button>}
       {!p.paused && (
         <>
           <div className="hubCode">
-            <JoinCode value={url} />
+            <JoinCode card={p.card} value={url} />
             <div className="stack">
               <strong>{p.title}</strong>
               <small>
@@ -292,30 +296,6 @@ function Manage({ p, api, done }) {
               <button disabled={busy} onClick={() => act('resume')}>
                 Resume publishing
               </button>
-              {!deleting ? (
-                <button className="danger" onClick={() => X(true)}>
-                  Delete tracker
-                </button>
-              ) : (
-                <>
-                  <p>
-                    Removes the live database permanently. Provider recovery windows and downloaded
-                    copies can remain. Type “{p.title}” to confirm.
-                  </p>
-                  <input
-                    aria-label="Confirm tracker name"
-                    value={title}
-                    onChange={(e) => T(e.target.value)}
-                  />
-                  <button
-                    className="danger"
-                    disabled={title !== p.title || busy}
-                    onClick={() => act('deleteTracker', { confirm: title })}
-                  >
-                    Permanently delete
-                  </button>
-                </>
-              )}
             </>
           ) : (
             <button
@@ -332,12 +312,27 @@ function Manage({ p, api, done }) {
               Unpublish
             </button>
           )}
+          {!deleting ? (
+            <button className="danger" onClick={() => X(true)}>
+              Delete tracker
+            </button>
+          ) : (
+            <ConfirmRemoval
+              title={p.title}
+              address={url}
+              cancel={() => X(false)}
+              remove={async (value) => {
+                await remove(p.id, value)
+                location.hash = 'shared'
+              }}
+            />
+          )}
         </>
       )}
     </div>
   )
 }
-export function HubPortal({ hash, create }) {
+export function HubPortal({ hash, create, Editor }) {
   const query = new URLSearchParams(hash.slice(1)),
     tid = query.get('t')
   const [user, U] = useState(null),
@@ -381,6 +376,25 @@ export function HubPortal({ hash, create }) {
       alive = false
     }
   }, [])
+  const [editing, edit] = useState(null)
+  const remove = async (id, confirm) => {
+    let who = user
+    if (
+      !user?.metadata?.lastSignInTime ||
+      Date.now() - Date.parse(user.metadata.lastSignInTime) > 240000
+    ) {
+      who = await service.login()
+      if (who.uid !== user.uid) {
+        await logout()
+        throw Error('Select the original owner account.')
+      }
+    }
+    await request(who, id, { action: 'deleteTracker', confirm, confirmId: id })
+    if (!tid) {
+      L((a) => a && { ...a, items: a.items.filter((t) => t.tid !== id) })
+      await go(load)
+    }
+  }
   const logout = async () => {
     await service.logout()
     U(null)
@@ -389,9 +403,14 @@ export function HubPortal({ hash, create }) {
     M('')
   }
   const load = async () => {
-    if (!tid) return L(await api({ action: 'account' }))
+    if (!tid) {
+      const data = await api({ action: 'account' })
+      if (service.auth.currentUser?.uid === user.uid) L(data)
+      return
+    }
     const code = new URLSearchParams(location.hash.slice(1)).get('invite')
     const data = await api(code ? { action: 'accept', code } : { action: 'profile' })
+    if (!service.auth.currentUser || service.auth.currentUser.uid !== user.uid) return
     history.replaceState(null, '', route(data.slug || data.id))
     if (data.slug) localStorage.setItem('af-route/' + data.slug, data.id)
     const x = { ...initial(), ...data }
@@ -401,11 +420,46 @@ export function HubPortal({ hash, create }) {
   useEffect(() => {
     if (user && !offline) go(load)
   }, [user, offline])
+  useEffect(() => {
+    if (!user || tid) return
+    let alive = true
+    const refresh = () => {
+      if (navigator.onLine && !document.hidden)
+        api({ action: 'account' })
+          .then((data) => {
+            if (alive) L(data)
+          })
+          .catch(() => {})
+    }
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      alive = false
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [user, tid, api])
+  if (editing) {
+    return (
+      <Editor
+        shared={editing}
+        cancel={() => edit(null)}
+        commit={async (theme) => {
+          const { version } = await api({ action: 'design', theme, version: editing.designVersion })
+          const next = { ...p, ...theme, designVersion: version }
+          P({ ...next, appearance: compile(next) })
+          edit(null)
+          D(false)
+        }}
+      />
+    )
+  }
   if (!tid)
     return (
       <Workspace
         {...{ ready, user, busy, msg, logout, create }}
         account={list}
+        remove={remove}
         login={() => go(async () => U(await service.login()))}
         refresh={() => go(load)}
       />
@@ -447,7 +501,18 @@ export function HubPortal({ hash, create }) {
         )}
       </header>
       {p && !p.paused ? (
-        <Tracker key={tid} p={p} api={api} logout={logout} />
+        <Tracker
+          key={tid}
+          p={p}
+          api={api}
+          logout={logout}
+          profileChanged={() => go(load)}
+          blocked={(reason) => {
+            P(null)
+            D(false)
+            M(reason)
+          }}
+        />
       ) : (
         <div className="hubPage stack">
           <Mark />
@@ -499,7 +564,7 @@ export function HubPortal({ hash, create }) {
           }
           close={() => D(false)}
         >
-          <Manage {...{ p, api }} done={() => D(false)} />
+          <Manage {...{ p, api, remove }} editDesign={() => edit(p)} done={() => D(false)} />
         </Modal>
       )}
     </>
