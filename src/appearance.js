@@ -65,6 +65,7 @@ export function useAppearance(p, screen, style, mounted = true) {
       screen,
       level,
       active?.id,
+      p.appearance?.easy?.speed,
       active?.shell?.motion,
       JSON.stringify(active?.fx),
       size.reduce,
@@ -76,10 +77,24 @@ export function useAppearance(p, screen, style, mounted = true) {
       active?.legacy,
     ],
   )
-  if (!active || active.legacy) return { style }
+  const e = p.appearance?.easy || {}
+  const wall = e.wall && p.appearance.image
+  const extra = wall
+    ? {
+        '--wall': 'url("' + p.appearance.image + '")',
+        '--dim': (e.dim ?? 25) / 100,
+        '--fit': e.fit === 'repeat' ? 'auto' : e.fit || 'cover',
+        '--repeat': e.fit === 'repeat' ? 'repeat' : 'no-repeat',
+        '--scroll': e.fixed ? 'fixed' : 'scroll',
+      }
+    : {}
+  if (!active || active.legacy)
+    return { style: { ...style, ...extra }, 'data-wall': wall ? 'yes' : undefined }
   const image = active.attrs['data-bg'] === 'Image' && p.appearance.image
   return {
     ...active.attrs,
+    'data-wall': wall ? 'yes' : undefined,
+    'data-tempo': e.speed || 100,
     ref,
     'data-reduce': size.reduce ? 'yes' : undefined,
     'data-quality': level,
@@ -89,6 +104,7 @@ export function useAppearance(p, screen, style, mounted = true) {
     style: {
       ...style,
       ...active.vars,
+      ...extra,
       ...(size.scale ? { '--af-scale': String(size.scale / 100) } : {}),
       ...(size.spacing
         ? { '--gap': { Compact: 10, Comfortable: 18, Spacious: 24 }[size.spacing] + 'px' }
