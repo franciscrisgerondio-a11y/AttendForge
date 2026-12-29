@@ -1,15 +1,16 @@
-AttendForge 1.1.0 — web release verification, 20 December 2026
+AttendForge 2.0.0 | Local release candidate checks | 2026-12-20
 
-Scope and limits
-Tests used temporary local databases, signed test identities, local Worker emulation and Playwright browser engines. No production tracker data, credentials, account or DNS settings were used. No live deployment, live Google authentication, physical device camera or printer test, native package update or native Windows launch was performed. The Windows wrapper invokes the same Node update script tested locally. Latency figures are local observations only. Use an actual device, two staff accounts and a printed test card to verify your own site and network. Existing free-plan usage limits still apply.
+Automated release checks used Node 24, Playwright, local Workers and mock identities. No live sign-in, personal records, paid services or production deployments were used.
 
-Results
-• 63 Node tests passed. A fresh extraction of the source using the installed dependencies reproduced the deployment archive byte for byte.
-• The original 1.0.0 service was populated locally with a student, QR credential, staff invitation and scan, then upgraded. The same tracker address resolved with the original assignment, QR and attendance intact. The operator simulation checked name, Firebase configuration, membership policy, Worker bindings, secret name checks and a changed service-worker cache. A real local Wrangler dry run passed. The installer uses separate configuration and the distribution excludes site/config.js, user files and deployment secrets.
-• Shared tracker and account tests covered sign-up, publishing, invitation acceptance, private lists, duplicate URLs, access restrictions, stale settings, one-use subscriptions, role changes, session recovery, maintenance and deletion. Student edits appeared in another signed-in browser without a reload. An unrelated in-progress student entry survived the refresh. In a separate Chromium run with sockets deliberately blocked, the owner saw the new student through periodic sync. Re-enabling sockets restored Live. Unauthorized and incorrect deletion attempts failed. Local deletion preserved a separate locked tracker.
-• Browser runs used Chromium, Firefox and WebKit. One concurrent Chromium run crashed. Isolated reruns passed. Design Studio exercised seven categories at widths of 320, 390, 768, 1024 and 1440 pixels, with 35 panel checks per engine. Quick attendance exercised 34 themes at three widths across four screens per engine (1,224 layout checks). Preview-to-export comparisons passed for 42 samples per engine. These targeted checks cover a subset of customization combinations.
-• QR recognition passed at card, invitation and download sizes (60 cases per engine). The local camera test used simulated video input. Local workflow tests included QR image import, duplicate handling, CSV output, backup and restore. The illustrated guide opened offline with working internal links at six widths in each engine.
-• Separate single-tracker deployment tests included local cloud setup, PWA restart, offline queue recovery, 1,200 students, 24 clients, 2,400 events and restoring the backup into empty storage. These do not predict account quotas or live capacity.
+66 unit tests passed. The 34 designs × 78 effects test checks effect resolution and duration, not visual quality.
+Chromium, Firefox and WebKit passed the following checks per engine
+- Easy editor workflow, preview selection, page-specific motion, animation examples, PPTX fixture, branding, centered-logo settings, design persistence and five editor widths.
+- 87 QR decode cases including 27 centered-logo samples.
+- 408 quick layout checks and 42 preview / export comparisons.
+- Shared workflows including Messenger-like user agent and invitation copy fallback, simulated appinstalled event, 40 editor panel widths, invitation and access changes, roster updates across two browser contexts, offline queue sync, tracker deletion and sign-out.
+- Offline builder workflow and participant CSV. Guide links, screenshots and six widths.
 
-Reproduction
-Use Node 24. Install dependencies with npm ci. Run npm run build:hub and npm test. For browser runs install Playwright browsers. See README.md for environment variables. Run node hub/test.mjs first with defaults, then PUBLIC10=1 and again with PUBLIC10=1 UI9=1 ENGINE=chromium, firefox or webkit. Run node tests/qr-roundtrip.mjs chromium and repeat with the other engines. Run node check-guide.mjs. For a local migration test on Linux, supply the original 1.0.0 Cloud ZIP as the argument to node tests/upgrade.mjs. Set AF_WRANGLER to a local Wrangler executable for the optional dry run.
+Chromium also passed a generated PDF fixture, simulated camera permission and stream checks, installed web app cold start, encrypted offline queue recovery, sync and nine tracker accessibility samples. The cold-start retest followed a fix for misleading browser connectivity status.
+Local Worker checks covered concurrent scans, optional groups, two sessions and time rules, late additions to a session, permissions, publishing, storage reservations and account isolation. The separate school fixture restored 1,200 students and 2,400 arrival/departure events. Load tests are not service quota estimates.
+Both 1.0.0 and 1.1.0 simulated shared-service upgrades retained the Worker settings, tracker alias, staff assignment, QR credential and attendance record.
+Tests were run throughout development. No physical devices, real Messenger, native installer builds, real Google OAuth or live Cloudflare deployment were tested. Verify a pilot on your devices and back up before any update.
