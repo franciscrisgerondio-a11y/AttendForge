@@ -1,3 +1,5 @@
+import { Easy, Artwork } from './easy.jsx'
+import { BrandImport } from './brand-import.jsx'
 import { PaletteManager, MotionEditor, ScreenOverrides, DeviceTuning, Jump } from './advanced.jsx'
 import React, { useEffect, useState } from 'react'
 import { get, set as put } from 'idb-keyval'
@@ -425,6 +427,8 @@ export function Studio({
   tab,
   selectTab,
   choices = screens,
+  selected,
+  onSelect,
 }) {
   const group = (key) => ({ 'data-group': key, hidden: !!tab && tab !== key, className: 'studioGroup' })
   const [gallery, browse] = useState(''),
@@ -474,7 +478,7 @@ export function Studio({
       notify(e.message)
       return
     }
-    history.past = [...history.past.slice(-39), snapshot(p)]
+    history.past = [...history.past.slice(-99), snapshot(p)]
     history.future = []
     warn('')
     if (tab) notify('')
@@ -599,7 +603,10 @@ export function Studio({
                   if (!locks('brand') && next.brand) diff.brand = next.brand
                   if (!locks('secondary') && next.secondary) diff.secondary = next.secondary
                 }
-                if (k === 'image') diff.background = 'Image'
+                if (k === 'image') {
+                  diff.background = 'Image'
+                  diff.easy = { ...s.easy, wall: true }
+                }
                 patch(diff)
               } catch (err) {
                 warn(err.message)
@@ -684,6 +691,11 @@ export function Studio({
           </div>
         )}
         <Jump notify={notify} reveal={selectTab} />
+        {tab === 'Easy' && (
+          <Easy
+            {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
+          />
+        )}
         <section {...group('Themes')}>
           <div className="styleNow">
             <div className="miniButton">
@@ -729,11 +741,13 @@ export function Studio({
           </div>
         </section>
         <section {...group('Brand')}>
-          <h3>School branding</h3>
+          <h3>Your brand</h3>
+          <BrandImport p={p} patch={patch} />
           <div className="pair">
             {image('logo', 'Upload logo')}
-            {image('banner', 'Login banner')}
+            {image('banner', 'Upload banner')}
           </div>
+          <Artwork {...{ p, patch, choices, image, director }} />
           <div className="row wrap">
             {colors.map((c) => (
               <button
@@ -797,6 +811,17 @@ export function Studio({
           <Toggle value={p.motion} onChange={(v) => patch({ motion: v })}>
             Enable interface transitions
           </Toggle>
+          <label>
+            Animation speed · {(s.easy?.speed || 100) / 100}×
+            <input
+              type="range"
+              min="25"
+              max="200"
+              step="5"
+              value={s.easy?.speed || 100}
+              onChange={(ev) => patch({ easy: { ...s.easy, speed: +ev.target.value } })}
+            />
+          </label>
           <MotionEditor {...panel} />
         </section>
         <section {...group('Layout')}>
