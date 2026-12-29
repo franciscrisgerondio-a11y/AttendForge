@@ -152,7 +152,12 @@ if (process.env.UI9) {
       const replies = await Promise.all([call(evt), call(evt)])
       assert.equal(replies.filter((x) => /synchronized/.test(x.message)).length, 1)
       await deny({ ...evt, event: id() })
-      assert.equal((await call({ ...evt, tid: tid2, event: id() }, other)).message.includes('Kai'), true)
+      await deny({ ...evt, tid: tid2, event: id() }, other)
+      const otherSid = (await call({ action: 'state', tid: tid2 }, other)).sessions[0].id
+      assert.equal(
+        (await call({ ...evt, tid: tid2, sid: otherSid, event: id() }, other)).message.includes('Kai'),
+        true,
+      )
       const inv = await a('invite', {
         email: guest,
         role: projectData.roles[2].id,
@@ -208,6 +213,42 @@ if (process.env.UI9) {
       console.log(
         'One-time subscriptions, tenant and origin checks, stale theme edits, offline times and owner safeguards passed',
       )
+      await deny({ tid, action: 'addGroup', name: 'Science' }, guest)
+      await a('addGroup', { name: 'Science' })
+      await deny({ tid, action: 'addGroup', name: 'science' })
+      assert.deepEqual((await a('state')).groups, ['Everyone', 'Science'])
+      await a('import', { rows: [{ id: 'SCI', g: 'Science', name: 'Sam' }] })
+      const roster = await a('state'),
+        sam = roster.students.find((x) => x.id === 'SCI')
+      assert.ok(roster.sessions.find((x) => x.g === 'Science'))
+      const window = {
+        inStart: '00:00',
+        inEnd: '23:59',
+        outStart: '23:59',
+        outEnd: '23:59',
+        checkout: true,
+        mode: 'Warn',
+      }
+      await deny({
+        tid,
+        action: 'open',
+        name: 'Bad',
+        g: 'Science',
+        window: { ...window, inEnd: '25:00' },
+      })
+      const morning = await a('open', { name: 'Morning', g: 'Science', window })
+      const afternoon = await a('open', { name: 'Afternoon', g: 'Science', window })
+      assert.notEqual(morning.sid, afternoon.sid)
+      await a('import', { rows: [{ id: 'LATE', g: 'Science', name: 'Kim' }] })
+      const newcomer = (await a('state')).students.find((x) => x.id === 'LATE')
+      await a('scan', { sid: afternoon.sid, event: id(), value: newcomer.qr })
+      for (const session of [morning, afternoon]) {
+        await a('scan', { sid: session.sid, event: id(), value: sam.qr })
+        await a('scan', { sid: session.sid, event: id(), value: sam.qr, out: true })
+      }
+      const budget = await a('dashboard')
+      assert.ok(budget.pool.reserved < budget.pool.pool && budget.caps.bytes >= 25000000)
+      console.log('Group assignment, selected-session isolation, time rules and shared storage passed')
       const guest2 = id()
       await a('profile', { device: guest2 }, guest)
       const board = await a('dashboard')
