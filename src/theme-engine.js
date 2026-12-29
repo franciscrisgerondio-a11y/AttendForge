@@ -55,7 +55,9 @@ export function checkTheme(p) {
   check(
     object(s) &&
       s.v === 1 &&
-      Object.keys(s).every((k) => k === 'advanced' || Object.hasOwn(defaultStudio(), k)) &&
+      Object.keys(s).every(
+        (k) => k === 'advanced' || k === 'easy' || Object.hasOwn(defaultStudio(), k),
+      ) &&
       (s.id === 'original' || byId(s.id)) &&
       inside(s.manual, keys) &&
       inside(s.locks, keys) &&
@@ -89,6 +91,36 @@ export function checkTheme(p) {
             /^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+={0,2}$/.test(img))),
       'Use a local PNG, JPEG or WebP image.',
     )
+  if (s.easy !== undefined) {
+    const e = s.easy
+    const safe = {
+      header: 'b',
+      wall: 'b',
+      quiet: 'b',
+      private: 'b',
+      fixed: 'b',
+      speed: [25, 200],
+      dim: [0, 90],
+      height: [60, 300],
+      position: [0, 100],
+      shade: [20, 95],
+      seconds: [1, 10],
+    }
+    check(
+      object(e) &&
+        Object.entries(e).every(([k, v]) =>
+          k === 'pages'
+            ? Array.isArray(v) && v.every((x) => screens.includes(x))
+            : k === 'fit'
+              ? ['cover', 'contain', 'repeat'].includes(v)
+              : Object.hasOwn(safe, k) &&
+                (safe[k] === 'b'
+                  ? typeof v === 'boolean'
+                  : Number.isFinite(v) && v >= safe[k][0] && v <= safe[k][1]),
+        ),
+      'Invalid page artwork or motion settings.',
+    )
+  }
   validateDesign(s.advanced, s.image)
   check(s.edits.background !== 'Image' || s.image, 'Choose a background image.')
 }
@@ -175,7 +207,7 @@ export function edit(p, changes) {
   for (const [key, v] of Object.entries(changes)) {
     if (keys.includes(key) && !studio.manual.includes(key)) studio.manual.push(key)
     if (Object.hasOwn(extras, key) || Object.hasOwn(ranges, key)) studio.edits[key] = v
-    else if (key === 'advanced' || Object.hasOwn(studio, key)) studio[key] = v
+    else if (key === 'advanced' || key === 'easy' || Object.hasOwn(studio, key)) studio[key] = v
     else result[key] = v
   }
   return result
@@ -346,7 +378,12 @@ export function compile(p) {
     base,
     screens,
     devices: s.advanced?.devices || {},
-    image: [base, ...Object.values(screens)].some((e) => e.attrs['data-bg'] === 'Image') ? s.image : '',
+    easy: s.easy || {},
+    image: s.easy?.wall
+      ? s.image
+      : [base, ...Object.values(screens)].some((e) => e.attrs['data-bg'] === 'Image')
+        ? s.image
+        : '',
     whiteLabel: s.whiteLabel,
   }
 }
