@@ -1,3 +1,5 @@
+import { get } from 'idb-keyval'
+import { BrowserHelp, inApp } from './mobile.jsx'
 import { Welcome, Startup, SetupFailure } from './welcome.jsx'
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -39,6 +41,21 @@ async function start() {
     return
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
+  // Some offline launches report online even though only cached GETs can succeed.
+  // A HEAD request bypasses our cache and sends no attendance or invitation data.
+  let disconnected = !navigator.onLine
+  if (!disconnected && (await get('AF-queue-' + p.id).catch(() => null))) {
+    try {
+      await fetch('./service.json', {
+        method: 'HEAD',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3000),
+      })
+    } catch {
+      disconnected = true
+    }
+  }
+  if (inApp() && !disconnected) return root.render(<BrowserHelp standaloneSite />)
   const auth = initializeAuth(initializeApp(service), {
     persistence: [browserSessionPersistence, inMemoryPersistence],
     popupRedirectResolver: browserPopupRedirectResolver,
@@ -70,7 +87,7 @@ async function start() {
   }
   function Site() {
     const [user, U] = useState(null),
-      [offline, L] = useState(!navigator.onLine),
+      [offline, L] = useState(disconnected),
       [error, E] = useState(''),
       [invite, I] = useState(code)
     useEffect(() => onAuthStateChanged(auth, U), [])
