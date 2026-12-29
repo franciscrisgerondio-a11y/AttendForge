@@ -1,4 +1,4 @@
-import { renderCode } from './qr-render.js'
+import { useCode } from './qr-render.js'
 import { Publish, HubPortal } from './hub.jsx'
 import { useDirector, Tools, Affected, Comparison, PreviewScene } from './preview-controller.jsx'
 import { Studio } from './studio.jsx'
@@ -870,7 +870,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 1.1.0</summary>
+              <summary>Updates & recovery · 2.0.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -955,7 +955,9 @@ import { blank } from './quick-store.js'
 import { participant, mark } from './quick-data.js'
 import { snapshot } from './themes.js'
 function LocalDesign({ doc, shared, cancel, commit }) {
-  const [section, pick] = useState('Themes'),
+  const [selected, onSelect] = useState(''),
+    [point, aim] = useState(false)
+  const [section, pick] = useState('Easy'),
     [device, resize] = useState(() => (innerWidth < 980 ? 2 : 0))
   const [saving, saveBusy] = useState(false),
     [zoom, expand] = useState(false)
@@ -1008,10 +1010,10 @@ function LocalDesign({ doc, shared, cancel, commit }) {
   if (shared && !choices.includes(director.view)) director.view = 'Overview'
   if (!director.serial) director.view = 'Scanner'
   const actual = director.view
-  const cardSample = useMemo(
-    () =>
-      section === 'QR cards' ? renderCode('AF1-00000000-0000-0000-0000-000000000000', p.card) : null,
-    [p.card, section],
+  const cardSample = useCode(
+    section === 'QR cards' ? 'AF1-00000000-0000-0000-0000-000000000000' : null,
+    p.card,
+    p.logo,
   )
   const cardTheme = useMemo(() => (cardSample ? compile(p) : null), [p, cardSample])
 
@@ -1062,7 +1064,7 @@ function LocalDesign({ doc, shared, cancel, commit }) {
       </header>
       <div className="editSide">
         <nav className="editGroups" aria-label="Design categories">
-          {['Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
+          {['Easy', 'Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
             <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
               {k}
             </button>
@@ -1080,6 +1082,8 @@ function LocalDesign({ doc, shared, cancel, commit }) {
             notify={notify}
             history={history.current}
             tab={section}
+            selected={selected}
+            onSelect={onSelect}
             selectTab={selectTab}
             choices={choices}
             Sample={Sample}
@@ -1090,6 +1094,16 @@ function LocalDesign({ doc, shared, cancel, commit }) {
       <div className="quickPreview">
         <div className="previewTools">
           <strong>Live preview</strong>
+          {!cardSample && (
+            <button
+              className="pickTool"
+              aria-pressed={point}
+              title="Pick a part in the preview"
+              onClick={() => aim(!point)}
+            >
+              {point ? 'Picking' : 'Pick'}
+            </button>
+          )}
           {cardSample ? (
             <small>Printed card</small>
           ) : shared ? (
@@ -1142,6 +1156,28 @@ function LocalDesign({ doc, shared, cancel, commit }) {
         <div
           className={'previewFrame' + (shared ? ' dev' + device : '')}
           data-device={shared ? device : 0}
+          data-pick={point ? 'on' : undefined}
+          onClickCapture={(ev) => {
+            if (!point || cardSample) return
+            ev.preventDefault()
+            ev.stopPropagation()
+            const matches = [
+              ['.org', 'Logo'],
+              ['nav', 'Navigation'],
+              ['button,.btn', 'Buttons'],
+              ['input,select,textarea,label', 'Forms'],
+              ['table', 'Tables'],
+              ['.chart', 'Charts'],
+              ['.note', 'Notifications'],
+              ['.scanWindow,video', 'Scanner'],
+              ['.card', 'Cards'],
+              ['h1', 'Page'],
+            ]
+            const channel = matches.find(([sel]) => ev.target.closest(sel))?.[1] || 'Background'
+            aim(false)
+            onSelect(channel)
+            selectTab('Easy')
+          }}
         >
           {cardSample ? (
             <div className="qrCanvas" style={(cardTheme?.screens?.Students || cardTheme?.base)?.vars}>
