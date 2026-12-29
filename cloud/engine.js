@@ -392,7 +392,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           b.rows.length <= 3000,
         'For shared migration use 1–1,000 participants and up to 3,000 scans.',
       )
-      const g = group(config.groups[0]),
+      const membership = new Map(),
         people = new Map(),
         codes = new Set()
       for (const person of b.people) {
@@ -400,6 +400,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           token = str(person.qr, 512),
           name = str(person.name || code)
         check(!people.has(code) && !codes.has(token), 'Duplicate participant or QR code.')
+        const g = group(person.group || config.groups[0])
+        membership.set(code, g)
         people.set(code, name)
         codes.add(token)
         q('INSERT INTO students VALUES(?,?,?,?,1)', code, name, g, token)
@@ -427,8 +429,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           n = 1 + (counts.get(key) || 0)
         counts.set(key, n)
         const current = date === today.date && n === 1 && row.action === 'In'
-        const slot = current ? 'daily' : date + '-' + n
-        if (current && !sessions.has(slot)) sessions.set(slot, daily().id)
+        const g = membership.get(row.id),
+          slot = JSON.stringify([g, current ? 'daily' : date + '-' + n])
+        if (current && !sessions.has(slot)) sessions.set(slot, daily(g).id)
         if (!sessions.has(slot)) {
           const sid = id()
           q(
