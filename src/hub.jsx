@@ -1,3 +1,5 @@
+import { get as localGet } from 'idb-keyval'
+import { inApp, BrowserHelp, Install } from './mobile.jsx'
 import { ConfirmRemoval } from './remove.jsx'
 import React, { useState, useEffect, useMemo } from 'react'
 import { Cloud, ArrowLeft, Copy, Share2, LogOut, RefreshCw, Smartphone } from 'lucide-react'
@@ -174,10 +176,14 @@ function Manage({ p, api, done, editDesign, remove }) {
         </p>
       )}
       {p.owner && !p.paused && <button onClick={editDesign}>Brand & layout</button>}
+      <details>
+        <summary>Install & opening screen</summary>
+        <Install p={p} />
+      </details>
       {!p.paused && (
         <>
           <div className="hubCode">
-            <JoinCode card={p.card} value={url} />
+            <JoinCode logo={p.logo} card={p.card} value={url} />
             <div className="stack">
               <strong>{p.title}</strong>
               <small>
@@ -256,6 +262,16 @@ function Manage({ p, api, done, editDesign, remove }) {
             Estimated tracker use today (UTC) against the service’s free-tier budgets. Storage is
             cumulative. Provider limits apply across the service.
           </small>
+          {data.pool && (
+            <div className="stack">
+              <strong>Shared storage reservations</strong>
+              <progress value={data.pool.reserved} max={data.pool.pool} />
+              <small>
+                {data.pool.reserved / 1e6} of {data.pool.pool / 1e6} MB allocated across trackers. Space
+                grows in 25 MB steps. This estimate excludes other services on the account.
+              </small>
+            </div>
+          )}
           {Object.entries(data.caps).map(([k, max]) => {
             const n = data.usage[k] || 0
             return (
@@ -266,16 +282,18 @@ function Manage({ p, api, done, editDesign, remove }) {
                       requests: 'Database calls',
                       reads: 'Rows read',
                       writes: 'Rows written',
-                      bytes: 'Storage in bytes',
+                      bytes: 'Storage · auto-growing allowance',
                     }[k]
                   }
                 </b>
                 <small>
                   {' '}
-                  {n.toLocaleString()} / {max.toLocaleString()}
+                  {k === 'bytes'
+                    ? (n / 1e6).toFixed(2) + ' / ' + max / 1e6 + ' MB'
+                    : n.toLocaleString() + ' / ' + max.toLocaleString()}
                 </small>
                 <progress aria-label={k} value={n} max={max} />
-                {n >= max * 0.75 && <strong role="alert">Approaching limit · save a backup</strong>}
+                {n >= max * 0.7 && <strong role="alert">Approaching limit · save a backup</strong>}
               </div>
             )
           })}
@@ -409,7 +427,20 @@ export function HubPortal({ hash, create, Editor }) {
       return
     }
     const code = new URLSearchParams(location.hash.slice(1)).get('invite')
-    const data = await api(code ? { action: 'accept', code } : { action: 'profile' })
+    const data = await api(code ? { action: 'accept', code } : { action: 'profile' }).catch(
+      async (error) => {
+        if (
+          !code &&
+          !error.rejected &&
+          (await localGet('AF-queue-' + (localStorage.getItem('af-route/' + tid) || tid)).catch(
+            () => null,
+          ))
+        ) {
+          O(true)
+        }
+        throw error
+      },
+    )
     if (!service.auth.currentUser || service.auth.currentUser.uid !== user.uid) return
     history.replaceState(null, '', route(data.slug || data.id))
     if (data.slug) localStorage.setItem('af-route/' + data.slug, data.id)
@@ -454,6 +485,7 @@ export function HubPortal({ hash, create, Editor }) {
       />
     )
   }
+  if (inApp() && !user) return <BrowserHelp />
   if (!tid)
     return (
       <Workspace
