@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Field, Toggle } from './ui.jsx'
 import { id } from './model.js'
-import { renderCode } from './qr-render.js'
+import { readable } from './theme-engine.js'
+import { useCode } from './qr-render.js'
 import { codeDefaults, codeSettings } from './qr-style.js'
 import { unitPaths, expandUnit } from './policy.js'
 
@@ -225,7 +226,9 @@ export function Badge({ p, record }) {
   const c = p.card
   const header = (
     <div className="row">
-      {p.logo && <img src={p.logo} style={{ maxWidth: 36, maxHeight: 36 }} alt="" />}
+      {p.logo && c.headerLogo !== false && (
+        <img src={p.logo} style={{ maxWidth: 36, maxHeight: 36 }} alt="" />
+      )}
       <strong>{p.school || 'Westbridge Academy'}</strong>
     </div>
   )
@@ -263,10 +266,7 @@ export function Badge({ p, record }) {
 export function CardDesigner({ p, set, expanded = false }) {
   const c = { ...codeDefaults, ...p.card },
     upd = (o) => set({ card: { ...c, ...o } })
-  const url = React.useMemo(
-    () => renderCode('AF1-00000000-0000-0000-0000-000000000000', p.card),
-    [p.card],
-  )
+  const url = useCode('AF1-00000000-0000-0000-0000-000000000000', p.card, p.logo)
   const opts = (label, key, options) => (
     <Field label={label} options={options} value={c[key]} onChange={(v) => upd({ [key]: v })} />
   )
@@ -283,6 +283,55 @@ export function CardDesigner({ p, set, expanded = false }) {
           </div>
         )}
         <h3>QR appearance</h3>
+        <button
+          type="button"
+          className="primary"
+          onClick={() =>
+            upd({
+              ink: readable(p.brand, '#ffffff', 5.5),
+              eyes: readable(p.studio?.secondary || p.brand, '#ffffff', 5.5),
+              paperColor: '#ffffff',
+              center: !!p.logo,
+              headerLogo: false,
+            })
+          }
+        >
+          Use my branding
+        </button>
+        {p.logo ? (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={c.center}
+                onChange={(e) => upd({ center: e.target.checked, headerLogo: false })}
+              />{' '}
+              Logo in the center
+            </label>
+            {c.center && (
+              <>
+                {opts('Logo shape', 'logoShape', ['Circle', 'Rounded', 'Square'])}
+                <Field
+                  label="Logo size"
+                  options={['11', '15', '18']}
+                  value={String(c.logoSize)}
+                  onChange={(v) => upd({ logoSize: +v })}
+                />
+                <small>We check each logo code and shrink or omit the logo if decoding fails.</small>
+              </>
+            )}
+            <label>
+              <input
+                type="checkbox"
+                checked={c.headerLogo}
+                onChange={(e) => upd({ headerLogo: e.target.checked })}
+              />{' '}
+              Show logo in card header
+            </label>
+          </>
+        ) : (
+          <small>Upload a logo under Brand to place it in your QR code.</small>
+        )}
         <div className="codePresets">
           {[
             ['Classic', '#111827', '#111827', '#ffffff', 'Square'],
