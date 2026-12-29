@@ -235,7 +235,11 @@ export function Badge({ p, record }) {
   const text = (
     <div className="idtext">
       <strong>{record.name}</strong>
-      <small>{[c.group && record.g, c.number && record.id].filter(Boolean).join(' · ')}</small>
+      <small>
+        {[c.group && record.g !== 'Everyone' && record.g, c.number && record.id]
+          .filter(Boolean)
+          .join(' · ')}
+      </small>
       {c.caption && <small>{c.caption}</small>}
     </div>
   )
@@ -266,7 +270,8 @@ export function Badge({ p, record }) {
 export function CardDesigner({ p, set, expanded = false }) {
   const c = { ...codeDefaults, ...p.card },
     upd = (o) => set({ card: { ...c, ...o } })
-  const url = useCode('AF1-00000000-0000-0000-0000-000000000000', p.card, p.logo)
+  const [actual, onSize] = React.useState(null)
+  const url = useCode('AF1-00000000-0000-0000-0000-000000000000', p.card, p.logo, onSize)
   const opts = (label, key, options) => (
     <Field label={label} options={options} value={c[key]} onChange={(v) => upd({ [key]: v })} />
   )
@@ -311,13 +316,28 @@ export function CardDesigner({ p, set, expanded = false }) {
             {c.center && (
               <>
                 {opts('Logo shape', 'logoShape', ['Circle', 'Rounded', 'Square'])}
-                <Field
-                  label="Logo size"
-                  options={['11', '15', '18']}
-                  value={String(c.logoSize)}
-                  onChange={(v) => upd({ logoSize: +v })}
-                />
-                <small>We check each logo code and shrink or omit the logo if decoding fails.</small>
+                <label className="stack">
+                  Logo size · {c.logoSize}%
+                  <input
+                    type="range"
+                    aria-label="Logo size"
+                    min="5"
+                    max="40"
+                    step="1"
+                    value={c.logoSize}
+                    onChange={(e) => upd({ logoSize: +e.target.value })}
+                  />
+                </label>
+                <small role="status">
+                  {actual === null
+                    ? 'Checking preview…'
+                    : actual === 0
+                      ? 'Preview uses a plain QR for readability.'
+                      : actual < c.logoSize
+                        ? 'Preview reduced to ' + actual + '% to keep it scannable.'
+                        : 'Preview passes at ' + actual + '%.'}{' '}
+                  Each code is tested separately. Test a printed sample before sharing.
+                </small>
               </>
             )}
             <label>
