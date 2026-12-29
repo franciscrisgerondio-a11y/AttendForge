@@ -1,3 +1,4 @@
+import { Receipt, heading } from './visuals.jsx'
 import { ConfirmRemoval } from './remove.jsx'
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import {
@@ -21,7 +22,7 @@ import {
   Printer,
   Trash2,
 } from 'lucide-react'
-import { renderCode } from './qr-render.js'
+import { renderCode, issueCode } from './qr-render.js'
 import JSZip from 'jszip'
 import { id, initial, check } from './model.js'
 import { Field, Toggle, Modal, Mark, save } from './ui.jsx'
@@ -131,7 +132,7 @@ function Passes({ people, project, run }) {
         if (out.length && out.length % 16 === 0) await new Promise((ok) => setTimeout(ok, 0))
         out.push({
           ...person,
-          url: await png(person, project.card),
+          url: await issueCode(person.qr, project.card, 640, project.logo),
           name: label(person),
           g: person.group,
         })
@@ -627,6 +628,8 @@ export function QuickBoard({
       ' · ' +
       (r.action === 'Out' ? 'Checked out' : 'Checked in') +
       ' at ' +
+      r.date +
+      ' ' +
       r.time +
       (preview ? ' · Preview' : '')
     )
@@ -759,7 +762,11 @@ export function QuickBoard({
         ))}
       </nav>
       <main className="quickMain">
-        <div className="row between wrap quickTitle">
+        {!modal && <Receipt p={p} msg={msg} error={warn} preview={preview} />}
+        <div
+          className="row between wrap quickTitle"
+          {...heading(p, ['Scanner', 'Students', 'Reports', 'Settings'][tab])}
+        >
           <div>
             <small>
               {today} · {o.zone}
