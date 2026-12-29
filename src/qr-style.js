@@ -1,8 +1,21 @@
 import { themeRatio } from './model.js'
-export const codeDefaults = { ink: '#111827', eyes: '#111827', paperColor: '#ffffff', pattern: 'Square' }
+export const codeDefaults = {
+  center: false,
+  headerLogo: true,
+  logoSize: 15,
+  logoShape: 'Rounded',
+  ink: '#111827',
+  eyes: '#111827',
+  paperColor: '#ffffff',
+  pattern: 'Square',
+}
 export function codeSettings(card) {
   const v = { ...codeDefaults, ...card }
   if (
+    typeof v.center !== 'boolean' ||
+    typeof v.headerLogo !== 'boolean' ||
+    ![11, 15, 18].includes(v.logoSize) ||
+    !['Circle', 'Square', 'Rounded'].includes(v.logoShape) ||
     ![v.ink, v.eyes, v.paperColor].every((x) => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x)) ||
     !['Square', 'Rounded', 'Dots'].includes(v.pattern)
   )
