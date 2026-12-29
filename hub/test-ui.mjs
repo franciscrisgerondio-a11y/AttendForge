@@ -158,6 +158,20 @@ export async function test(mf, origin, token) {
     }
     const btn = (page, name) => page.getByRole('button', { name, exact: true }).first()
     if (process.env.PUBLIC10) {
+      const messenger = await browser.newPage({
+        userAgent: 'Mozilla/5.0 (Android; Mobile) FBAN/Messenger; FBAV/1',
+        viewport: { width: 360, height: 800 },
+      })
+      await messenger.addInitScript(() => {
+        localStorage.startSignedOut = '1'
+        Object.defineProperty(navigator, 'clipboard', { value: undefined })
+      })
+      const incoming = url + '#t=robotics&invite=' + 'x'.repeat(50)
+      await messenger.goto(incoming)
+      await btn(messenger, 'Copy full link').click({ timeout: 12000 })
+      assert.equal(await messenger.getByLabel('Full invitation link').inputValue(), incoming)
+      await messenger.close()
+      console.log('Messenger handoff preserved invitation')
       const first = await make(0)
       await first.addInitScript(() => (localStorage.startSignedOut = '1'))
       const downloads = []
@@ -212,7 +226,16 @@ export async function test(mf, origin, token) {
       await first.screenshot({ path: '/tmp/afqr11' + name + '.png' })
       for (const width of [320, 390, 768, 1024, 1440]) {
         await first.setViewportSize({ width, height: 820 })
-        for (const label of ['Themes', 'Brand', 'Layout', 'Motion', 'Screens', 'QR cards', 'More']) {
+        for (const label of [
+          'Easy',
+          'Themes',
+          'Brand',
+          'Layout',
+          'Motion',
+          'Screens',
+          'QR cards',
+          'More',
+        ]) {
           await click(label, first.locator('.editGroups'))
           const problems = await first
             .locator('.editor11')
@@ -231,7 +254,7 @@ export async function test(mf, origin, token) {
       }
       await click('QR cards', first.locator('.editGroups'))
       assert.equal(await first.getByLabel('QR pattern').inputValue(), 'Dots')
-      console.log('35 design panel width checks passed')
+      console.log('40 design panel width checks passed')
 
       await first.setViewportSize({ width: 420, height: 840 })
       await snap('design', first, btn(first, 'Apply design'))
@@ -373,6 +396,10 @@ export async function test(mf, origin, token) {
       await snap('advanced', first, btn(first, 'Advanced builder'))
       await click('Close', first)
       await snap('install', first, first.getByText('Install app', { exact: true }))
+      await first.getByText('Install app', { exact: true }).click()
+      await first.evaluate(() => dispatchEvent(new Event('appinstalled')))
+      await first.getByText('Already running as an app').waitFor()
+      await click('Close', first)
       await click('Sign out', first)
       await btn(first, 'Continue with Google').waitFor()
       assert.deepEqual(downloads, [])
