@@ -240,6 +240,26 @@ export class Hub extends DurableObject {
           maintenance: false,
           autoBackup: false,
         })
+        if (p.shared && body.seed) {
+          const extra = body.seed.groups ?? []
+          check(
+            Array.isArray(extra) && extra.length <= 119 && body.seed.people.length <= 1000,
+            'Check the group and participant limits.',
+          )
+          const names = [...new Set([...extra, ...body.seed.people.map((x) => x.group)].filter(Boolean))]
+          check(
+            names.every(
+              (g) =>
+                typeof g === 'string' && !Object.hasOwn(Object.prototype, g) && !/[<>\x00-\x1f]/.test(g),
+            ),
+            'Invalid group name.',
+          )
+          p.groups = [...new Set(['Everyone', ...names])]
+          check(
+            new Set(p.groups.map((x) => x.toLowerCase())).size === p.groups.length,
+            'Use distinct group names.',
+          )
+        }
         validate(p)
         checkTheme(p)
         check(
@@ -425,18 +445,72 @@ export class Hub extends DurableObject {
             },
           }
         }
-        if (a === 'addGroup') {
+        if (['addGroup', 'renameGroup', 'deleteGroup'].includes(a)) {
           check(owner, 'Owner access required.')
-          const name = typeof b.name === 'string' ? b.name.trim() : ''
-          check(
-            name &&
-              name.length <= 80 &&
-              !/[<>\x00-\x1f]/.test(name) &&
-              !['constructor', '__proto__', 'prototype'].includes(name) &&
-              !p.groups.some((v) => v.toLowerCase() === name.toLowerCase()),
-            'Choose a new group name.',
-          )
-          const next = { ...p, groups: [...p.groups, name] }
+          const removing = a === 'deleteGroup',
+            editing = a !== 'addGroup',
+            old = b.previous
+          if (editing)
+            check(old !== 'Everyone' && p.groups.includes(old), 'Select an existing group first.')
+          const name = removing ? 'Everyone' : typeof b.name === 'string' ? b.name.trim() : ''
+          if (!removing)
+            check(
+              name &&
+                name.length <= 80 &&
+                !/[<>\x00-\x1f]/.test(name) &&
+                !Object.hasOwn(Object.prototype, name) &&
+                name.toLowerCase() !== 'everyone' &&
+                !p.groups.some((v) => v !== old && v.toLowerCase() === name.toLowerCase()) &&
+                !one('SELECT 1 FROM sessions WHERE g=? AND g<>? LIMIT 1', name, editing ? old : ''),
+              'Choose a new group name. Previous sessions reserve their historical group names.',
+            )
+          const next = {
+            ...p,
+            groups: !editing
+              ? [...p.groups, name]
+              : removing
+                ? [...new Set(['Everyone', ...p.groups.filter((g) => g !== old)])]
+                : p.groups.map((g) => (g === old ? name : g)),
+          }
+          if (editing) {
+            next.units = { ...p.units }
+            if (!removing && Object.hasOwn(next.units, old)) next.units[name] = next.units[old]
+            delete next.units[old]
+            next.schedules = (p.schedules || [])
+              .filter((x) => !removing || x.g !== old)
+              .map((x) => (x.g === old ? { ...x, g: name } : x))
+            for (const table of ['staff', 'invites']) {
+              for (const row of q('SELECT rowid AS rid,groupset FROM ' + table)) {
+                const list = JSON.parse(row.groupset)
+                if (!list.includes(old)) continue
+                const updated = list
+                  .filter((g) => !removing || g !== old)
+                  .map((g) => (g === old ? name : g))
+                if (!updated.length && table === 'invites')
+                  q('DELETE FROM invites WHERE rowid=?', row.rid)
+                else
+                  q(
+                    'UPDATE ' + table + ' SET groupset=? WHERE rowid=?',
+                    JSON.stringify(updated),
+                    row.rid,
+                  )
+              }
+            }
+            if (removing) {
+              q('UPDATE sessions SET closed=1 WHERE g=? AND closed=0', old)
+              q('UPDATE enrollments SET g=? WHERE g=? AND year=?', name, old, this.get('year') ?? p.year)
+              if (p.shared)
+                q(
+                  "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT s.id,t.id,t.name,'Pending' FROM sessions s JOIN students t ON t.g=? AND t.active=1 WHERE s.g=? AND s.closed=0 AND s.name='Daily check-in'",
+                  old,
+                  name,
+                )
+            } else {
+              q('UPDATE sessions SET g=? WHERE g=?', name, old)
+              q('UPDATE enrollments SET g=? WHERE g=?', name, old)
+            }
+            q('UPDATE students SET g=? WHERE g=?', name, old)
+          }
           validate(next)
           check(
             new TextEncoder().encode(JSON.stringify(next)).length <= 1600000,
@@ -445,8 +519,22 @@ export class Hub extends DurableObject {
           this.set('configuration', next)
           this.set('revision', id())
           this.set('designVersion', id())
-          q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, a, name)
-          return { data: { message: 'Group added · ' + name } }
+          q(
+            'INSERT INTO audit VALUES(?,?,?,?)',
+            Date.now(),
+            u.email,
+            a,
+            editing ? old + ' → ' + name : name,
+          )
+          return {
+            data: {
+              message: removing
+                ? 'Group deleted · people and records kept'
+                : editing
+                  ? 'Group renamed · ' + name
+                  : 'Group added · ' + name,
+            },
+          }
         }
         if (a === 'design') {
           check(owner, 'Owner access required.')
