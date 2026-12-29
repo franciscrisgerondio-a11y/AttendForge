@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import JSZip from 'jszip'
+import { spawnSync } from 'node:child_process'
+import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare'
+import { generateKeyPair, exportJWK, SignJWT } from 'jose'
+import { initial, id } from '../src/model.js'
+import { defaultStudio } from '../src/themes.js'
+const base = fs.mkdtempSync(path.join(tmpdir(), 'attendforge upgrade '))
+const old = path.join(base, 'AttendForge'),
+  current = path.join(base, 'New')
+const read = (f) => fs.readFileSync(f, 'utf8')
+const cli = (dir, args, env = {}) => {
+  const res = spawnSync(process.execPath, args, {
+    cwd: dir,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  })
+  if (res.status !== 0) throw Error((res.stdout + res.stderr).slice(-1800))
+  return res.stdout
+}
+try {
+  const zip = await JSZip.loadAsync(fs.readFileSync(process.argv[2]))
+  for (const item of Object.values(zip.files)) {
+    if (item.dir) continue
+    const f = path.join(old, item.name)
+    assert.ok(f.startsWith(old + path.sep))
+    fs.mkdirSync(path.dirname(f), { recursive: true })
+    fs.writeFileSync(f, await item.async('nodebuffer'))
+  }
+  fs.cpSync('operator', current, { recursive: true })
+  const mock = path.join(base, 'simulate.mjs')
+  fs.writeFileSync(
+    mock,
+    `
+ import {syncBuiltinESMExports} from 'node:module'
+ import readline from 'node:readline/promises'
+ import proc from 'node:child_process'
+ import fs from 'node:fs'
+ const a=['attendforge','demo-attendforge','test-key','web-app','PUBLIC','attendforge']
+ readline.createInterface=()=>({close(){},question:async(prompt)=>prompt.startsWith('Type')?'attendforge':a.shift()})
+ proc.spawnSync=(exe,args)=>{
+  fs.appendFileSync('calls.log',args.join(' ')+'\\n')
+  return {status:0,stdout:JSON.stringify(['CLIENT_ID','OAUTH_SECRET','MAINT_SUB','MAINT_EMAIL','MAINT_REFRESH'].map(name=>({name})))}
+ }
+ syncBuiltinESMExports()
+ `,
+  )
+  cli(old, ['--import', new URL('file:' + mock).href, 'setup.mjs'])
+  const original = read(old + '/wrangler.json')
+  const sample = read(old + '/site/config.js')
+  const report = cli(current, ['--import', new URL('file:' + mock).href, 'update.mjs', '--from=' + old])
+  assert.match(report, /Existing secret names verified/)
+  assert.equal(read(current + '/wrangler.json'), original)
+  assert.equal(read(current + '/site/config.js'), sample)
+  assert.equal(read(old + '/wrangler.json'), original)
+  assert.notEqual(read(current + '/site/sw.js'), read(old + '/site/sw.js'))
+  const calls = read(current + '/calls.log')
+  assert.match(calls, /deploy --keep-vars/)
+  assert.doesNotMatch(calls, /secret (bulk|put|delete)/)
+  const clean = await JSZip.loadAsync(fs.readFileSync(current + '/site/self-host.zip'))
+  assert.ok(!clean.file('site/config.js') && !clean.file('wrangler.json') && !clean.file('site/sw.js'))
+  console.log(
+    'Old setup → simulated updater preserved name, bindings, Firebase and permissions. Cached assets changed and public ZIP stayed clean.',
+  )
+  if (process.env.AF_WRANGLER) {
+    const bin = path.join(base, 'bin')
+    fs.mkdirSync(bin)
+    fs.writeFileSync(bin + '/npx', '#!/bin/sh\nshift 2\nexec "$AF_WRANGLER" "$@"\n', { mode: 0o755 })
+    const v = cli(current, ['update.mjs', '--from=' + old, '--dry-run'], {
+      PATH: bin + ':' + process.env.PATH,
+    })
+    assert.match(v, /Local dry run only/)
+    console.log('Actual Wrangler deploy --dry-run passed locally, including static assets.')
+  }
+  const { privateKey, publicKey } = await generateKeyPair('RS256')
+  const jwk = { ...(await exportJWK(publicKey)), kid: 'local', alg: 'RS256' }
+  const now = Math.floor(Date.now() / 1000),
+    project = 'demo-attendforge',
+    origin = 'https://test.example.org'
+  const options = (dir) =>
+    convertV4MiniflareOptions({
+      workers: [
+        {
+          name: 'attendforge',
+          modules: true,
+          script: read(dir + '/worker.mjs'),
+          compatibilityDate: '2026-06-01',
+          bindings: { PROJECT: project, CREATORS: '*' },
+          durableObjects: { HUB: { className: 'Hub', useSQLite: true } },
+          outboundService: async () => Response.json({ keys: [jwk] }),
+        },
+      ],
+    })
+  const mf = new Miniflare(options(old)),
+    device = id()
+  const call = async (body, email = 'owner@example.org') => {
+    const jwt = await new SignJWT({
+      firebase: { sign_in_provider: 'google.com' },
+      email,
+      email_verified: true,
+      auth_time: now,
+    })
+      .setIssuedAt()
+      .setProtectedHeader({ alg: 'RS256', kid: 'local' })
+      .setIssuer('https://securetoken.google.com/' + project)
+      .setAudience(project)
+      .setSubject(email)
+      .setExpirationTime('10m')
+      .sign(privateKey)
+    const data = await (
+      await mf.dispatchFetch(origin + '/api', {
+        method: 'POST',
+        headers: { Origin: origin, Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, device }),
+      })
+    ).json()
+    assert.ok(data.data, data.error)
+    return data.data
+  }
+  try {
+    const design = { ...initial(), shared: true, scheduleEnabled: false, studio: defaultStudio() }
+    const { tid } = await call({
+      action: 'publish',
+      slug: 'upgrade-test',
+      project: design,
+      seed: { people: [{ id: 'A', name: 'Test person', qr: 'original-card' }], rows: [] },
+    })
+    const { code } = await call({
+      action: 'invite',
+      tid,
+      email: 'staff@example.org',
+      role: design.roles[0].id,
+      groups: [],
+    })
+    await call({ action: 'accept', tid, code }, 'staff@example.org')
+    const session = (await call({ action: 'state', tid })).sessions[0]
+    await call({ action: 'scan', value: 'original-card', sid: session.id, event: id(), tid })
+    await mf.setOptions(options(current))
+    const state = await call({ action: 'state', tid: 'upgrade-test' }, 'staff@example.org')
+    assert.equal(state.students[0].qr, 'original-card')
+    assert.equal(state.role.id, design.roles[0].id)
+    assert.equal(state.designVersion, 'initial')
+    assert.equal(
+      (await call({ action: 'report', from: session.day, to: session.day, tid })).rows[0].status,
+      'Present',
+    )
+    console.log(
+      'Local 1.0.0 → 1.1.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
+    )
+  } finally {
+    await mf.dispose()
+  }
+} finally {
+  fs.rmSync(base, { recursive: true, force: true })
+}
