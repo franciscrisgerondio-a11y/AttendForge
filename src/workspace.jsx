@@ -22,11 +22,7 @@ import {
 } from 'lucide-react'
 import { Mark, Modal } from './ui.jsx'
 
-let installEvent
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault()
-  installEvent = e
-})
+import { Install } from './mobile.jsx'
 export function Workspace({ user, ready, account, busy, msg, login, logout, refresh, create, remove }) {
   const [target, choose] = useState(null)
   const [filter, F] = useState('All'),
@@ -261,7 +257,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           </button>
         </section>
         <footer>
-          <span>AttendForge · 1.1.0</span>
+          <span>AttendForge · 2.0.0</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -285,34 +281,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         <Modal title={dialog} close={() => D('')}>
           <div className="stack">
             {dialog === 'Install AttendForge' ? (
-              <>
-                <p>
-                  Everything works in your browser. Installation is optional. Load the page online once
-                  before working offline.
-                </p>
-                {installEvent && (
-                  <button
-                    className="primary"
-                    onClick={async () => {
-                      const e = installEvent
-                      installEvent = null
-                      D('')
-                      await e.prompt()
-                    }}
-                  >
-                    <Download />
-                    Install on this device
-                  </button>
-                )}
-                <p>
-                  On iPhone or iPad, open Safari and choose Share → Add to Home Screen. On Android or
-                  desktop, use Install app or Add to Home screen in the browser menu if available.
-                </p>
-                <p>
-                  For shared scanning, open Scanner and choose Prepare offline session while connected.
-                  Open the saved tracker link and unlock the offline scanner before disconnecting.
-                </p>
-              </>
+              <Install />
             ) : (
               <>
                 <p>
@@ -323,7 +292,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-1.1.0-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-2.0.0-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
