@@ -524,6 +524,7 @@ export function MotionEditor(props) {
     local({ motion: { ...info.motion, [group]: { ...settings, ...diff } } }, { key: 'fx/' + group })
   const enabled = p.motion && preset !== 'Static'
   const clips = timeline(skin, fx, p.motion)
+  for (const item of Object.values(clips)) item.duration *= 100 / (p.studio.easy?.speed || 100)
   const theme = React.useMemo(() => compile(p), [p])
   const style = theme.screens[screen] || theme.base
   const selected = testing || group
@@ -920,7 +921,14 @@ export function Jump({ notify, reveal }) {
   }, [])
   const list = [
     'Browse 34 designs',
-    'School branding',
+    'Your brand',
+    'Page headers',
+    'Whole tracker background',
+    'Scan confirmations',
+    'Import brand kit',
+    'Upload banner',
+    'Upload logo',
+    'Use my branding',
     'Brand palette',
     'Layout templates',
     'Component styles',
@@ -937,7 +945,9 @@ export function Jump({ notify, reveal }) {
     Array.from(
       ref.current
         ?.closest('.studioEditor')
-        ?.querySelectorAll('h3,summary,button,label.field>span:first-child') || [],
+        ?.querySelectorAll(
+          'h3,summary,button,label.field>span:first-child,label.upload,.kit2 strong,.kit2 label,.file2',
+        ) || [],
     ).filter((el) => !el.closest('.jump7'))
   const names = q
     ? Array.from(
@@ -971,6 +981,7 @@ export function Jump({ notify, reveal }) {
                   if (!el) return notify('Open the relevant section and try again.')
                   const group = el.closest('[data-group]')
                   if (group) reveal?.(group.dataset.group)
+                  else if (el.closest('.ease2')) reveal?.('Easy')
                   for (let node = el; node; node = node.parentElement)
                     if (node.tagName === 'DETAILS') node.open = true
                   search('')
