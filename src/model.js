@@ -112,7 +112,7 @@ export function initial() {
     ownerLabel: 'Owner',
     type: types[0],
     zone: 'Asia/Manila',
-    groups: ['Grade 10'],
+    groups: ['Everyone'],
     start: '07:30',
     end: '16:30',
     grace: 15,
