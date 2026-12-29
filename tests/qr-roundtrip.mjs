@@ -10,15 +10,18 @@ try {
   const js = await build({
     stdin: {
       contents: `
- import {renderCode} from './src/qr-render.js'
+ import {renderCode,issueCode} from './src/qr-render.js'
  import jsQR from 'jsqr'
  window.test=async (value,card,w)=>{
  const img=new Image()
- img.src=renderCode(value,card)
+ const mark=document.createElement('canvas')
+ mark.width=mark.height=50
+ const pen=mark.getContext('2d');pen.fillStyle='#ee0011';pen.fillRect(0,0,50,50)
+ img.src=await issueCode(value,card,640,mark.toDataURL())
  await img.decode()
  const c=document.createElement('canvas'); c.width=w;c.height=w
  const ctx=c.getContext('2d');ctx.drawImage(img,0,0,w,w)
- return jsQR(ctx.getImageData(0,0,w,w).data,w,w)?.data
+ if(card.center&&ctx.getImageData(w/2,w/2,1,1).data[0]!==238)throw Error("Center logo missing");return jsQR(ctx.getImageData(0,0,w,w).data,w,w)?.data
  }`,
       resolveDir: process.cwd(),
     },
@@ -49,6 +52,19 @@ try {
         count++
       }
     }
+  for (const pattern of ['Square', 'Rounded', 'Dots'])
+    for (const logoShape of ['Square', 'Circle', 'Rounded'])
+      for (const logoSize of [11, 15, 18]) {
+        const value = 'AF1-12345678-9503-4534-abcd-209876543210'
+        assert.equal(
+          await page.evaluate(
+            (x) => window.test(...x),
+            [value, { center: true, pattern, logoShape, logoSize }, 200],
+          ),
+          value,
+        )
+        count++
+      }
   console.log(engine, count, 'QR round trips at card, invite and download sizes')
 } finally {
   await b.close()
