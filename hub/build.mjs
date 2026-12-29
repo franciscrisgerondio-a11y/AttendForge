@@ -20,7 +20,7 @@ fs.writeFileSync(dir + 'builder.js', app)
 fs.writeFileSync(dir + 'app.css', html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>')))
 fs.writeFileSync(
   dir + 'index.html',
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AttendForge</title><link rel="stylesheet" href="/app.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"></head><body><div id="root"></div><script src="/config.js"></script><script src="/auth.js"></script><script src="/builder.js"></script><script src="/install.js"></script></body></html>',
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AttendForge</title><link rel="stylesheet" href="/app.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"></head><body><div id="root"></div><script src="/install.js"></script><script src="/config.js"></script><script src="/auth.js"></script><script src="/builder.js"></script></body></html>',
 )
 fs.copyFileSync('src-tauri/icons/icon.png', dir + 'icon.png')
 fs.copyFileSync('THIRD-PARTY.txt', dir + 'THIRD-PARTY.txt')
@@ -30,6 +30,8 @@ fs.writeFileSync(
     name: 'AttendForge',
     short_name: 'AttendForge',
     start_url: '/',
+    id: '/',
+    scope: '/',
     display: 'standalone',
     theme_color: '#12243c',
     background_color: '#ffffff',
@@ -38,7 +40,11 @@ fs.writeFileSync(
 )
 fs.writeFileSync(
   dir + 'install.js',
-  "if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline installation unavailable'))",
+  `addEventListener('beforeinstallprompt',event=>{event.preventDefault();window.afPrompt=event;dispatchEvent(new Event('afinstall'))})
+ addEventListener('appinstalled',()=>{window.afPrompt=null;window.afInstalled=true;dispatchEvent(new Event('afinstall'))})
+ try{const start=localStorage.getItem('af-launch')
+ if(!location.hash&&/^#t=[a-f0-9-]{36}$/.test(start)&&(navigator.standalone||matchMedia('(display-mode: standalone)').matches))history.replaceState(null,'',start)}catch{}
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline installation unavailable'))`,
 )
 fs.writeFileSync(
   dir + '_headers',
@@ -68,6 +74,6 @@ await build({
   platform: 'node',
   format: 'cjs',
 })
-fs.copyFileSync('AttendForge-1.1.0-Guide.html', dir + 'guide.html')
+fs.copyFileSync('AttendForge-2.0.0-Guide.html', dir + 'guide.html')
 process.chdir('operator')
 await (await import('../operator/kit.cjs')).default()
