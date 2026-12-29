@@ -11,7 +11,10 @@ const keys = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
 )
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
-const caps = { requests: 2000, reads: 200000, writes: 4000, bytes: 100000000 }
+const block = 25000000,
+  pool = 4500000000
+// Existing trackers retain their original allowance. Grow reservations on demand.
+const budgets = { requests: 2000, reads: 200000, writes: 4000 }
 const day = () => new Date().toISOString().slice(0, 10)
 const hub = (env, key) => env.HUB.get(env.HUB.idFromName(key))
 const index = (env) => hub(env, 'directory')
@@ -65,7 +68,21 @@ export class Hub extends DurableObject {
     this.q('CREATE INDEX IF NOT EXISTS launches_by_account ON launches(account,stamp)')
     this.q('CREATE TABLE IF NOT EXISTS memberships (uid TEXT,tid TEXT,PRIMARY KEY(uid,tid))')
     this.q('CREATE TABLE IF NOT EXISTS indexed (tid TEXT PRIMARY KEY)')
+    this.q('CREATE TABLE IF NOT EXISTS allotments(tid TEXT PRIMARY KEY, bytes INTEGER NOT NULL)')
+    this.q('INSERT OR IGNORE INTO allotments SELECT tid,100000000 FROM projects')
     this.directoryReady = true
+  }
+  capacity() {
+    this.directory()
+    const { reserved, n } = this.one('SELECT COALESCE(sum(bytes),0) reserved,count(*) n FROM allotments')
+    return { reserved, pool, full: reserved + block > pool || n >= 40 }
+  }
+  expandSpace(tid, used) {
+    this.directory()
+    const current = this.one('SELECT bytes FROM allotments WHERE tid=?', tid)?.bytes
+    if (!current || used < current - 5000000) return
+    if (this.capacity().reserved + block <= pool)
+      this.q('UPDATE allotments SET bytes=bytes+? WHERE tid=?', block, tid)
   }
   // Rate windows live in the singleton directory. Persistent reservations and daily
   // creation limits continue to apply after eviction. No raw IP addresses are stored.
@@ -101,11 +118,11 @@ export class Hub extends DurableObject {
       return {
         projects,
         used: this.one('SELECT count(*) n FROM projects WHERE creator=?', uid).n,
-        full: this.one('SELECT count(*) n FROM projects').n >= 16,
+        full: this.capacity().full,
       }
     }
     const row = this.one(
-      'SELECT p.tid,a.slug FROM projects p LEFT JOIN aliases a ON p.tid=a.tid WHERE p.ready=1 AND ' +
+      'SELECT p.tid,a.slug,r.bytes FROM projects p JOIN allotments r ON r.tid=p.tid LEFT JOIN aliases a ON p.tid=a.tid WHERE p.ready=1 AND ' +
         (uuid.test(key) ? 'p.tid=?' : 'a.slug=?'),
       key,
     )
@@ -144,7 +161,7 @@ export class Hub extends DurableObject {
       if (old) return old
       if (slug && this.one('SELECT 1 FROM aliases WHERE slug=?', slug))
         return { error: 'That address is taken. Choose a different one.' }
-      if (this.one('SELECT count(*) n FROM projects').n >= 16)
+      if (this.capacity().full)
         return { error: 'This service is full. Try local attendance or your own deployment.' }
       const limit = publicMode ? 3 : 5
       if (this.one('SELECT count(*) n FROM projects WHERE creator=?', uid).n >= limit)
@@ -158,6 +175,7 @@ export class Hub extends DurableObject {
       const tid = id()
       this.q('INSERT INTO launches VALUES(?,?)', uid, now)
       this.q('INSERT INTO projects VALUES(?,?,?,?,0)', tid, uid, draft, now)
+      this.q('INSERT INTO allotments VALUES(?,?)', tid, block)
       if (slug) this.q('INSERT INTO aliases VALUES(?,?)', slug, tid)
       return { tid, slug }
     })
@@ -166,7 +184,7 @@ export class Hub extends DurableObject {
     this.directory()
     if (ok) this.q('UPDATE projects SET ready=1 WHERE tid=? AND ready=0', tid)
     else {
-      for (const table of ['aliases', 'memberships', 'indexed', 'projects'])
+      for (const table of ['aliases', 'allotments', 'memberships', 'indexed', 'projects'])
         this.q('DELETE FROM ' + table + ' WHERE tid=?', tid)
     }
   }
@@ -343,7 +361,8 @@ export class Hub extends DurableObject {
       } catch {}
     }
   }
-  execute(u, b) {
+  execute(u, b, bytes = block) {
+    const caps = { ...budgets, bytes }
     this.init()
     const before = this.get('revision')
     const q = this.q,
@@ -373,8 +392,9 @@ export class Hub extends DurableObject {
         if (![...admin, 'profile', 'backupPage', 'backup', 'accept'].includes(a)) {
           check(!this.get('paused'), 'Resume publishing to use this tracker.')
           check(
-            !Object.keys(caps).some((k) => total[k] >= caps[k]),
-            'Pilot limit reached. Keep pending scans and check usage.',
+            ['report', 'usage', 'audit'].includes(a) ||
+              !Object.keys(caps).some((k) => total[k] >= caps[k]),
+            'Capacity reached. Save a backup and check usage in Share & manage.',
           )
         }
         if (a === 'profile' || a === 'accept') {
@@ -404,6 +424,29 @@ export class Hub extends DurableObject {
               paused: !!this.get('paused'),
             },
           }
+        }
+        if (a === 'addGroup') {
+          check(owner, 'Owner access required.')
+          const name = typeof b.name === 'string' ? b.name.trim() : ''
+          check(
+            name &&
+              name.length <= 80 &&
+              !/[<>\x00-\x1f]/.test(name) &&
+              !['constructor', '__proto__', 'prototype'].includes(name) &&
+              !p.groups.some((v) => v.toLowerCase() === name.toLowerCase()),
+            'Choose a new group name.',
+          )
+          const next = { ...p, groups: [...p.groups, name] }
+          validate(next)
+          check(
+            new TextEncoder().encode(JSON.stringify(next)).length <= 1600000,
+            'Reduce your images first.',
+          )
+          this.set('configuration', next)
+          this.set('revision', id())
+          this.set('designVersion', id())
+          q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, a, name)
+          return { data: { message: 'Group added · ' + name } }
         }
         if (a === 'design') {
           check(owner, 'Owner access required.')
@@ -499,7 +542,10 @@ export class Hub extends DurableObject {
         ),
         b.action === 'scan',
       )
-    if (!result.data?.deleted) this.usage()
+    if (!result.data?.deleted) {
+      const usage = this.usage()
+      if (usage.bytes >= bytes - 5000000) result.near = usage.bytes
+    }
     return result
   }
   maintain(at, alerts = []) {
@@ -710,7 +756,12 @@ export default {
       if (action === 'watch') return reply(await hub(env, tid).watch(u))
       if (!['restorePart', 'design', 'quickMigration'].includes(action) && raw.length > 600000)
         return fail('Request too large.', 413)
-      const result = await hub(env, tid).execute(u, { ...body, action })
+      const result = await hub(env, tid).execute(u, { ...body, action }, access.bytes)
+      if (result.near) {
+        await directory.expandSpace(tid, result.near)
+        delete result.near
+      }
+      if (action === 'dashboard' && result.data) result.data.pool = await directory.capacity()
       if (result.data && ['profile', 'accept'].includes(action)) result.data.slug = access.slug || ''
       if (result.data && ['accept', 'remove', 'takeOwnership'].includes(action))
         await directory.syncMembers(tid, await hub(env, tid).members())
