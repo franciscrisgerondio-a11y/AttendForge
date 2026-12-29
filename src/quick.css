@@ -1548,3 +1548,245 @@ body:has(.editor11) {
     zoom: 0.78;
   }
 }
+.ease2,
+.kit2 {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.kit2 {
+  padding: 14px;
+  border: 1px solid #cbd8e3;
+  border-radius: 16px;
+  background: #f7fafc;
+}
+.kit2 small,
+.ease2 small {
+  line-height: 1.46;
+  color: #486079;
+}
+.kit2 img {
+  max-height: 84px;
+  max-width: 100%;
+  object-fit: contain;
+}
+.kit2 input[type='range'],
+.ease2 input[type='range'] {
+  width: 100%;
+  accent-color: #007668;
+}
+.kit2 input[type='checkbox'] {
+  width: 20px;
+  min-height: 20px;
+  accent-color: #007668;
+}
+.kit2 .toggle2 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-direction: row;
+}
+.steps2,
+.pick2,
+.sw2,
+.art2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.steps2 {
+  background: #e8f0f2;
+  padding: 4px;
+  border-radius: 14px;
+}
+.steps2 button,
+.pick2 button,
+.art2 button {
+  flex: 1 1 auto;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 6px 9px;
+  white-space: normal;
+}
+.steps2 button {
+  background: transparent;
+  border: 0;
+}
+.steps2 button[aria-pressed='true'],
+.pick2 button[aria-pressed='true'],
+.art2 button[aria-pressed='true'],
+.file2,
+.previewTools .pickTool[aria-pressed='true'] {
+  background: #006b60;
+  color: white;
+}
+.file2 {
+  cursor: pointer;
+  text-align: center;
+  border-radius: 12px;
+  display: block;
+  padding: 13px;
+  font-weight: 650;
+}
+.art2 > div {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.art2 img {
+  width: 33%;
+}
+.sw2 button,
+.sw2 input {
+  min-height: 36px;
+  width: 36px;
+  padding: 2px;
+  border: 1px solid #bdc9d5;
+  border-radius: 50%;
+}
+.sw2 button[aria-pressed='true'] {
+  outline: 2px solid #12354e;
+  outline-offset: 2px;
+}
+.hero2 {
+  display: grid;
+  gap: 5px;
+}
+.hero2 b {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+}
+.templates2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.templates2 button {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 0;
+  padding: 7px;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 14px;
+  background: white;
+}
+.templates2 button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #047965;
+  background: #e7faf6;
+}
+.templates2 button > span {
+  height: 95px;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  display: block;
+  border-radius: 9px;
+  margin-bottom: 5px;
+}
+.templates2 .mini {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 210%;
+  height: 196px;
+  transform: scale(0.48);
+  transform-origin: top left;
+}
+.templates2 button small {
+  font-size: 11px;
+  white-space: normal;
+}
+.stage2 {
+  display: grid;
+  place-items: center;
+  min-height: 94px;
+  background: #edf4f8;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 14px;
+  position: relative;
+  --brand: #006b60;
+  --accent: #006b60;
+}
+.previewFrame[data-pick='on'] :is(button, .card, nav, input, .org, h1, table, label):hover {
+  outline: 3px dashed #079985 !important;
+  cursor: crosshair;
+}
+.previewTools .pickTool {
+  min-width: 46px;
+  width: auto;
+  padding: 6px;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .editor11 .previewTools strong {
+    display: none;
+  }
+  .editor11 .previewTools select {
+    min-width: 0;
+    width: 65px;
+  }
+  .templates2 button > span {
+    height: 78px;
+  }
+}
+.external2 {
+  min-height: 100dvh;
+  background: #eaf4f4;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.external2 section {
+  padding: clamp(18px, 5vw, 38px);
+  background: white;
+  max-width: 440px;
+  box-shadow: 0 24px 80px #13384314;
+  border-radius: 20px;
+  line-height: 1.55;
+}
+.external2 strong,
+.external2 a {
+  color: #006858;
+}
+.external2 h1 {
+  line-height: 1.16;
+  font-size: 27px;
+}
+.templates2 button {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  justify-content: stretch;
+  gap: 4px;
+  align-content: start;
+}
+.templates2 button > span {
+  min-width: 0;
+}
+.templates2 .mini {
+  width: 208%;
+  max-width: none;
+}
+.templates2 button b,
+.templates2 button small {
+  text-align: left;
+  padding-inline: 4px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .templates2 .mini {
+    width: 250%;
+    transform: scale(0.4);
+  }
+}
+.editor11 .previewFrame {
+  position: relative;
+  isolation: isolate;
+}
+.quickBoard.track .quickTitle:not([data-photo]) > div > small {
+  color: var(--ink, #243248);
+}
