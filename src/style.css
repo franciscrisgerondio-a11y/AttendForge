@@ -2176,6 +2176,94 @@ summary {
   }
 }
 
-label.btn:has(.afFileInput){position:relative}
-label.btn:focus-within{outline:3px solid currentColor;outline-offset:3px}
-label.btn .afFileInput{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;clip-path:inset(50%);overflow:hidden;padding:0;border:0}
+label.btn:has(.afFileInput) {
+  position: relative;
+}
+label.btn:focus-within {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+label.btn .afFileInput {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  clip-path: inset(50%);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+}
+@media screen {
+  .track .trackerHeading[data-photo],
+  .track .quickTitle[data-photo] {
+    background:
+      linear-gradient(rgb(4 12 28 / var(--shade)), rgb(4 12 28 / var(--shade))),
+      var(--photo) center var(--alignment) / cover no-repeat !important;
+    min-height: var(--height);
+    padding: clamp(14px, 3vw, 32px);
+    border-radius: var(--curve, 14px);
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .track [data-photo] :is(small, h1) {
+    color: white !important;
+    text-shadow: 0 1px 5px #0009;
+  }
+  .track[data-wall='yes'] {
+    background:
+      linear-gradient(rgb(13 24 36 / var(--dim)), rgb(13 24 36 / var(--dim))),
+      var(--wall) center center/var(--fit) var(--repeat) var(--scroll) !important;
+  }
+  .track[data-wall='yes'] > main {
+    background: transparent !important;
+  }
+  .afReceipt {
+    inset: 0;
+    z-index: 2147483000;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    padding: 18px;
+    background: #0a12222b;
+  }
+  .afReceipt > div {
+    width: min(100%, 370px);
+    display: grid;
+    gap: 14px;
+    padding: 25px;
+    justify-items: center;
+    background: white !important;
+    color: #162334 !important;
+    border-top: 7px solid var(--tone);
+    border-radius: var(--curve, 20px);
+    text-align: center;
+    box-shadow: 0 15px 80px #08193554;
+    overflow-wrap: anywhere;
+    font: 600 19px/1.45 system-ui;
+  }
+  .afReceipt svg {
+    color: var(--tone);
+    width: 46px;
+    height: 46px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .afReceipt > div {
+      animation: receiptIn 0.36s ease-out;
+    }
+  }
+  @keyframes receiptIn {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.96);
+    }
+  }
+}
+@media print {
+  .afReceipt {
+    display: none !important;
+  }
+}
+.ease2 button[data-example='yes'] {
+  outline: 2px dashed currentColor;
+  outline-offset: -4px;
+}
