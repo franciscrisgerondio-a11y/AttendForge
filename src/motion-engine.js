@@ -41,7 +41,10 @@ export function play(host, kind, fx, index = 0, camera = false, point) {
     const a = el.animate(frames, {
       easing: fx.easing,
       delay: camera ? 0 : Math.min(1200, fx.delay + index * fx.stagger + offset),
-      duration: camera ? Math.min(230, fx.duration) : fx.duration,
+      duration: Math.max(
+        60,
+        (fx.duration * 100) / Number(host.closest?.('[data-tempo]')?.dataset.tempo || 100),
+      ),
       iterations: camera ? 1 : fx.repeat,
       fill: fx.event === 'Enter' || el.closest('.motionArt') ? 'backwards' : 'none',
     })
@@ -184,7 +187,7 @@ export function bindMotion(root, active, view, quality, reduce, replayKind) {
       !root.contains(el)
     )
       return
-    if (camera && !['Scanner', 'Success', 'Error'].includes(k)) return
+    if (camera && root.querySelector('video') && !['Scanner', 'Success', 'Error'].includes(k)) return
     if (camera && root.querySelector('video') && k === 'Scanner') return
     if (
       k === 'Scanner' &&
@@ -194,7 +197,11 @@ export function bindMotion(root, active, view, quality, reduce, replayKind) {
       root.querySelector('.scanStatus,.scanWindow')
     )
       return
-    if (quality === 'Performance' && !['Success', 'Scanner', 'Error', 'Notifications'].includes(k))
+    if (
+      quality === 'Performance' &&
+      (!camera || root.querySelector('video')) &&
+      !['Success', 'Scanner', 'Error', 'Notifications'].includes(k)
+    )
       return
     if (k === 'Background' && quality !== 'Full') return
     if (k === 'Scanner' && el.classList.contains('scanWindow') && el.querySelector('video')) return
