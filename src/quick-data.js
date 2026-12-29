@@ -168,13 +168,14 @@ export function csv(rows) {
 }
 export const extras = (people) => [...new Set(people.flatMap((p) => p.extra.map(([k]) => k)))]
 export function rosterCsv(people) {
-  const fields = extras(people)
+  const fields = extras(people),
+    withGroups = people.some((p) => p.group)
   return csv([
-    ['ID', 'Name', 'Group', 'Email', ...fields],
+    ['ID', 'Name', ...(withGroups ? ['Group'] : []), 'Email', ...fields],
     ...people.map((p) => [
       p.id,
       p.name,
-      p.group,
+      ...(withGroups ? [p.group] : []),
       p.email,
       ...fields.map((k) => new Map(p.extra).get(k) || ''),
     ]),
@@ -216,6 +217,12 @@ export function validateLog(doc) {
   check(
     doc?.format === 'AttendForge-Quick-1' && Array.isArray(doc.people) && Array.isArray(doc.records),
     'Choose an AttendForge Quick backup.',
+  )
+  check(
+    doc.groups === undefined ||
+      (Array.isArray(doc.groups) &&
+        doc.groups.every((g) => typeof g === 'string' && g.trim() && g.length <= 80)),
+    'Invalid group names.',
   )
   const opts = doc.options
   check(
