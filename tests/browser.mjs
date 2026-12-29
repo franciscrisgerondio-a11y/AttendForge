@@ -108,7 +108,10 @@ try {
     mimeType: 'image/png',
     buffer: Buffer.from(png.split(',')[1], 'base64'),
   })
-  await p.getByText(/Sarah Choi ·/).waitFor()
+  await p
+    .getByRole('status')
+    .filter({ hasText: /Sarah Choi ·/ })
+    .waitFor()
   await click('Reports', p.locator('.track'))
   await p.getByText('Report filters & columns', { exact: true }).click()
   await p.locator('.track details').getByText('Credit %', { exact: true }).click()
