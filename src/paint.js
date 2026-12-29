@@ -1,4 +1,3 @@
-import { artwork } from './motifs.js'
 // Construct each surface from fixed paints and checked colors. No imported CSS or scripts.
 const svg = (w, h, body) =>
   'url("data:image/svg+xml,' +
@@ -320,7 +319,6 @@ export function paint(p, d, c) {
   const [fg, face, borderRule, bs] = faces[p.buttons] || ['white', a]
   const cover = texture(d.background, a, b, paper, ink)
   const title = family[p.font]
-  const drawing = artwork(id === 'original' ? 'flat2' : id, p1, b, ink, paper)
   const rail = [
     'flat',
     'tactile',
@@ -348,7 +346,7 @@ export function paint(p, d, c) {
     '--af-edge': edge,
     '--af-bg': cover,
     '--af-mix': String(bgPower),
-    '--af-art': drawing ? svg(216, 68, drawing) : 'none',
+    '--af-art': 'none',
     '--af-rail': rail ? a : paper,
     '--af-rail-text': rail ? '#ffffff' : muted,
     '--af-current': rail ? '#ffffff' : a,
