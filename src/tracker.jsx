@@ -1,3 +1,5 @@
+import { SessionOptions } from './session-options.jsx'
+import { Receipt, heading } from './visuals.jsx'
 import { useUpdates } from './updates.js'
 import { JoinCode } from './join-code.jsx'
 import { useAppearance } from './appearance.js'
@@ -36,7 +38,7 @@ import {
   ChevronDown,
   UserRoundPlus,
 } from 'lucide-react'
-import { renderCode } from './qr-render.js'
+import { issueCode } from './qr-render.js'
 import JSZip from 'jszip'
 import Papa from 'papaparse'
 import { id, summary, clock, check, available, sections, csvSafe, minutes, validRoles } from './model.js'
@@ -429,7 +431,7 @@ export function Tracker({
       const r = await api({ ...params, action })
       if (r.sid) I(r.sid)
       D(null)
-      resultType('success')
+      resultType(r.warning ? 'error' : 'success')
       M(r.message || 'Saved')
       if (action === 'scan' && p.feedback === 'Vibrate') navigator.vibrate?.(100)
       if (action === 'scan' && p.feedback === 'Sound')
@@ -709,7 +711,7 @@ export function Tracker({
       const out = []
       for (const x of list) {
         if (out.length && out.length % 16 === 0) await new Promise((ok) => setTimeout(ok, 0))
-        out.push({ ...x, url: renderCode(x.qr, p.card, list.length === 1 ? 640 : 420) })
+        out.push({ ...x, url: await issueCode(x.qr, p.card, list.length === 1 ? 640 : 420, p.logo) })
       }
       C(out)
       D('QR cards')
@@ -786,6 +788,9 @@ export function Tracker({
               />
             </label>
           )}
+          {owner && p.hosted && !preview && (
+            <button onClick={() => open('Add group', { name: '' })}>Add group</button>
+          )}
           {can('edit') && (
             <>
               <button className="primary" onClick={() => open('Add student', { g: groups[0] })}>
@@ -815,7 +820,7 @@ export function Tracker({
                         const rows = parsed.data.map((x) => ({
                             id: x.id?.trim() || id().slice(0, 12),
                             name: x.name?.trim() || x['full name']?.trim() || x.id?.trim(),
-                            g: p.shared ? groups[0] : x.group?.trim() || groups[0],
+                            g: x.group?.trim() || groups[0],
                             extra: details(
                               state.fields,
                               Object.fromEntries(
@@ -1341,14 +1346,16 @@ export function Tracker({
             <Logo p={p} />
           </div>
         )}
-        {p.banner && page === 'Overview' && <img className="banner" src={p.banner} alt="" />}
+        {p.banner && !heading(p, page).style && page === 'Overview' && (
+          <img className="banner" src={p.banner} alt="" />
+        )}
         <div className="printOnly">
           <Logo p={p} />
           <p>
             {from} – {to} · {filter || 'All groups'}
           </p>
         </div>
-        <div className="row between trackerHeading">
+        <div className="row between trackerHeading" {...heading(p, page)}>
           <div>
             <small className="row" title={role.description}>
               <RoleIcon color={role.color} />
@@ -1378,6 +1385,7 @@ export function Tracker({
           </div>
         )}
         {preview && request?.sample}
+        {!modal && <Receipt p={p} msg={msg} error={result === 'error'} preview={preview} />}
         {msg && !modal && (
           <div className="note" role="status" data-result={result || undefined}>
             {msg}
@@ -1487,7 +1495,7 @@ export function Tracker({
               </>
             ) : modal === 'Invitation link' ? (
               <>
-                {p.hosted && <JoinCode card={p.card} value={form.link} />}
+                {p.hosted && <JoinCode logo={p.logo} card={p.card} value={form.link} />}
                 <p>Share privately with the recipient. Expires in 48 hours.</p>
                 <input
                   aria-label="Invitation link"
@@ -1517,7 +1525,7 @@ export function Tracker({
                       </>
                     )}
                     {f('name', 'Student name')}
-                    {f('g', 'Group', gopt)}
+                    {(groups.length > 1 || groups[0] !== 'Everyone') && f('g', 'Group', gopt)}
                     {(modal === 'Add student' || can('attributes')) &&
                       state.fields.map((x) => (
                         <Field
@@ -1543,10 +1551,12 @@ export function Tracker({
                     rows={form.rows.map((x) => [x.id, x.name, x.g])}
                   />
                 )}
+                {modal === 'Add group' && f('name', 'Group name')}
                 {modal === 'New session' && (
                   <>
                     {f('name', 'Session name')}
-                    {f('g', 'Group', gopt)}
+                    <SessionOptions form={form} fields={fields} />
+                    {(groups.length > 1 || groups[0] !== 'Everyone') && f('g', 'Group', gopt)}
                   </>
                 )}
                 {modal === 'Record manually' && (
@@ -1636,6 +1646,9 @@ export function Tracker({
                         break
                       case 'Edit student':
                         send('edit', form)
+                        break
+                      case 'Add group':
+                        send('addGroup', { name: form.name })
                         break
                       case 'New session':
                         send('open', form)
