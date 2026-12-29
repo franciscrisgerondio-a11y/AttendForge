@@ -2,7 +2,7 @@ import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { build } from 'esbuild'
 import { initial, id } from '../src/model.js'
-import { defaultStudio } from '../src/themes.js'
+import { defaultStudio, snapshot } from '../src/themes.js'
 import assert from 'node:assert/strict'
 const code = (
   await build({
@@ -162,6 +162,52 @@ if (process.env.UI9) {
       await a('accept', { code: inv.code }, guest)
       await deny({ tid, action: 'accept', code: inv.code }, guest)
       await deny({ tid, action: 'report' }, guest)
+      const theme = snapshot(projectData)
+      theme.card = { ...theme.card, pattern: 'Rounded', ink: '#004242' }
+      await deny({ tid, action: 'design', theme, version: 'initial' }, guest)
+      await deny({
+        tid,
+        action: 'design',
+        theme: { ...theme, card: { ...theme.card, ink: '#ffffff' } },
+        version: 'initial',
+      })
+      await a('design', { theme, version: 'initial' })
+      await deny({ tid, action: 'design', theme, version: 'initial' })
+      assert.equal((await a('profile', {}, guest)).card.pattern, 'Rounded')
+      await deny({ tid, action: 'deleteTracker', confirm: projectData.title, confirmId: tid }, guest)
+      await deny({ tid, action: 'deleteTracker', confirm: 'wrong', confirmId: tid })
+      await deny(
+        { tid, action: 'deleteTracker', confirm: projectData.title, confirmId: tid },
+        owner,
+        project,
+        350,
+      )
+      assert.ok((await a('usage')).current.requests > 0)
+      const scannedAt = Date.now() - 1000
+      await a('import', { rows: [{ id: 'Zed', name: 'Zed', g: 'Everyone' }] })
+      const z = (await a('state')).students.find((x) => x.name === 'Zed')
+      const scan = { value: z.qr, event: id(), sid: state.sessions[0].id }
+      await deny({ tid, action: 'scan', ...scan, scannedAt: 0 })
+      await a('scan', { ...scan, scannedAt })
+      const stamp = (
+        await a('report', { from: state.sessions[0].day, to: state.sessions[0].day })
+      ).rows.find((x) => x.student === z.id)
+      assert.equal(stamp.device, scannedAt)
+      await deny({ tid: tid2, action: 'watch' })
+      const ticket = (await a('watch')).ticket
+      const subscribe = (which, from = origin) =>
+        mf.dispatchFetch(origin + '/api?live=' + which, {
+          headers: { Origin: from, Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'af1, ' + ticket },
+        })
+      assert.equal((await subscribe(tid2)).status, 403)
+      assert.equal((await subscribe(tid, 'https://other.invalid')).status, 403)
+      const sock = (await subscribe(tid)).webSocket
+      sock.accept()
+      assert.equal((await subscribe(tid)).status, 403)
+      sock.close()
+      console.log(
+        'One-time subscriptions, tenant and origin checks, stale theme edits, offline times and owner safeguards passed',
+      )
       const guest2 = id()
       await a('profile', { device: guest2 }, guest)
       const board = await a('dashboard')
