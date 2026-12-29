@@ -1,6 +1,20 @@
-# AttendForge 1.0.0 · Shared service
+# AttendForge 1.1.0 · Shared service
 
 Open site/guide.html for the 50-step illustrated guide. One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Participants need no account. Keep the operator folder private.
+
+## Update your live 1.0.0 site
+
+1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
+2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
+3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 1.1.0 in My trackers. In two browsers open the same Students screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
+
+### Changes in 1.1.0
+
+- Owner customization is available in Share & manage → Brand & layout after publication. Choose QR cards to change colors and patterns. Test one printed sample before printing a full batch. Download ZIP exports QR images, while Print / PDF includes names and card artwork.
+- My trackers → Delete is owner-only. Sync and back up first. Confirm the exact name. Local attendance → Settings → Delete tracker removes the local copy and its recovery snapshot only.
+- Live updates use change notices with authenticated reads. Offline devices still need to unlock and sync their prepared session. Older application versions need one reload after upgrade.
 
 ## First installation
 
@@ -16,8 +30,8 @@ Open site/guide.html for the 50-step illustrated guide. One operator sets up thi
 - For a tracker made offline, download an encrypted .afquick backup. Open this trusted site in your browser and choose Restore backup before publishing. Never upload that file to public hosting. The APK has no Internet permission. It keeps a separate copy.
 - Under Team, invite one verified Google address per person. Pick a role and groups. Send the invitation link or QR privately. The recipient can use the phone camera to open it. Invitations expire after 48 hours and are single use. The general tracker QR lets existing members open the app. It grants no permissions.
 - Use Share & manage for usage, device access, unpublishing, resuming or deletion. A device represents a browser profile and staff account. Revocation blocks future calls from that registration. Remove the staff member in Team to block their account. Downloaded files, existing offline copies and provider recovery windows are outside the live deletion control.
-- To transfer, invite the future owner first. In Team offer ownership. The new owner must accept within 48 hours. The previous owner loses access. Reauthenticate before sensitive actions. Unpublishing pauses staff access and invalidates outstanding invites and ownership offers. Synchronize first. Before deleting, export the records and keep a secure backup. Unpublish, choose Delete tracker and type its name.
-- Online scans go directly to the shared service. Reports refresh on return to the tab and about once a minute while open. For unreliable connections, open Scanner → Prepare offline session while online. Choose a private passphrase of 12 or more characters. Open the offline scanner and unlock it before scanning. Use the same browser profile. Only the prepared scanner queues offline records. Reconnect and leave that scanner unlocked until it reports zero pending. If signed out, reauthenticate with the same account, reopen the prepared session and unlock it. Verify the report before clearing the device. Queued scans require an eligible code, an open session and a valid timestamp within 24 hours. Daily sessions close after midnight in the tracker zone. Resolve errors before closure.
+- To transfer, invite the future owner first. In Team offer ownership. The new owner must accept within 48 hours. The previous owner loses access. Reauthenticate before sensitive actions. Unpublishing pauses staff access and invalidates outstanding invites and ownership offers. Synchronize first. Before deleting, export the records and keep a secure backup. Choose Delete in My trackers and type the exact tracker name.
+- Online scans go directly to the shared service. Shared trackers receive change notifications while open and catch up when you return to the tab. For unreliable connections, open Scanner → Prepare offline session while online. Choose a private passphrase of 12 or more characters. Open the offline scanner and unlock it before scanning. Use the same browser profile. Only the prepared scanner queues offline records. Reconnect and leave that scanner unlocked until it reports zero pending. If signed out, reauthenticate with the same account, reopen the prepared session and unlock it. Verify the report before clearing the device. Queued scans require an eligible code, an open session and a valid timestamp within 24 hours. Daily sessions close after midnight in the tracker zone. Resolve errors before closure.
 
 ## Operations
 
