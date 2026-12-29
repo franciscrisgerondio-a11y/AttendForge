@@ -1,3 +1,4 @@
+import { validWindow, windowWarning } from '../src/windows.js'
 import { rule } from '../src/policy.js'
 import { defaults, details, permissible, blocked } from '../src/policy.js'
 import {
@@ -148,8 +149,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
   )
     q('DELETE FROM recovery')
   // Shared trackers have one open roster for the local calendar day.
-  const daily = () => {
-    const g = group(config.groups[0])
+  const daily = (key = config.groups[0]) => {
+    const g = group(key)
     const open = one(
       "SELECT * FROM sessions WHERE g=? AND day=? AND name='Daily check-in'",
       g,
@@ -166,7 +167,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       return { revision: get('revision') }
     case 'state': {
       const scope = config.groups.filter(permitted)
-      if (config.shared && has('scan') && scope.length) daily()
+      if (config.shared && has('scan')) for (const g of scope) daily(g)
       const out = {
         role: config.shared && has('scan') ? { ...role, home: 'Scanner' } : role,
         year,
@@ -486,7 +487,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         q('INSERT INTO enrollments VALUES(?,?,?)', year, code, s.g)
         if (config.shared)
           q(
-            "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT id,?,?,'Pending' FROM sessions WHERE day=? AND g=? AND name='Daily check-in' AND closed=0",
+            "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT id,?,?,'Pending' FROM sessions WHERE day=? AND g=? AND closed=0",
             code,
             str(s.name),
             today.date,
@@ -519,6 +520,21 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           expiry,
         )
       if (act === 'edit') {
+        if (config.shared && s.g !== b.g) {
+          q(
+            "DELETE FROM marks WHERE student=? AND status='Pending' AND arrival IS NULL AND departure IS NULL AND sid IN (SELECT id FROM sessions WHERE closed=0 AND g=? AND day=?)",
+            b.id,
+            s.g,
+            today.date,
+          )
+          q(
+            "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT id,?,?,'Pending' FROM sessions WHERE day=? AND g=? AND closed=0",
+            b.id,
+            str(b.name),
+            today.date,
+            b.g,
+          )
+        }
         q('UPDATE students SET name=?,g=? WHERE id=?', str(b.name), group(b.g), b.id)
         q(
           'UPDATE marks SET name=? WHERE student=? AND sid IN (SELECT id FROM sessions WHERE closed=0 AND g=?)',
@@ -540,7 +556,23 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         config.days.includes(new Date(day + 'T12:00Z').getUTCDay()) && !blocked(config, day),
         'No attendance scheduled today.',
       )
-      const sid = createSession(q, config, day, g, str(b.name))
+      const w = b.window ? validWindow(b.window) : null
+      const sid = createSession(
+        q,
+        config,
+        day,
+        g,
+        str(b.name),
+        w ? { ...config, checkout: w.checkout } : config,
+      )
+      if (w) {
+        const settings = getPolicy(q, config, { id: sid, day })
+        check(
+          (w.checkout ? w.outEnd : w.inEnd) <= settings.finish,
+          'Time range exceeds the daily cutoff.',
+        )
+        q('UPDATE policy SET rules=? WHERE sid=?', JSON.stringify({ ...settings, window: w }), sid)
+      }
       log(sid)
       return { sid }
     }
@@ -569,7 +601,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     case 'manual':
     case 'correct': {
       need(act)
-      const s = config.shared && act === 'scan' && b.device === undefined ? daily() : session(),
+      const s =
+          config.shared && act === 'scan' && !b.sid && b.device === undefined ? daily() : session(),
         correction = act === 'correct'
       check(s, 'Add participants before scanning.')
       const policy = getPolicy(q, config, s)
@@ -613,6 +646,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         arrival = m.arrival,
         departure = m.departure,
         status = m.status
+      let warning = ''
       if (correction) {
         check(
           Object.hasOwn(policy.credits, b.status) && b.status !== 'Pending',
@@ -626,6 +660,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         log([s.id, st.id, m.status, status, str(b.reason, 300)].join(' · '))
       } else {
         check(date === s.day && time <= s.finish, 'Outside session date or cutoff.')
+        warning = windowWarning(policy.window, time, b.out)
         if (config.shared) time += ':' + String(new Date(ts).getUTCSeconds()).padStart(2, '0')
         ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b))
         if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
@@ -641,7 +676,18 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         s.id,
         st.id,
       )
-      return { message: st.name + ' · ' + (b.out ? 'Checked out' : status) + ' · ' + time }
+      return {
+        message:
+          st.name +
+          ' · ' +
+          (b.out ? 'Checked out' : status) +
+          ' · ' +
+          date +
+          ' ' +
+          time +
+          (warning ? ' · ' + warning : ''),
+        warning,
+      }
     }
     case 'backupPage': {
       onlyOwner()
