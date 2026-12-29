@@ -7,7 +7,7 @@ import { useAppearance } from './appearance.js'
 import { Entry, Logo, Tracker, shellClass, brandStyle, screenProject } from './tracker.jsx'
 import { CameraTest } from './quick.jsx'
 import { Badge } from './design.jsx'
-import { renderCode } from './qr-render.js'
+import { useCode } from './qr-render.js'
 import { Field } from './ui.jsx'
 const modes = [
   'Automatic',
@@ -130,10 +130,7 @@ export function Affected({ d }) {
   )
 }
 function Pass({ p }) {
-  const url = React.useMemo(
-    () => renderCode('AF1-00000000-0000-0000-0000-000000000000', p.card),
-    [p.card],
-  )
+  const url = useCode('AF1-00000000-0000-0000-0000-000000000000', p.card, p.logo)
   return (
     <div className="card sampleDialog">
       <h2>QR card</h2>
