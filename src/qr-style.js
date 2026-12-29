@@ -14,7 +14,9 @@ export function codeSettings(card) {
   if (
     typeof v.center !== 'boolean' ||
     typeof v.headerLogo !== 'boolean' ||
-    ![11, 15, 18].includes(v.logoSize) ||
+    !Number.isInteger(v.logoSize) ||
+    v.logoSize < 5 ||
+    v.logoSize > 40 ||
     !['Circle', 'Square', 'Rounded'].includes(v.logoShape) ||
     ![v.ink, v.eyes, v.paperColor].every((x) => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x)) ||
     !['Square', 'Rounded', 'Dots'].includes(v.pattern)

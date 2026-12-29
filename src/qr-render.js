@@ -33,7 +33,7 @@ export function renderCode(raw, card, width = 640, high = false) {
 
 import jsQR from 'jsqr'
 import { useState, useEffect, useMemo } from 'react'
-export async function issueCode(raw, card, width = 640, logo) {
+export async function issueCode(raw, card, width = 640, logo, onSize) {
   if (!card?.center || !logo) return renderCode(raw, card, width)
   const load = async (src) => {
     const i = new Image()
@@ -45,7 +45,7 @@ export async function issueCode(raw, card, width = 640, logo) {
   const canvas = document.createElement('canvas'),
     size = (canvas.width = canvas.height = qr.width)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  for (const ratio of [card.logoSize || 15, 11, 8]) {
+  for (let ratio = codeSettings(card)?.logoSize || 15; ratio >= 5; ratio -= ratio > 20 ? 3 : 2) {
     ctx.drawImage(qr, 0, 0)
     const d = Math.round((size * ratio) / 100),
       l = (size - d) / 2
@@ -64,22 +64,30 @@ export async function issueCode(raw, card, width = 640, logo) {
     if (
       jsQR(ctx.getImageData(0, 0, size, size).data, size, size, { inversionAttempts: 'dontInvert' })
         ?.data === raw
-    )
+    ) {
+      onSize?.(ratio)
       return canvas.toDataURL()
+    }
   }
+  onSize?.(0)
   return renderCode(raw, card, width)
 }
-export function useCode(raw, card, logo) {
+export function useCode(raw, card, logo, onSize) {
   const plain = useMemo(() => (raw ? renderCode(raw, card) : null), [raw, card])
   const [result, set] = useState(null)
   useEffect(() => {
     let alive = true
+    onSize?.(null)
     if (raw && logo && card?.center)
-      issueCode(raw, card, 640, logo)
+      issueCode(raw, card, 640, logo, (n) => {
+        if (alive) onSize?.(n)
+      })
         .then((url) => {
           if (alive) set({ url, plain, logo })
         })
-        .catch(() => {})
+        .catch(() => {
+          if (alive) onSize?.(0)
+        })
     return () => {
       alive = false
     }
