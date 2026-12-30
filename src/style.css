@@ -2267,3 +2267,244 @@ label.btn .afFileInput {
   outline: 2px dashed currentColor;
   outline-offset: -4px;
 }
+/* Mobile navigation and top-layer confirmations */
+.track .trackerHeading::after,
+.track .modalhead::after,
+.entry .gate .org::after,
+.track .org::after,
+.miniHead::after,
+[data-skin] .modalhead::after {
+  display: none !important;
+  content: none !important;
+}
+dialog.afAsk,
+dialog.afDrawer {
+  --paper: white;
+  --ink: #182336;
+  --line: #d4dfeb;
+  --muted: #485970;
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 20px 75px #08163740;
+  border: 0;
+  box-sizing: border-box;
+}
+dialog.afAsk.night,
+dialog.afDrawer.Dark {
+  --paper: #172335;
+  --ink: #f4f8ff;
+  --line: #415573;
+  --muted: #c7d3e3;
+  color-scheme: dark;
+}
+dialog.afAsk {
+  width: min(410px, 92vw);
+  padding: 24px;
+  border-radius: 20px;
+  margin: auto;
+  border-top: 6px solid var(--tone);
+}
+dialog.afAsk::backdrop,
+dialog.afDrawer::backdrop {
+  background: #06112499;
+  backdrop-filter: blur(4px);
+}
+.afAsk p {
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.afAsk input {
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.afAsk > div,
+.afDrawer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.afAsk > div {
+  margin-top: 22px;
+}
+.afAsk button,
+.afDrawer button {
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.afAsk button:last-child {
+  background: var(--tone);
+  color: white;
+  border: 0;
+}
+.afDrawer:not([open]),
+.afMenu {
+  display: none !important;
+}
+dialog.afDrawer[open] {
+  display: block !important;
+  inset: 0 auto 0 0;
+  margin: 0;
+  width: min(84vw, 325px);
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) 16px 28px;
+  overflow: auto;
+  border-radius: 0 18px 18px 0;
+}
+.afDrawer > div strong {
+  max-width: 70%;
+  overflow-wrap: anywhere;
+}
+.afDrawer > section {
+  display: grid;
+  gap: 7px;
+  margin-top: 20px;
+}
+.afDrawer > section button {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  white-space: normal;
+}
+.afDrawer > section button.current,
+.afDrawer > section button[aria-pressed='true'] {
+  background: var(--accent, #264cab);
+  color: white;
+}
+.track .afMode,
+.track .afMenu,
+.afSpace .afMode {
+  width: 42px !important;
+  min-width: 40px;
+  min-height: 42px;
+  padding: 8px !important;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+@container (max-width:760px) {
+  .track:not(.quickBoard) > aside,
+  .quickBoard > nav,
+  .track .mobileBrand {
+    display: none !important;
+  }
+  .track .afMenu {
+    display: inline-flex !important;
+  }
+  .track .trackerHeading > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .track .trackerHeading {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .track .trackerHeading .afMenu {
+    order: -1 !important;
+  }
+  .track .quickInner > small {
+    display: none;
+  }
+  .track .quickInner {
+    gap: 4px !important;
+  }
+  .track .quickInner .org {
+    min-width: 0;
+    flex: 1;
+  }
+  .track .quickInner .org strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 760px) {
+  .editGroups {
+    display: none !important;
+  }
+  .editor11 .afMenu {
+    display: inline-flex !important;
+  }
+}
+@media print {
+  .afMenu,
+  .afMode,
+  .afDrawer {
+    display: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .builder .steps {
+    display: none !important;
+  }
+  .builder .top .afMenu {
+    display: inline-flex !important;
+    padding: 7px;
+  }
+  .builder .top b {
+    display: none;
+  }
+  .builder .top,
+  .builder .top > .row {
+    gap: 5px;
+  }
+}
+.groupTools {
+  max-width: 100%;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.groupTools summary {
+  cursor: pointer;
+  padding: 8px;
+}
+.afHomeLink,
+.afSpace .afHomeLink,
+.builder .top .afHomeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.afSpace .afIdentity.afHomeLink {
+  font-size: 22px;
+}
+.afHomeLink:focus-visible {
+  outline: 3px solid var(--accent, #2852c6);
+  outline-offset: 3px;
+}
+.afHomeLink:hover {
+  opacity: 0.85;
+}
+@media (max-width: 760px) {
+  .afSpace .afIdentity.afHomeLink {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .builder .top .afHomeLink svg {
+    display: block;
+    width: 29px;
+  }
+}
