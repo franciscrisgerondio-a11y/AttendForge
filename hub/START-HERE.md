@@ -1,16 +1,16 @@
-# AttendForge 2.0.0 · Shared service
+# AttendForge 2.0.1 · Shared service
 
 Open site/guide.html for the 50-step illustrated guide. One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Participants need no account. Keep the operator folder private.
 
-## Update your live 1.0.0 or 1.1.0 site
+## Update your live 1.0.0, 1.1.0 or 2.0.0 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 2.0.0 in My trackers. In two browsers open the same Students screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 2.0.1 in My trackers. In two browsers open the same Students screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
-### Changes in 2.0.0
+### Changes in 2.0.1
 
 - Open the Studio section in site/guide.html for templates, preview picking, motion speed, document import, photos and QR logos. Shared trackers now support adding groups and optional same-day session windows. Use a browser outside Messenger to sign in.
 
@@ -45,3 +45,9 @@ Open site/guide.html for the 50-step illustrated guide. One operator sets up thi
 - The service has up to 40 slots, three per public creator or five per approved private creator. To limit abuse, each creator can start up to eight publishing reservations in a rolling 24-hour window and the site allows 80. Invalid drafts may consume a reservation. Per-minute throttles also apply across accounts, networks and the service. Repeated attempts can delay registration. Choose a private deployment for a restricted audience. Transfers preserve the original slot. Usage meters estimate per-tracker budgets of 2,000 calls, 200,000 row reads, 4,000 writes per UTC day and a flexible storage reservation. New trackers start at 25 MB and older trackers retain 100 MB. Reservations grow in 25 MB increments within 5 MB of the limit while space remains in a 4,500 MB installation pool. Other Workers can also consume account storage. Check the account dashboard before expanding access. These are application budgets. The dashboard shows approximate per-tracker counts. Review actual account usage in both provider consoles, especially for a public site. They exclude some service work including directory requests, rejected calls and shared authentication. View actual totals on the provider dashboards. Budget limits can suspend operations. Free account quotas are shared, subject to change and can interrupt the service. No auto-upgrade or payment integration is included. Public links use #t= followed by your chosen address or generated ID. The link alone does not grant access. Do not use personal data in addresses.
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
+
+## Using 2.0.1
+
+Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Students, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
+
+For the shared website on Android, open the site in Chrome outside messaging apps. Choose Install app, then Install on this device if offered. On Windows, open in Edge or Chrome and select Install app. If the prompt is unavailable use the browser's app menu. Reopen the installed app to sign in, select the tracker and prepare the offline session. The separate offline APK and Windows desktop installer use device-local data.
