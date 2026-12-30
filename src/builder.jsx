@@ -1,3 +1,5 @@
+import { Drawer, Mode, useMode } from './controls.jsx'
+import { askUser } from './ask.js'
 import { useCode } from './qr-render.js'
 import { Publish, HubPortal } from './hub.jsx'
 import { useDirector, Tools, Affected, Comparison, PreviewScene } from './preview-controller.jsx'
@@ -134,8 +136,8 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
           }
         />
         <Field
-          label="Groups, sections or subjects"
-          value={p.groups.join('\n')}
+          label="Groups, sections or subjects (optional)"
+          value={p.groups.join('\n') === 'Everyone' ? '' : p.groups.join('\n')}
           rows={3}
           onChange={(v) => set({ groups: v.split('\n') })}
           help="One per line. Staff assignments use these names."
@@ -316,9 +318,11 @@ function Config({ director, history, p, set, step, preview, notify, exportZip, b
         [normalized(p).school, p.owner || 'No owner'],
         [
           p.type,
-          normalized(p).groups.length +
-            (normalized(p).groups.length === 1 ? ' group · ' : ' groups · ') +
-            p.zone,
+          normalized(p).groups.join() === 'Everyone'
+            ? p.zone
+            : normalized(p).groups.length +
+              (normalized(p).groups.length === 1 ? ' group · ' : ' groups · ') +
+              p.zone,
         ],
         [
           p.roles.length + ' staff roles',
@@ -646,10 +650,26 @@ function App({ home, shared }) {
     <div className="builder">
       <header className="top" inert={full}>
         <div className="row">
+          <Drawer mode="Light" label="Setup menu" title="Tracker builder">
+            {steps.map(([label, Icon], i) => (
+              <button
+                key={label}
+                aria-current={step === i ? 'step' : undefined}
+                className={step === i ? 'chosen' : ''}
+                onClick={() => S(i)}
+              >
+                <Icon />
+                {label}
+              </button>
+            ))}
+          </Drawer>
           <button aria-label="Back to home" className="ghost" onClick={home}>
             <ArrowLeft />
           </button>
-          <b>AttendForge</b>
+          <button className="afHomeLink" aria-label="AttendForge home" onClick={home}>
+            <Mark />
+            <b>AttendForge</b>
+          </button>
           <span className="sep" />
           <button className="ghost" aria-label="Projects" title="Projects" onClick={openProjects}>
             <Folder /> Projects <ChevronDown />
@@ -858,19 +878,19 @@ function App({ home, shared }) {
                       validRoles(data.roles, data.ownerLabel)
                       if (
                         projects.some((x) => x.data.id === data.id) &&
-                        !confirm('Replace the local draft with this project?')
+                        !(await askUser.confirm('Replace the local draft with this project?'))
                       )
                         return
                       load(data)
                     } catch (e) {
-                      alert(e.message)
+                      await askUser.alert(e.message)
                     }
                   }}
                 />
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 2.0.0</summary>
+              <summary>Updates & recovery · 2.0.1</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -892,8 +912,9 @@ function App({ home, shared }) {
                     <button
                       key={at}
                       className="review"
-                      onClick={() => {
-                        if (confirm('Replace the current draft with this export?')) load(data)
+                      onClick={async () => {
+                        if (await askUser.confirm('Replace the current draft with this export?'))
+                          load(data)
                       }}
                     >
                       Restore {data.title} · {new Date(at).toLocaleString()}
@@ -926,7 +947,7 @@ function App({ home, shared }) {
                   title="Delete project"
                   disabled={data.id === p.id}
                   onClick={async () => {
-                    if (confirm('Delete this local draft?')) {
+                    if (await askUser.confirm('Delete this local draft?')) {
                       await del(pkey + data.id)
                       await del(historyKey(data.id))
                       await openProjects()
@@ -1036,6 +1057,13 @@ function LocalDesign({ doc, shared, cancel, commit }) {
   return (
     <div ref={root} className={'qDesign editor11' + (zoom ? ' zoom11' : '')}>
       <header className="editTop">
+        <Drawer mode={p.mode} label="Design menu" title={'Design Studio'}>
+          {['Easy', 'Themes', 'Brand', 'Layout', 'Screens', 'Motion', 'QR cards', 'More'].map((k) => (
+            <button key={k} onClick={() => selectTab(k)} aria-pressed={section === k}>
+              {k}
+            </button>
+          ))}
+        </Drawer>
         <div>
           <Palette />
           <strong>Design Studio</strong>
