@@ -1,3 +1,4 @@
+import { Mode, useMode } from './controls.jsx'
 import { ConfirmRemoval } from './remove.jsx'
 import React, { useEffect, useState } from 'react'
 import {
@@ -24,6 +25,7 @@ import { Mark, Modal } from './ui.jsx'
 
 import { Install } from './mobile.jsx'
 export function Workspace({ user, ready, account, busy, msg, login, logout, refresh, create, remove }) {
+  const [mode, toggle] = useMode({ id: 'workspace', mode: 'Light' })
   const [target, choose] = useState(null)
   const [filter, F] = useState('All'),
     [search, S] = useState(''),
@@ -49,13 +51,25 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
   }
   const unavailable = account?.full || account?.used >= account?.limit || !account?.allowed
   return (
-    <div className="afSpace">
+    <div className={'afSpace ' + mode}>
       <header>
         <div className="afShelf">
-          <div className="afIdentity">
+          <a
+            className="afIdentity afHomeLink"
+            href="#shared"
+            aria-label="AttendForge home"
+            onClick={() => {
+              F('All')
+              S('')
+              D('')
+              choose(null)
+              window.scrollTo(0, 0)
+            }}
+          >
             <Mark />
             AttendForge
-          </div>
+          </a>
+          <Mode mode={mode} toggle={toggle} />
           <a className="afHelp" href="/guide.html" target="_blank" rel="noopener">
             <BookOpen />
             Guide
@@ -257,7 +271,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           </button>
         </section>
         <footer>
-          <span>AttendForge · 2.0.0</span>
+          <span>AttendForge · 2.0.1</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -292,7 +306,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-2.0.0-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-2.0.1-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
