@@ -71,12 +71,14 @@ export async function skins(origin, browser, engine, config) {
             const current = root.querySelector('nav [aria-current]'),
               a = current?.getBoundingClientRect(),
               b = current?.parentElement.getBoundingClientRect()
-            if (!a || a.left < b.left - 2 || a.right > b.right + 2) problem.push('active tab')
+            if (!a?.width) {
+              if (!root.querySelector('.afMenu')?.offsetWidth) problem.push('no navigation')
+            } else if (a.left < b.left - 2 || a.right > b.right + 2) problem.push('active tab')
             return [...new Set(problem)]
           }, changes)
           if (result.length) errors.add([t.id, v, layout, mode, changes.nav, result.join(',')].join(' '))
           n++
-          if (engine === 'chromium' && i === 0 && mode === t.preferred) {
+          if (engine === 'chromium' && i === 0) {
             const audit = await new AxeBuilder({ page: p })
               .include('.track')
               .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
