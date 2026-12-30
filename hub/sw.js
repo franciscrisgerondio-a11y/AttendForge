@@ -7,6 +7,7 @@ const files = [
   '/app.css',
   '/manifest.webmanifest',
   '/icon.png',
+  '/icon192.png',
   '/install.js',
 ]
 self.addEventListener('install', (event) =>

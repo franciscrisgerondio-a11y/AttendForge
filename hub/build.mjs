@@ -1,3 +1,4 @@
+import { PNG } from 'pngjs'
 import { build } from 'esbuild'
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -20,9 +21,20 @@ fs.writeFileSync(dir + 'builder.js', app)
 fs.writeFileSync(dir + 'app.css', html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>')))
 fs.writeFileSync(
   dir + 'index.html',
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AttendForge</title><link rel="stylesheet" href="/app.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"></head><body><div id="root"></div><script src="/install.js"></script><script src="/config.js"></script><script src="/auth.js"></script><script src="/builder.js"></script></body></html>',
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AttendForge</title><link rel="stylesheet" href="/app.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon192.png"></head><body><div id="root"></div><script src="/install.js"></script><script src="/config.js"></script><script src="/auth.js"></script><script src="/builder.js"></script></body></html>',
 )
 fs.copyFileSync('src-tauri/icons/icon.png', dir + 'icon.png')
+const sourceIcon = PNG.sync.read(fs.readFileSync(dir + 'icon.png')),
+  small = new PNG({ width: 192, height: 192 })
+for (let y = 0; y < 192; y++)
+  for (let x = 0; x < 192; x++) {
+    const i =
+      4 *
+      (Math.floor(((y + 0.5) * sourceIcon.height) / 192) * sourceIcon.width +
+        Math.floor(((x + 0.5) * sourceIcon.width) / 192))
+    sourceIcon.data.copy(small.data, 4 * (y * 192 + x), i, i + 4)
+  }
+fs.writeFileSync(dir + 'icon192.png', PNG.sync.write(small))
 fs.copyFileSync('THIRD-PARTY.txt', dir + 'THIRD-PARTY.txt')
 fs.writeFileSync(
   dir + 'manifest.webmanifest',
@@ -35,7 +47,10 @@ fs.writeFileSync(
     display: 'standalone',
     theme_color: '#12243c',
     background_color: '#ffffff',
-    icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }],
+    icons: [
+      { src: '/icon192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icon.png', sizes: '512x512', type: 'image/png' },
+    ],
   }),
 )
 fs.writeFileSync(
@@ -74,6 +89,6 @@ await build({
   platform: 'node',
   format: 'cjs',
 })
-fs.copyFileSync('AttendForge-2.0.0-Guide.html', dir + 'guide.html')
+fs.copyFileSync('AttendForge-2.0.1-Guide.html', dir + 'guide.html')
 process.chdir('operator')
 await (await import('../operator/kit.cjs')).default()
