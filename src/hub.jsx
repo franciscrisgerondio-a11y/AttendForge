@@ -1,3 +1,4 @@
+import { askUser } from './ask.js'
 import { get as localGet } from 'idb-keyval'
 import { inApp, BrowserHelp, Install } from './mobile.jsx'
 import { ConfirmRemoval } from './remove.jsx'
@@ -85,7 +86,8 @@ export function Publish({ project, doc, address, setAddress }) {
       validate(draft)
       const seed = doc
         ? {
-            people: doc.people.map(({ id, name, qr }) => ({ id, name, qr })),
+            groups: doc.groups || [],
+            people: doc.people.map(({ id, name, qr, group }) => ({ id, name, qr, group })),
             rows: doc.records.map(({ id, at, status, action }) => ({ id, at, status, action })),
           }
         : undefined
@@ -123,9 +125,10 @@ export function Publish({ project, doc, address, setAddress }) {
       </small>
       {doc && (
         <small>
-          Creates a separate daily check-in tracker with one group. Copies {doc.people.length} names, IDs
-          and QR credentials and {doc.records.length} scans. Contacts, notes, custom columns and event
-          names stay here. After publishing, scan through the shared link on every device.
+          Creates a separate daily check-in tracker with an optional group list. Copies{' '}
+          {doc.people.length} names, IDs, groups and QR credentials and {doc.records.length} scans.
+          Contacts, notes, custom columns and event names stay here. After publishing, scan through the
+          shared link on every device.
         </small>
       )}
       <button className="primary" disabled={busy} onClick={publish}>
@@ -243,8 +246,8 @@ function Manage({ p, api, done, editDesign, remove }) {
               {!d.current && (
                 <button
                   disabled={busy}
-                  onClick={() => {
-                    if (d.revoked || confirm('Block future requests from this browser?'))
+                  onClick={async () => {
+                    if (d.revoked || (await askUser.confirm('Block future requests from this browser?')))
                       act(d.revoked ? 'restoreDevice' : 'revoke', { ref: d.ref })
                   }}
                 >
@@ -318,9 +321,9 @@ function Manage({ p, api, done, editDesign, remove }) {
           ) : (
             <button
               disabled={busy}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
+                  await askUser.confirm(
                     'Pause all staff access and cancel pending invitations and ownership offers? Save a backup and synchronize first.',
                   )
                 )
@@ -445,7 +448,12 @@ export function HubPortal({ hash, create, Editor }) {
     history.replaceState(null, '', route(data.slug || data.id))
     if (data.slug) localStorage.setItem('af-route/' + data.slug, data.id)
     const x = { ...initial(), ...data }
-    P({ ...x, appearance: compile(x), hosted: true })
+    P({
+      ...x,
+      appearance: compile(x),
+      alternate: compile({ ...x, mode: x.mode === 'Dark' ? 'Light' : 'Dark' }),
+      hosted: true,
+    })
     if (x.paused) D(true)
   }
   useEffect(() => {
@@ -478,7 +486,11 @@ export function HubPortal({ hash, create, Editor }) {
         commit={async (theme) => {
           const { version } = await api({ action: 'design', theme, version: editing.designVersion })
           const next = { ...p, ...theme, designVersion: version }
-          P({ ...next, appearance: compile(next) })
+          P({
+            ...next,
+            appearance: compile(next),
+            alternate: compile({ ...next, mode: next.mode === 'Dark' ? 'Light' : 'Dark' }),
+          })
           edit(null)
           D(false)
         }}
@@ -547,7 +559,9 @@ export function HubPortal({ hash, create, Editor }) {
         />
       ) : (
         <div className="hubPage stack">
-          <Mark />
+          <a href="#shared" className="afHomeLink" aria-label="AttendForge home">
+            <Mark />
+          </a>
           <h1>{p?.paused ? 'Unpublished' : tid ? 'Open shared tracker' : 'Shared trackers'}</h1>
           {msg && (
             <div className="note warn" role="alert">
