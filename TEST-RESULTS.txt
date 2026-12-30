@@ -1,16 +1,10 @@
-AttendForge 2.0.0 | Local release candidate checks | 2026-12-20
+AttendForge 2.0.1 | Local verification, 20 December 2026
 
-Automated release checks used Node 24, Playwright, local Workers and mock identities. No live sign-in, personal records, paid services or production deployments were used.
-
-66 unit tests passed. The 34 designs × 78 effects test checks effect resolution and duration, not visual quality.
-Chromium, Firefox and WebKit passed the following checks per engine
-- Easy editor workflow, preview selection, page-specific motion, animation examples, PPTX fixture, branding, centered-logo settings, design persistence and five editor widths.
-- 87 QR decode cases including 27 centered-logo samples.
-- 408 quick layout checks and 42 preview / export comparisons.
-- Shared workflows including Messenger-like user agent and invitation copy fallback, simulated appinstalled event, 40 editor panel widths, invitation and access changes, roster updates across two browser contexts, offline queue sync, tracker deletion and sign-out.
-- Offline builder workflow and participant CSV. Guide links, screenshots and six widths.
-
-Chromium also passed a generated PDF fixture, simulated camera permission and stream checks, installed web app cold start, encrypted offline queue recovery, sync and nine tracker accessibility samples. The cold-start retest followed a fix for misleading browser connectivity status.
-Local Worker checks covered concurrent scans, optional groups, two sessions and time rules, late additions to a session, permissions, publishing, storage reservations and account isolation. The separate school fixture restored 1,200 students and 2,400 arrival/departure events. Load tests are not service quota estimates.
-Both 1.0.0 and 1.1.0 simulated shared-service upgrades retained the Worker settings, tracker alias, staff assignment, QR credential and attendance record.
-Tests were run throughout development. No physical devices, real Messenger, native installer builds, real Google OAuth or live Cloudflare deployment were tested. Verify a pilot on your devices and back up before any update.
+66 unit tests passed, including 2,652 theme and motion configuration combinations. These checks do not establish visual quality.
+Chromium, WebKit and Firefox exercised the mobile drawer, appearance switch, local group add / rename / delete, retention of the person, confirmation and cancellation, and 123 QR decode cases per engine with logo sizes up to 40%. The renderer may reduce a requested size to keep individual codes readable. Studio workflow tests exercised a 31% size.
+Shared service tests used local workerd with test identities. Owner-only group changes, preserved people and QR credentials, closing affected sessions, migration with group membership, and hosted group controls passed. The browser workflow covered roster updates between two accounts, sharing, offline use, syncing, revocation, dashboard logo reset and install prompt handling.
+Chromium checked the installed-web-app manifest under Android and Windows browser profiles and reported no installation errors. Simulated offline launch, scanner and queue recovery passed. The hosted operator upgrade from 2.0.0 retained the existing link, staff assignment, QR credential and attendance record in a local simulation.
+Windows x64 installer compiled. Archive test passed and extracted files matched the source HTML, licenses and compiled launcher. The Windows GUI install and uninstall have not been run. The installer is unsigned.
+Android preview compiled for Android 8 or newer, target 35. APK signature, alignment, camera-only permission, launch activity and exact HTML payload verified. Browser test with a simulated native bridge covered simulated camera release, image decoding, exports, application locking and backup restoration. No real Android package installation or hardware camera tested.
+This preview uses a separate application ID and a temporary signing key. Rebuilding creates a different key. Back up before switching builds. Production releases require a stable operator-controlled signing key.
+No user data, production deployment or real Google login used. Tests were run throughout development.
