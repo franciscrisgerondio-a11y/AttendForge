@@ -54,7 +54,7 @@ try {
     }
   for (const pattern of ['Square', 'Rounded', 'Dots'])
     for (const logoShape of ['Square', 'Circle', 'Rounded'])
-      for (const logoSize of [11, 15, 18]) {
+      for (const logoSize of [5, 11, 15, 18, 24, 32, 40]) {
         const value = 'AF1-12345678-9503-4534-abcd-209876543210'
         assert.equal(
           await page.evaluate(
