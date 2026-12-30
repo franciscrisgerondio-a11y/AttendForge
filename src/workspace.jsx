@@ -70,9 +70,16 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
             AttendForge
           </a>
           <Mode mode={mode} toggle={toggle} />
-          <a className="afHelp" href="/guide.html" target="_blank" rel="noopener">
+          <a
+            className="afHelp"
+            aria-label="Guide"
+            title="Guide"
+            href="/guide.html"
+            target="_blank"
+            rel="noopener"
+          >
             <BookOpen />
-            Guide
+            <span>Guide</span>
           </a>
           {user && (
             <button onClick={logout}>
@@ -178,7 +185,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
               </div>
             )}
             <div className="afTools">
-              <div className="afFilter">
+              <div className="afFilter" role="group" aria-label="Filter trackers">
                 {['All', 'Owned', 'Joined'].map((k) => (
                   <button key={k} aria-pressed={filter === k} onClick={() => F(k)}>
                     {k}
@@ -271,7 +278,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           </button>
         </section>
         <footer>
-          <span>AttendForge · 2.0.1</span>
+          <span>AttendForge · 2.0.2</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -306,7 +313,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-2.0.1-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-2.0.2-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
