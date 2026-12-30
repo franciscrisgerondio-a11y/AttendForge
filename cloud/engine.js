@@ -33,7 +33,7 @@ const str = (s, len = 100) => {
   return s.trim()
 }
 const dayMs = 86400000
-export function run(q, config, user, b, authorized = false, now = Date.now()) {
+export function run(q, config, user, b, authorized = false, now = Date.now(), hosted = false) {
   config = { ...defaults(), ...config }
   migrate(q, config, now)
   let one = (...args) => q(...args)[0],
@@ -130,7 +130,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       'usage',
     ].includes(act)
   )
-    stamp()
+    if (act !== 'scan') stamp()
   if (
     [
       'roles',
@@ -161,6 +161,16 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     if (!sid) return
     stamp()
     return one('SELECT * FROM sessions WHERE id=?', sid)
+  }
+  const credential = (value) => {
+    if (!hosted || !b.change || !value) return 'AF1-' + id()
+    need('qr')
+    check(
+      typeof value === 'string' &&
+        /^AF1-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value),
+      'Invalid offline credential.',
+    )
+    return value
   }
   switch (act) {
     case 'revision':
@@ -480,7 +490,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       for (const s of b.rows) {
         const code = str(s.id, 50)
         check(!one('SELECT id FROM students WHERE id=?', code), 'Duplicate ID ' + code)
-        q('INSERT INTO students VALUES(?,?,?,?,1)', code, str(s.name), group(s.g), 'AF1-' + id())
+        q('INSERT INTO students VALUES(?,?,?,?,1)', code, str(s.name), group(s.g), credential(s.issued))
         q(
           'INSERT INTO profiles VALUES(?,?,?)',
           code,
@@ -507,6 +517,21 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       const s = one('SELECT * FROM students WHERE id=?', b.id)
       check(s)
       group(s.g)
+      const prior = hosted && b.change?.student
+      if (prior) {
+        check(
+          ['name', 'g', 'active', ...(has('qr') ? ['qr'] : [])].every(
+            (k) => !(k in prior) || prior[k] === s[k],
+          ),
+          'Student changed on another device. Review the pending change.',
+        )
+        if (has('attributes') && prior.extra)
+          check(
+            JSON.stringify(prior.extra) ===
+              (one('SELECT extra FROM profiles WHERE student=?', b.id)?.extra || '{}'),
+            'Student details changed on another device.',
+          )
+      }
       if (act === 'edit') {
         if (has('attributes'))
           q(
@@ -546,8 +571,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
           b.g,
         )
       } else if (act === 'archive')
-        q('UPDATE students SET active=1-active,qr=? WHERE id=?', 'AF1-' + id(), b.id)
-      else q('UPDATE students SET qr=? WHERE id=?', 'AF1-' + id(), b.id)
+        q('UPDATE students SET active=1-active,qr=? WHERE id=?', credential(b.issued), b.id)
+      else q('UPDATE students SET qr=? WHERE id=?', credential(b.issued), b.id)
       log(b.id)
       return {}
     }
@@ -567,6 +592,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         g,
         str(b.name),
         w ? { ...config, checkout: w.checkout } : config,
+        false,
+        hosted && b.change ? b.change.key : undefined,
       )
       if (w) {
         const settings = getPolicy(q, config, { id: sid, day })
@@ -605,7 +632,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
     case 'correct': {
       need(act)
       const s =
-          config.shared && act === 'scan' && !b.sid && b.device === undefined ? daily() : session(),
+          config.shared && !b.sid && b.change && b.dailyGroup && ['scan', 'manual'].includes(act)
+            ? daily(b.dailyGroup)
+            : config.shared && act === 'scan' && !b.sid && b.device === undefined
+              ? daily()
+              : session(),
         correction = act === 'correct'
       check(s, 'Add participants before scanning.')
       const policy = getPolicy(q, config, s)
@@ -635,9 +666,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
       check(m, 'Student outside the session roster.')
       let ts = now
       if (b.device !== undefined) {
-        need('offline')
+        if (act === 'scan') need('offline')
         check(
-          act === 'scan' &&
+          (act === 'scan' || (hosted && act === 'manual' && !!b.change)) &&
             Number.isSafeInteger(b.device) &&
             b.device <= now + 60000 &&
             now - b.device < dayMs,
@@ -666,6 +697,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now()) {
         warning = windowWarning(policy.window, time, b.out)
         if (config.shared) time += ':' + String(new Date(ts).getUTCSeconds()).padStart(2, '0')
         ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b))
+        if (act === 'scan') stamp()
         if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
         log([s.id, st.id, status, b.device ? 'offline' : 'online', b.out ? 'out' : 'in'].join(' · '))
       }
