@@ -13,7 +13,32 @@ const p = await ctx.newPage()
 p.setDefaultTimeout(7000)
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message))
-const click = (name, root = p) => root.getByRole('button', { name, exact: true }).first().click()
+const click = async (name, root = p) => {
+  const target = root.getByRole('button', { name, exact: true }).first()
+  if (
+    [
+      'Settings',
+      'Scan',
+      'Records',
+      'People',
+      'Students',
+      'Overview',
+      'Scanner',
+      'Sessions',
+      'Team',
+      'Reports',
+      'Health',
+      'Activity',
+      'Sign out',
+      'Exit preview',
+    ].includes(name) &&
+    !(await target.isVisible())
+  ) {
+    const menu = root.getByRole('button', { name: 'Menu', exact: true }).first()
+    if (await menu.isVisible()) await menu.click()
+  }
+  await target.click()
+}
 const see = (t) => p.getByText(t).first().waitFor()
 let srv
 try {
@@ -104,6 +129,7 @@ try {
   await click('Close')
   await p.getByRole('button', { name: /^Advanced builder/ }).click()
   await p.getByText('Attendance trend').first().waitFor({ state: 'attached' })
+  if (await p.locator('.builder .top .afMenu').isVisible()) await click('Setup menu')
   await click('Brand & layout')
   await click('Open preview')
   await p.getByLabel('Preview screen').selectOption('Offline scanner')
