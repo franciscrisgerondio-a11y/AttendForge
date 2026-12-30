@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { run, schema } from '../cloud/engine.js'
 import { tick, getValue, putValue } from '../cloud/operations.js'
-import { check, validate, normalized, id, digest } from '../src/model.js'
+import { check, validate, normalized, id, digest, clock } from '../src/model.js'
 import { checkTheme, importDesign } from '../src/theme-engine.js'
 import { snapshot } from '../src/themes.js'
 
@@ -406,221 +406,300 @@ export class Hub extends DurableObject {
           run(q, p, u, b)
         }
         const owner = this.authorize(u)
-        const total = one('SELECT * FROM usage WHERE day=?', day()) || {}
-        total.bytes = this.ctx.storage.sql.databaseSize
-        const admin = ['dashboard', 'pause', 'resume', 'deleteTracker', 'revoke', 'restoreDevice']
-        if (![...admin, 'profile', 'backupPage', 'backup', 'accept'].includes(a)) {
-          check(!this.get('paused'), 'Resume publishing to use this tracker.')
+        // The mutation and its acknowledgement commit together, even if the response is lost.
+        const op = b.change
+        if (op) {
           check(
-            ['report', 'usage', 'audit'].includes(a) ||
-              !Object.keys(caps).some((k) => total[k] >= caps[k]),
-            'Capacity reached. Save a backup and check usage in Share & manage.',
+            [
+              'import',
+              'edit',
+              'archive',
+              'rotate',
+              'open',
+              'close',
+              'scan',
+              'manual',
+              'correct',
+              'addGroup',
+              'renameGroup',
+              'deleteGroup',
+              'design',
+            ].includes(a) &&
+              typeof op.key === 'string' &&
+              uuid.test(op.key),
+            'Invalid shared change.',
           )
-        }
-        if (a === 'profile' || a === 'accept') {
-          return {
-            data: {
-              ...snapshot(p),
-              designVersion: this.get('designVersion') || 'initial',
-              id: p.id,
-              title: p.title,
-              school: p.school,
-              zone: p.zone,
-              shared: p.shared,
-              ...(owner ? { groups: p.groups } : {}),
-              ownerLabel: p.ownerLabel,
-              type: p.type,
-              privacy: p.privacy,
-              warning: p.warning,
-              threshold: p.threshold,
-              start: p.start,
-              end: p.end,
-              repeat: p.repeat,
-              excused: p.excused,
-              maintenance: false,
-              interval: p.interval,
-              autoBackup: false,
-              owner,
-              paused: !!this.get('paused'),
-            },
+          if (a !== 'scan') {
+            q(
+              'CREATE TABLE IF NOT EXISTS outbox_receipts(k TEXT PRIMARY KEY,uid TEXT,action TEXT,t INTEGER,result TEXT)',
+            )
+            const seen = one('SELECT * FROM outbox_receipts WHERE k=?', op.key)
+            if (seen) {
+              check(seen.uid === u.uid && seen.action === a, 'Change already used.')
+              return { data: JSON.parse(seen.result) }
+            }
           }
-        }
-        if (['addGroup', 'renameGroup', 'deleteGroup'].includes(a)) {
-          check(owner, 'Owner access required.')
-          const removing = a === 'deleteGroup',
-            editing = a !== 'addGroup',
-            old = b.previous
-          if (editing)
-            check(old !== 'Everyone' && p.groups.includes(old), 'Select an existing group first.')
-          const name = removing ? 'Everyone' : typeof b.name === 'string' ? b.name.trim() : ''
-          if (!removing)
+          if (op.day && a === 'open')
             check(
-              name &&
-                name.length <= 80 &&
-                !/[<>\x00-\x1f]/.test(name) &&
-                !Object.hasOwn(Object.prototype, name) &&
-                name.toLowerCase() !== 'everyone' &&
-                !p.groups.some((v) => v !== old && v.toLowerCase() === name.toLowerCase()) &&
-                !one('SELECT 1 FROM sessions WHERE g=? AND g<>? LIMIT 1', name, editing ? old : ''),
-              'Choose a new group name. Previous sessions reserve their historical group names.',
+              op.day === clock(p.zone).date,
+              'The session date has passed. Review the offline session.',
             )
-          const next = {
-            ...p,
-            groups: !editing
-              ? [...p.groups, name]
-              : removing
-                ? [...new Set(['Everyone', ...p.groups.filter((g) => g !== old)])]
-                : p.groups.map((g) => (g === old ? name : g)),
-          }
-          if (editing) {
-            next.units = { ...p.units }
-            if (!removing && Object.hasOwn(next.units, old)) next.units[name] = next.units[old]
-            delete next.units[old]
-            next.schedules = (p.schedules || [])
-              .filter((x) => !removing || x.g !== old)
-              .map((x) => (x.g === old ? { ...x, g: name } : x))
-            for (const table of ['staff', 'invites']) {
-              for (const row of q('SELECT rowid AS rid,groupset FROM ' + table)) {
-                const list = JSON.parse(row.groupset)
-                if (!list.includes(old)) continue
-                const updated = list
-                  .filter((g) => !removing || g !== old)
-                  .map((g) => (g === old ? name : g))
-                if (!updated.length && table === 'invites')
-                  q('DELETE FROM invites WHERE rowid=?', row.rid)
-                else
-                  q(
-                    'UPDATE ' + table + ' SET groupset=? WHERE rowid=?',
-                    JSON.stringify(updated),
-                    row.rid,
-                  )
-              }
-            }
-            if (removing) {
-              q('UPDATE sessions SET closed=1 WHERE g=? AND closed=0', old)
-              q('UPDATE enrollments SET g=? WHERE g=? AND year=?', name, old, this.get('year') ?? p.year)
-              if (p.shared)
-                q(
-                  "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT s.id,t.id,t.name,'Pending' FROM sessions s JOIN students t ON t.g=? AND t.active=1 WHERE s.g=? AND s.closed=0 AND s.name='Daily check-in'",
-                  old,
-                  name,
-                )
-            } else {
-              q('UPDATE sessions SET g=? WHERE g=?', name, old)
-              q('UPDATE enrollments SET g=? WHERE g=?', name, old)
-            }
-            q('UPDATE students SET g=? WHERE g=?', name, old)
-          }
-          validate(next)
-          check(
-            new TextEncoder().encode(JSON.stringify(next)).length <= 1600000,
-            'Reduce your images first.',
-          )
-          this.set('configuration', next)
-          this.set('revision', id())
-          this.set('designVersion', id())
-          q(
-            'INSERT INTO audit VALUES(?,?,?,?)',
-            Date.now(),
-            u.email,
-            a,
-            editing ? old + ' → ' + name : name,
-          )
-          return {
-            data: {
-              message: removing
-                ? 'Group deleted · people and records kept'
-                : editing
-                  ? 'Group renamed · ' + name
-                  : 'Group added · ' + name,
-            },
-          }
         }
-        if (a === 'design') {
-          check(owner, 'Owner access required.')
-          check(
-            b.version === (this.get('designVersion') || 'initial'),
-            'Design changed on another device. Reopen the editor.',
-          )
-          const design = importDesign(b.theme, p)
-          const updated = { ...p, ...design }
-          validate(updated)
-          check(
-            new TextEncoder().encode(JSON.stringify(updated)).length <= 1600000,
-            'Reduce your images.',
-          )
-          const version = id()
-          this.set('configuration', updated)
-          this.set('designVersion', version)
-          this.set('revision', id())
-          q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, 'design', 'Updated appearance')
-          return { data: { version } }
-        }
-        if (admin.includes(a)) {
-          check(owner, 'Owner access required.')
-          if (a === 'dashboard') {
-            const devices = q(
-              'SELECT ref,email,label,seen,revoked,device=? AS current FROM devices JOIN staff USING(uid) ORDER BY seen DESC',
-              u.device,
+        const last = op?.after ? this.get('offlineHead') : null
+        const sameBase =
+          op &&
+          (op.base === this.get('revision') ||
+            (last &&
+              last.key === op.after &&
+              last.uid === u.uid &&
+              last.device === u.device &&
+              last.base === op.base &&
+              last.revision === this.get('revision')))
+        if (op?.base && ['correct', 'deleteGroup', 'close'].includes(a))
+          check(sameBase, 'Attendance changed on another device. Review before continuing.')
+        const executeChange = () => {
+          const total = one('SELECT * FROM usage WHERE day=?', day()) || {}
+          total.bytes = this.ctx.storage.sql.databaseSize
+          const admin = ['dashboard', 'pause', 'resume', 'deleteTracker', 'revoke', 'restoreDevice']
+          if (![...admin, 'profile', 'backupPage', 'backup', 'accept'].includes(a)) {
+            check(!this.get('paused'), 'Resume publishing to use this tracker.')
+            check(
+              ['report', 'usage', 'audit'].includes(a) ||
+                !Object.keys(caps).some((k) => total[k] >= caps[k]),
+              'Capacity reached. Save a backup and check usage in Share & manage.',
             )
+          }
+          if (a === 'profile' || a === 'accept') {
             return {
               data: {
-                devices,
-                usage: { ...total },
-                caps,
-                identityCheck: !!this.env.MAINT_REFRESH,
+                ...snapshot(p),
+                designVersion: this.get('designVersion') || 'initial',
+                id: p.id,
+                title: p.title,
+                school: p.school,
+                zone: p.zone,
+                shared: p.shared,
+                ...(owner ? { groups: p.groups } : {}),
+                ownerLabel: p.ownerLabel,
+                type: p.type,
+                privacy: p.privacy,
+                warning: p.warning,
+                threshold: p.threshold,
+                start: p.start,
+                checkout: p.checkout,
+                grace: p.grace,
+                end: p.end,
+                repeat: p.repeat,
+                excused: p.excused,
+                maintenance: false,
+                interval: p.interval,
+                autoBackup: false,
+                owner,
                 paused: !!this.get('paused'),
-                last: this.get('heartbeat'),
               },
             }
           }
-          fresh(u)
-          if (a === 'deleteTracker') {
+          if (['addGroup', 'renameGroup', 'deleteGroup'].includes(a)) {
+            check(owner, 'Owner access required.')
+            const removing = a === 'deleteGroup',
+              editing = a !== 'addGroup',
+              old = b.previous
+            if (editing)
+              check(old !== 'Everyone' && p.groups.includes(old), 'Select an existing group first.')
+            const name = removing ? 'Everyone' : typeof b.name === 'string' ? b.name.trim() : ''
+            if (!removing)
+              check(
+                name &&
+                  name.length <= 80 &&
+                  !/[<>\x00-\x1f]/.test(name) &&
+                  !Object.hasOwn(Object.prototype, name) &&
+                  name.toLowerCase() !== 'everyone' &&
+                  !p.groups.some((v) => v !== old && v.toLowerCase() === name.toLowerCase()) &&
+                  !one('SELECT 1 FROM sessions WHERE g=? AND g<>? LIMIT 1', name, editing ? old : ''),
+                'Choose a new group name. Previous sessions reserve their historical group names.',
+              )
+            const next = {
+              ...p,
+              groups: !editing
+                ? [...p.groups, name]
+                : removing
+                  ? [...new Set(['Everyone', ...p.groups.filter((g) => g !== old)])]
+                  : p.groups.map((g) => (g === old ? name : g)),
+            }
+            if (editing) {
+              next.units = { ...p.units }
+              if (!removing && Object.hasOwn(next.units, old)) next.units[name] = next.units[old]
+              delete next.units[old]
+              next.schedules = (p.schedules || [])
+                .filter((x) => !removing || x.g !== old)
+                .map((x) => (x.g === old ? { ...x, g: name } : x))
+              for (const table of ['staff', 'invites']) {
+                for (const row of q('SELECT rowid AS rid,groupset FROM ' + table)) {
+                  const list = JSON.parse(row.groupset)
+                  if (!list.includes(old)) continue
+                  const updated = list
+                    .filter((g) => !removing || g !== old)
+                    .map((g) => (g === old ? name : g))
+                  if (!updated.length && table === 'invites')
+                    q('DELETE FROM invites WHERE rowid=?', row.rid)
+                  else
+                    q(
+                      'UPDATE ' + table + ' SET groupset=? WHERE rowid=?',
+                      JSON.stringify(updated),
+                      row.rid,
+                    )
+                }
+              }
+              if (removing) {
+                q('UPDATE sessions SET closed=1 WHERE g=? AND closed=0', old)
+                q(
+                  'UPDATE enrollments SET g=? WHERE g=? AND year=?',
+                  name,
+                  old,
+                  this.get('year') ?? p.year,
+                )
+                if (p.shared)
+                  q(
+                    "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT s.id,t.id,t.name,'Pending' FROM sessions s JOIN students t ON t.g=? AND t.active=1 WHERE s.g=? AND s.closed=0 AND s.name='Daily check-in'",
+                    old,
+                    name,
+                  )
+              } else {
+                q('UPDATE sessions SET g=? WHERE g=?', name, old)
+                q('UPDATE enrollments SET g=? WHERE g=?', name, old)
+              }
+              q('UPDATE students SET g=? WHERE g=?', name, old)
+            }
+            validate(next)
             check(
-              (this.get('paused') || b.confirmId === p.id) && b.confirm === p.title,
-              'Select the tracker and confirm its name first.',
+              new TextEncoder().encode(JSON.stringify(next)).length <= 1600000,
+              'Reduce your images first.',
             )
-            for (const { name } of q(
-              "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
-            )) {
-              if (/^[a-z_]+$/i.test(name)) q('DELETE FROM "' + name + '"')
+            this.set('configuration', next)
+            this.set('revision', id())
+            this.set('designVersion', op?.key || id())
+            q(
+              'INSERT INTO audit VALUES(?,?,?,?)',
+              Date.now(),
+              u.email,
+              a,
+              editing ? old + ' → ' + name : name,
+            )
+            return {
+              data: {
+                message: removing
+                  ? 'Group deleted · people and records kept'
+                  : editing
+                    ? 'Group renamed · ' + name
+                    : 'Group added · ' + name,
+              },
             }
-            this.set('deleted', true)
-            return { data: { deleted: true } }
           }
-          if (a === 'revoke' || a === 'restoreDevice') {
-            const target = one('SELECT * FROM devices WHERE ref=?', b.ref)
-            check(target && target.device !== u.device, 'Choose a different device.')
-            q('UPDATE devices SET revoked=? WHERE ref=?', a === 'revoke' ? 1 : 0, b.ref)
-            if (a === 'revoke')
-              q('INSERT OR REPLACE INTO revocations VALUES(?,?)', target.uid, Date.now())
-          } else {
-            this.set('paused', a === 'pause')
-            if (a === 'pause') {
-              q('DELETE FROM invites')
-              this.set('transfer', null)
+          if (a === 'design') {
+            check(owner, 'Owner access required.')
+            check(
+              b.version === (this.get('designVersion') || 'initial'),
+              'Design changed on another device. Reopen the editor.',
+            )
+            const design = importDesign(b.theme, p)
+            const updated = { ...p, ...design }
+            validate(updated)
+            check(
+              new TextEncoder().encode(JSON.stringify(updated)).length <= 1600000,
+              'Reduce your images.',
+            )
+            const version = op?.key || id()
+            this.set('configuration', updated)
+            this.set('designVersion', version)
+            this.set('revision', id())
+            q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, 'design', 'Updated appearance')
+            return { data: { version } }
+          }
+          if (admin.includes(a)) {
+            check(owner, 'Owner access required.')
+            if (a === 'dashboard') {
+              const devices = q(
+                'SELECT ref,email,label,seen,revoked,device=? AS current FROM devices JOIN staff USING(uid) ORDER BY seen DESC',
+                u.device,
+              )
+              return {
+                data: {
+                  devices,
+                  usage: { ...total },
+                  caps,
+                  identityCheck: !!this.env.MAINT_REFRESH,
+                  paused: !!this.get('paused'),
+                  last: this.get('heartbeat'),
+                },
+              }
             }
+            fresh(u)
+            if (a === 'deleteTracker') {
+              check(
+                (this.get('paused') || b.confirmId === p.id) && b.confirm === p.title,
+                'Select the tracker and confirm its name first.',
+              )
+              for (const { name } of q(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+              )) {
+                if (/^[a-z_]+$/i.test(name)) q('DELETE FROM "' + name + '"')
+              }
+              this.set('deleted', true)
+              return { data: { deleted: true } }
+            }
+            if (a === 'revoke' || a === 'restoreDevice') {
+              const target = one('SELECT * FROM devices WHERE ref=?', b.ref)
+              check(target && target.device !== u.device, 'Choose a different device.')
+              q('UPDATE devices SET revoked=? WHERE ref=?', a === 'revoke' ? 1 : 0, b.ref)
+              if (a === 'revoke')
+                q('INSERT OR REPLACE INTO revocations VALUES(?,?)', target.uid, Date.now())
+            } else {
+              this.set('paused', a === 'pause')
+              if (a === 'pause') {
+                q('DELETE FROM invites')
+                this.set('transfer', null)
+              }
+            }
+            this.set('revision', id())
+            q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, a, b.ref || '')
+            return { data: { ok: true } }
           }
-          this.set('revision', id())
-          q('INSERT INTO audit VALUES(?,?,?,?)', Date.now(), u.email, a, b.ref || '')
-          return { data: { ok: true } }
+          check(!['restorePoint', 'activate'].includes(a), 'Unavailable in managed mode.')
+          if (a === 'invite')
+            check(
+              one('SELECT count(*) n FROM invites WHERE expires>?', Date.now()).n < 40,
+              'Too many active invitations. Cancel an invitation first.',
+            )
+          const data = run(q, p, u, b, false, Date.now(), true)
+          if (a === 'usage') data.current = { day: day(), reads: 0, writes: 0, requests: 0, ...total }
+          if (a === 'state') {
+            data.caps = caps
+            data.monitoring = !!this.env.MAINT_REFRESH
+            data.revision = this.get('revision')
+            data.designVersion = this.get('designVersion') || 'initial'
+          }
+          if (a === 'remove') q('DELETE FROM devices WHERE uid=?', b.uid)
+          return { data }
         }
-        check(!['restorePoint', 'activate'].includes(a), 'Unavailable in managed mode.')
-        if (a === 'invite')
-          check(
-            one('SELECT count(*) n FROM invites WHERE expires>?', Date.now()).n < 40,
-            'Too many active invitations. Cancel an invitation first.',
+        const result = executeChange()
+        if (op?.base && sameBase)
+          this.set('offlineHead', {
+            key: op.key,
+            uid: u.uid,
+            device: u.device,
+            base: op.base,
+            revision: this.get('revision'),
+          })
+        if (op && a !== 'scan')
+          q(
+            'INSERT INTO outbox_receipts VALUES(?,?,?,?,?)',
+            op.key,
+            u.uid,
+            a,
+            Date.now(),
+            JSON.stringify(result.data),
           )
-        const data = run(q, p, u, b)
-        if (a === 'usage') data.current = { day: day(), reads: 0, writes: 0, requests: 0, ...total }
-        if (a === 'state') {
-          data.caps = caps
-          data.monitoring = !!this.env.MAINT_REFRESH
-          data.revision = this.get('revision')
-          data.designVersion = this.get('designVersion') || 'initial'
-        }
-        if (a === 'remove') q('DELETE FROM devices WHERE uid=?', b.uid)
-        return { data }
+        return result
       }),
     )
     if (result.data && (result.data.deleted || before !== this.get('revision')))
@@ -643,6 +722,8 @@ export class Hub extends DurableObject {
     const before = this.get('revision')
     this.ctx.storage.transactionSync(() => {
       if (!this.get('paused')) tick(this.q, p, at)
+      if (this.one("SELECT name FROM sqlite_master WHERE name='outbox_receipts'"))
+        this.q('DELETE FROM outbox_receipts WHERE t<?', at - 30 * 86400000)
       this.q('DELETE FROM invites WHERE expires<?', at)
       this.q('DELETE FROM devices WHERE revoked=0 AND seen<?', at - 90 * 86400000)
       this.q('DELETE FROM usage WHERE day<?', new Date(at - 90 * 86400000).toISOString().slice(0, 10))
@@ -759,7 +840,8 @@ export default {
       }
       if (!input || typeof input !== 'object') return fail('Invalid request.', 400)
       const { action, tid: key, device, label, scannedAt, ...body } = input
-      if (action === 'scan' && scannedAt !== undefined) body.device = scannedAt
+      if ((action === 'scan' || (action === 'manual' && body.change)) && scannedAt !== undefined)
+        body.device = scannedAt
       if (!uuid.test(device) || typeof action !== 'string') return fail('Invalid device or action.', 400)
       u.device = await digest(JSON.stringify([u.uid, device]))
       u.label = String(label || 'Web browser').slice(0, 60)
