@@ -57,6 +57,8 @@ export function Install({ p }) {
     addEventListener('afinstall', change)
     return () => removeEventListener('afinstall', change)
   }, [])
+  let pinned=false
+  try{pinned=!!route&&localStorage.getItem('af-launch')===route}catch{}
   const prompt = window.afPrompt
   return (
     <div className="stack">
@@ -79,7 +81,7 @@ export function Install({ p }) {
                 } catch {
                   M('Use the browser menu to install.')
                 } finally {
-                  T(tick + 1)
+                  T(v=>v+1)
                 }
               }}
             >
@@ -89,7 +91,7 @@ export function Install({ p }) {
           <p>
             {ios()
               ? 'Open Safari, tap Share, choose Add to Home Screen and enable Open as Web App if shown.'
-              : 'In Chrome or Edge, open the browser menu and choose Install app or Add to Home screen if available.'}
+              : /Android/i.test(navigator.userAgent)?'Open this link in Chrome. Tap ⋮ → Add to Home screen → Install. If only a shortcut is offered, use it to reopen this site.':'Open this site in Edge or Chrome. Choose the install icon in the address bar, or open the browser menu and choose Apps → Install this site as an app if available.'}
           </p>
         </>
       )}
@@ -109,7 +111,7 @@ export function Install({ p }) {
             }
           }}
         >
-          {localStorage.getItem('af-launch') === route
+          {pinned
             ? 'Clear startup tracker'
             : 'Open this tracker at app launch'}
         </button>
