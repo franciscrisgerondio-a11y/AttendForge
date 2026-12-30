@@ -117,7 +117,32 @@ export async function test(mf, origin, token) {
   }
   const p = await make(0),
     g = await make(1)
-  const click = (name, page = p) => page.getByRole('button', { name, exact: true }).first().click()
+  const click = async (name, root = p) => {
+    const target = root.getByRole('button', { name, exact: true }).first()
+    if (
+      [
+        'Settings',
+        'Scan',
+        'Records',
+        'People',
+        'Students',
+        'Overview',
+        'Scanner',
+        'Sessions',
+        'Team',
+        'Reports',
+        'Health',
+        'Activity',
+        'Sign out',
+        'Exit preview',
+      ].includes(name) &&
+      !(await target.isVisible())
+    ) {
+      const menu = root.getByRole('button', { name: 'Menu', exact: true }).first()
+      if (await menu.isVisible()) await menu.click()
+    }
+    await target.click()
+  }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
     if (process.env.AF_TEST_TRANSFER) {
@@ -216,7 +241,12 @@ export async function test(mf, origin, token) {
       await first.setViewportSize({ width: 1366, height: 840 })
       await first.waitForTimeout(350)
       await first.screenshot({ path: '/tmp/afdesk11' + name + '.png' })
-      await click('QR cards', first.locator('.editGroups'))
+      if (await first.locator('.editGroups').isVisible())
+        await click('QR cards', first.locator('.editGroups'))
+      else {
+        await click('Design menu', first)
+        await click('QR cards', first.locator('.afDrawer'))
+      }
       await click('Iris', first)
       await first.waitForTimeout(350)
       assert.equal(
@@ -236,7 +266,10 @@ export async function test(mf, origin, token) {
           'QR cards',
           'More',
         ]) {
-          await click(label, first.locator('.editGroups'))
+          if (width <= 760) {
+            await click('Design menu', first)
+            await click(label, first.locator('.afDrawer'))
+          } else await click(label, first.locator('.editGroups'))
           const problems = await first
             .locator('.editor11')
             .evaluate((x) =>
@@ -252,7 +285,12 @@ export async function test(mf, origin, token) {
           assert.deepEqual(problems, [], label + ' ' + width + ' ' + JSON.stringify(problems))
         }
       }
-      await click('QR cards', first.locator('.editGroups'))
+      if (await first.locator('.editGroups').isVisible())
+        await click('QR cards', first.locator('.editGroups'))
+      else {
+        await click('Design menu', first)
+        await click('QR cards', first.locator('.afDrawer'))
+      }
       assert.equal(await first.getByLabel('QR pattern').inputValue(), 'Dots')
       console.log('40 design panel width checks passed')
 
@@ -272,6 +310,26 @@ export async function test(mf, origin, token) {
       await click('Open tracker', first)
       await click('Students', first)
       await first.locator('.syncStatus[data-live=true]').waitFor()
+      assert.equal(await first.getByRole('columnheader', { name: 'Group' }).count(), 0)
+      const groups = first.locator('.groupTools')
+      await groups.locator('summary').click()
+      await click('Add group', first)
+      await first.getByLabel('Group name', { exact: true }).fill('Science')
+      await click('Save', first.locator('dialog'))
+      await groups.getByText('Manage groups').waitFor()
+      if (!(await groups.getAttribute('open')) && !(await groups.locator('button').first().isVisible()))
+        await groups.locator('summary').click()
+      await click('Rename', groups)
+      await first.getByLabel('Group name', { exact: true }).fill('Arts')
+      await click('Save', first.locator('dialog'))
+      await first.waitForFunction(() =>
+        document.querySelector('.groupTools')?.textContent.includes('Arts'),
+      )
+      if (!(await groups.locator('button').first().isVisible())) await groups.locator('summary').click()
+      await click('Delete', groups)
+      await click('Confirm', first.locator('.afAsk'))
+      await groups.getByText('Groups (optional)').waitFor()
+      console.log('Hosted optional groups passed')
       await snap('roster', first, first.getByText('Import CSV', { exact: true }))
       await first
         .locator('input[accept=".csv"]')
@@ -328,7 +386,12 @@ export async function test(mf, origin, token) {
       await click('Close', dialogue)
       await click('Share & manage', first)
       await click('Brand & layout', first)
-      await click('QR cards', first.locator('.editGroups'))
+      if (await first.locator('.editGroups').isVisible())
+        await click('QR cards', first.locator('.editGroups'))
+      else {
+        await click('Design menu', first)
+        await click('QR cards', first.locator('.afDrawer'))
+      }
       await first.getByLabel('QR pattern').waitFor()
       assert.equal(await first.getByLabel('QR pattern').inputValue(), 'Dots')
       await click('Lagoon', first)
@@ -371,8 +434,11 @@ export async function test(mf, origin, token) {
       await snap('dashboard', first, first.locator('.afProjects button'))
       await click('Joined', first)
       await see('No matches', first)
-      await click('All', first)
-      await find.fill('')
+      await first.getByRole('link', { name: 'AttendForge home' }).click()
+      await first.getByRole('button', { name: 'All', exact: true, pressed: true }).waitFor()
+      assert.equal(await find.inputValue(), '')
+      await see('Robotics Club', first)
+      console.log('Logo returns to unfiltered home')
       for (const width of [320, 375, 768, 1280]) {
         await first.setViewportSize({ width, height: 820 })
         assert.ok(
@@ -397,6 +463,16 @@ export async function test(mf, origin, token) {
       await click('Close', first)
       await snap('install', first, first.getByText('Install app', { exact: true }))
       await first.getByText('Install app', { exact: true }).click()
+      await first.evaluate(() => {
+        const ev = new Event('beforeinstallprompt', { cancelable: true })
+        ev.prompt = async () => {
+          window.installCount = (window.installCount || 0) + 1
+        }
+        ev.userChoice = Promise.resolve({ outcome: 'accepted' })
+        dispatchEvent(ev)
+      })
+      await click('Install on this device', first)
+      assert.equal(await first.evaluate(() => window.installCount), 1)
       await first.evaluate(() => dispatchEvent(new Event('appinstalled')))
       await first.getByText('Already running as an app').waitFor()
       await click('Close', first)
@@ -487,11 +563,11 @@ export async function test(mf, origin, token) {
     assert.match(readFileSync(await (await report).path(), 'utf8'), /Kai/)
     await g.evaluate(() => navigator.serviceWorker.ready.then(() => true))
     await g.waitForFunction(() => !!navigator.serviceWorker.controller)
-    g.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('sample-password-99') : d.accept()))
-    const ready = g.waitForEvent('dialog', (d) => d.type() === 'alert')
     await snap('prepare', g, btn(g, 'Prepare offline session'))
     await click('Prepare offline session', g)
-    await ready
+    await g.locator('.afAsk input').fill('sample-password-99')
+    await click('Continue', g.locator('.afAsk'))
+    await click('Got it', g)
     await g.waitForFunction(() => !document.querySelector('button[disabled].primary'))
     await g.context().setOffline(true)
     await g.reload()
@@ -509,9 +585,10 @@ export async function test(mf, origin, token) {
       .waitFor({ timeout: 16000 })
     await click('Share & manage')
     await see('guest@example.org')
-    p.once('dialog', (d) => d.accept())
+
     await snap('revoke', p, btn(p, 'Revoke'))
     await click('Revoke')
+    await click('Confirm', p.locator('.afAsk'))
     await see(/Revoked/)
     await g.goto(tracker)
     await g.reload()
