@@ -672,6 +672,7 @@ body:has(dialog[open], .studio.expanded) {
   min-height: 32px;
 }
 .device button {
+  border-radius: 7px;
   border: 0;
   color: #64738b;
 }
