@@ -1,3 +1,4 @@
+import { askUser } from './ask.js'
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
 import { Camera, ImageUp, LockKeyhole, RefreshCw, Flashlight, ScanLine } from 'lucide-react'
@@ -319,7 +320,7 @@ const boxKey = (p) => 'AF-queue-' + p.id
 export async function prepare(p, api, s, user) {
   const k = boxKey(p)
   check(!(await get(k)), 'Unlock or clear the previous offline session first.')
-  const pass = prompt(
+  const pass = await askUser.prompt(
     'Trusted device only. Choose a private offline passphrase (12+ characters). Keep it until synchronization.',
   )
   if (!pass) return
@@ -330,7 +331,9 @@ export async function prepare(p, api, s, user) {
     check(!previous, 'Close the other prepared session first.')
     return encrypted
   })
-  alert('Ready for offline use. Open Offline scanner on this device and enter the passphrase.')
+  await askUser.alert(
+    'Ready for offline use. Open Offline scanner on this device and enter the passphrase.',
+  )
 }
 export function Offline({ p, api, uid, close }) {
   const k = boxKey(p),
@@ -490,7 +493,9 @@ export function Offline({ p, api, uid, close }) {
             onClick={async () => {
               if (
                 !busy.current &&
-                confirm('Permanently erase this local session and ' + box.q.length + ' pending scans?')
+                (await askUser.confirm(
+                  'Permanently erase this local session and ' + box.q.length + ' pending scans?',
+                ))
               ) {
                 await task(async () => {
                   await update(k, (prior) => {
