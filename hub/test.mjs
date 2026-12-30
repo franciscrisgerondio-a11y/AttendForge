@@ -213,6 +213,19 @@ if (process.env.UI9) {
       console.log(
         'One-time subscriptions, tenant and origin checks, stale theme edits, offline times and owner safeguards passed',
       )
+      const copy = await call({
+        ...payload,
+        project: { ...projectData, id: id() },
+        seed: {
+          groups: ['Empty'],
+          people: [{ id: '100', name: 'Dee', group: 'Purple', qr: 'test100' }],
+          rows: [{ id: '100', at: Date.now() - 86400000, status: 'Present', action: 'In' }],
+        },
+      })
+      const migrated = await call({ tid: copy.tid, action: 'state' })
+      assert.equal(migrated.students[0].g, 'Purple')
+      assert.ok(migrated.groups.includes('Empty'))
+      assert.ok(migrated.sessions.some((s) => s.closed && s.g === 'Purple'))
       await deny({ tid, action: 'addGroup', name: 'Science' }, guest)
       await a('addGroup', { name: 'Science' })
       await deny({ tid, action: 'addGroup', name: 'science' })
@@ -246,6 +259,19 @@ if (process.env.UI9) {
         await a('scan', { sid: session.sid, event: id(), value: sam.qr })
         await a('scan', { sid: session.sid, event: id(), value: sam.qr, out: true })
       }
+      await deny({ tid, action: 'renameGroup', previous: 'Science', name: 'Arts' }, guest)
+      await a('renameGroup', { previous: 'Science', name: 'Arts' })
+      const renamed = await a('state')
+      assert.equal(renamed.students.find((x) => x.id === 'SCI').g, 'Arts')
+      assert.equal(renamed.sessions.find((x) => x.id === morning.sid).g, 'Arts')
+      await deny({ tid, action: 'deleteGroup', previous: 'Arts' }, guest)
+      await deny({ tid, action: 'deleteGroup', previous: 'Everyone' })
+      await a('deleteGroup', { previous: 'Arts' })
+      const after = await a('state')
+      assert.deepEqual(after.groups, ['Everyone'])
+      assert.equal(after.students.find((x) => x.id === 'SCI').qr, sam.qr)
+      assert.equal(after.students.find((x) => x.id === 'SCI').g, 'Everyone')
+      assert.ok(after.sessions.find((x) => x.id === morning.sid).closed)
       const budget = await a('dashboard')
       assert.ok(budget.pool.reserved < budget.pool.pool && budget.caps.bytes >= 25000000)
       console.log('Group assignment, selected-session isolation, time rules and shared storage passed')
