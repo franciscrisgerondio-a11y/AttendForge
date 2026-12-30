@@ -45,7 +45,7 @@ export const putValue = (q, k, v) =>
   q('INSERT INTO system VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, JSON.stringify(v))
 export const getPolicy = (q, c, s) =>
   JSON.parse(q('SELECT rules FROM policy WHERE sid=?', s.id)[0]?.rules || 'null') || rule(c, s.day, s)
-export function createSession(q, c, day, g, name, slot = c, auto = false) {
+export function createSession(q, c, day, g, name, slot = c, auto = false, reservedId) {
   const policy = rule(c, day, slot)
   policy.year = getValue(q, 'year', c.year)
   if (slot.start >= policy.finish || !q('SELECT 1 FROM students WHERE g=? AND active=1 LIMIT 1', g)[0]) {
@@ -56,7 +56,7 @@ export function createSession(q, c, day, g, name, slot = c, auto = false) {
     if (auto) return
     throw Error('Name this session differently.')
   }
-  const sid = id()
+  const sid = reservedId || id()
   q(
     'INSERT INTO sessions VALUES(?,?,?,?,0,?,?,?,?)',
     sid,
