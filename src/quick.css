@@ -896,14 +896,29 @@ dialog progress {
   font-size: 15px;
 }
 .afMeter {
-  padding: 14px 6px;
+  padding: 14px 2px 0;
   color: #475d76;
   font-size: 14px;
 }
 .afMeter progress {
-  accent-color: #007569;
-  height: 10px;
-  width: 130px;
+  appearance: none;
+  height: 7px;
+  width: 132px;
+  background: var(--slot-track, #d7e2ea);
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.afMeter progress::-webkit-progress-bar {
+  background: transparent;
+}
+.afMeter progress::-webkit-progress-value {
+  background: var(--slot-fill, #007569);
+  border-radius: 999px;
+}
+.afMeter progress::-moz-progress-bar {
+  background: var(--slot-fill, #007569);
+  border-radius: 999px;
 }
 .afTools {
   margin: 22px 0 16px;
@@ -924,19 +939,132 @@ dialog progress {
   min-height: 42px;
   width: 200px;
 }
+
 .afFilter {
   margin-right: auto;
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px;
+  background: #e6eef5;
+  border: 1px solid #d5e0ec;
+  border-radius: 17px;
 }
-.afFilter button {
-  border: 1px solid transparent;
+.afSpace .afFilter button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 15px;
   background: transparent;
-  color: #40566e;
-  padding-inline: 16px;
+  color: #344d65;
+  border: 0;
+  border-radius: 12px;
 }
-.afFilter [aria-pressed='true'] {
+.afSpace .afFilter button:hover:not(:disabled) {
+  background: #f8fbff;
+}
+.afSpace .afFilter button[aria-pressed='true'],
+.afSpace .afFilter button[aria-pressed='true']:hover {
   background: #152e49;
+  color: #fff;
+}
+.afSpace .afFilter button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+.afTools label:focus-within {
+  outline: 3px solid #3573d6;
+  outline-offset: 2px;
+}
+.afSpace .afTools label input[type='search'] {
+  min-width: 0;
+  background: transparent;
+  outline: 0;
+  box-shadow: none;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+}
+.afSpace .afTools label input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+.afTools label svg {
+  flex: none;
+}
+.afTools > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.afSpace.Dark .afMeter {
+  color: var(--muted);
+  --slot-track: #3c546d;
+  --slot-fill: #65dfc1;
+}
+.afSpace.Dark .afTools label {
+  color: var(--muted);
+}
+.afSpace.Dark .afTools label:focus-within {
+  outline-color: #73dfce;
+}
+.afSpace.Dark .afFilter {
+  background: var(--paper);
+  border-color: var(--line);
+}
+.afSpace.Dark .afFilter button {
+  background: transparent;
+  color: var(--muted);
+}
+.afSpace.Dark .afFilter button:hover:not(:disabled) {
+  background: #2a425c;
   color: white;
+}
+.afSpace.Dark .afFilter button[aria-pressed='true'],
+.afSpace.Dark .afFilter button[aria-pressed='true']:hover {
+  background: #08756b;
+  color: white;
+}
+.afSpace.Dark .afExample i {
+  color: #203c84;
+}
+.afSpace.Dark .afExample small,
+.afSpace.Dark .afExample svg,
+.afSpace.Dark .afEmpty svg {
+  color: #7de6ca;
+}
+.afSpace.Dark .afExample > div + div {
+  border-color: var(--line);
+}
+.afSpace.Dark .afMain:hover:not(:disabled) {
+  color: #103436;
+}
+.afSpace.Dark .afProjects button.removeProject {
+  color: #ffb3b7;
+  background: transparent;
+  border-color: transparent;
+}
+.afSpace.Dark .afProjects button.removeProject:hover {
+  background: #582d3a;
+}
+.afSpace.Dark :is(.afExtras, .afProjects) button > svg:last-child {
+  color: var(--muted);
+}
+.afSpace.Dark .afProjects button.removeProject svg {
+  color: inherit;
+}
+.afSpace.Dark footer {
+  background: transparent;
+}
+.afSpace.Dark .afEmpty p,
+.afSpace.Dark .afExtras small,
+.afSpace.Dark .projectTile small {
+  color: var(--muted);
+}
+.afSpace .afProjects button:first-child > span:not(.afIcon),
+.afSpace .afExtras button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .afExtras,
 .afProjects {
@@ -1096,7 +1224,7 @@ dialog progress {
   .afFilter {
     width: 100%;
   }
-  .afFilter button {
+  .afSpace .afFilter button {
     flex: 1;
     padding: 8px;
   }
@@ -1107,7 +1235,7 @@ dialog progress {
     width: 100%;
   }
   .afTools {
-    margin-top: 8px;
+    margin-top: 16px;
   }
   .afExtras button,
   .afProjects button {
@@ -1611,6 +1739,8 @@ body:has(.editor11) {
   white-space: normal;
 }
 .steps2 button {
+  min-height: 44px;
+  border-radius: 10px;
   background: transparent;
   border: 0;
 }
@@ -1824,8 +1954,7 @@ body:has(.editor11) {
     .afExample,
     article,
     .afTools label,
-    dialog,
-    .afFilter
+    dialog
   ) {
   background: var(--paper);
   color: var(--ink);
@@ -1836,10 +1965,6 @@ body:has(.editor11) {
 }
 .afSpace.Dark .afMain {
   background: #057168;
-  color: white;
-}
-.afSpace.Dark .afFilter [aria-pressed='true'] {
-  background: #036660;
   color: white;
 }
 @media (max-width: 760px) {
@@ -1870,12 +1995,12 @@ body:has(.editor11) {
 .afShelf .afMode svg {
   display: block !important;
 }
-.afSpace.Dark :is(.projectTile, .afExtras > button, .afEmpty, .afWelcome, .afMeter, .afCard) {
+.afSpace.Dark :is(.projectTile, .afExtras > button, .afEmpty, .afCard) {
   background: #1b2c40;
   color: #edf6ff;
   border-color: #38516c;
 }
-.afSpace.Dark :is(.afWarning, .afExample > div) {
+.afSpace.Dark .afWarning {
   color: #172335;
 }
 .quickBoard.track .quickHead .quickInner .org strong {
@@ -1929,4 +2054,37 @@ body:has(.editor11) {
   .quickHome header > .row {
     font-size: 15px;
   }
+}
+.afSpace .afShelf {
+  flex-wrap: wrap;
+}
+.afSpace .afShelf > * {
+  white-space: nowrap;
+  min-height: 44px;
+  min-width: 44px;
+}
+.afShelf .afHelp {
+  justify-content: center;
+}
+@media (max-width: 375px) {
+  .afShelf .afHelp span {
+    display: none;
+  }
+  .afShelf .afHelp svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  .afSpace .afShelf {
+    gap: 4px;
+  }
+  .afShelf .afIdentity {
+    font-size: 16px;
+    gap: 4px;
+  }
+}
+.device button:focus-visible,
+.steps2 button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
