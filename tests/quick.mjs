@@ -20,7 +20,32 @@ p.on('request', (r) => {
   if (/^https?:/.test(r.url())) issues.push(r.url())
 })
 p.setDefaultTimeout(5000)
-const click = (n, root = p) => root.getByRole('button', { name: n, exact: true }).first().click()
+const click = async (name, root = p) => {
+  const target = root.getByRole('button', { name, exact: true }).first()
+  if (
+    [
+      'Settings',
+      'Scan',
+      'Records',
+      'People',
+      'Students',
+      'Overview',
+      'Scanner',
+      'Sessions',
+      'Team',
+      'Reports',
+      'Health',
+      'Activity',
+      'Sign out',
+      'Exit preview',
+    ].includes(name) &&
+    !(await target.isVisible())
+  ) {
+    const menu = root.getByRole('button', { name: 'Menu', exact: true }).first()
+    if (await menu.isVisible()) await menu.click()
+  }
+  await target.click()
+}
 const fill = (n, v) => p.getByLabel(n, { exact: true }).first().fill(v)
 const see = (n) => p.getByText(n).first().waitFor()
 const file = (name, data, type = 'text/csv') => ({ name, mimeType: type, buffer: Buffer.from(data) })
@@ -90,7 +115,8 @@ try {
   await click('Brand & layout')
   await see('Design Studio')
   await shot('studio')
-  await click('QR cards', p.locator('.editGroups'))
+  await click('Design menu')
+  await click('QR cards', p.locator('.afDrawer'))
   await click('Iris')
   assert.equal(await p.getByLabel('QR pattern').inputValue(), 'Dots')
   await click('Apply design')
@@ -129,12 +155,13 @@ try {
   assert.equal(await p.getByText('José Cruz').count(), 0)
   await click('Settings')
   await click('Restore backup')
-  p.once('dialog', (d) => d.accept())
+
   await p
     .locator('dialog input[type=file]')
     .setInputFiles(file('test.afquick', backup, 'application/json'))
   await fill('Password', 'this is a test pass')
   await click('Restore')
+  await click('Confirm', p.locator('.afAsk'))
   await p.locator('dialog').waitFor({ state: 'detached' })
   await click('Records')
   await see('2 unique · 2 scans')
