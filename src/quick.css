@@ -1790,3 +1790,143 @@ body:has(.editor11) {
 .quickBoard.track .quickTitle:not([data-photo]) > div > small {
   color: var(--ink, #243248);
 }
+.groupTools {
+  padding: 6px;
+  max-width: 100%;
+}
+.groupTools summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 9px;
+}
+.groupTools .stack {
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.afSpace.Dark {
+  --page: #101b2a;
+  --paper: #1b2c40;
+  --ink: #edf6ff;
+  --line: #38516c;
+  --muted: #bdcbda;
+  background: var(--page);
+  color: var(--ink);
+  color-scheme: dark;
+}
+.afSpace.Dark
+  :is(
+    header,
+    footer,
+    button:not(.afMain),
+    a,
+    input,
+    select,
+    .afExample,
+    article,
+    .afTools label,
+    dialog,
+    .afFilter
+  ) {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.afSpace.Dark :is(h1, h2, h3, strong, small, p, span, .afIdentity, .afKicker) {
+  color: inherit;
+}
+.afSpace.Dark .afMain {
+  background: #057168;
+  color: white;
+}
+.afSpace.Dark .afFilter [aria-pressed='true'] {
+  background: #036660;
+  color: white;
+}
+@media (max-width: 760px) {
+  .editor11 .editTop > div > svg,
+  .editor11 .editTop small {
+    display: none;
+  }
+  .editor11 .editTop {
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  .editor11 .editTop .afMenu {
+    padding: 6px;
+    min-width: 36px;
+  }
+  .editor11 .editTop strong {
+    white-space: normal;
+    font-size: 13px;
+  }
+  .afSpace .afShelf {
+    gap: 6px;
+    padding: 8px;
+  }
+  .afSpace .afShelf .afMode {
+    margin-left: auto;
+  }
+}
+.afShelf .afMode svg {
+  display: block !important;
+}
+.afSpace.Dark :is(.projectTile, .afExtras > button, .afEmpty, .afWelcome, .afMeter, .afCard) {
+  background: #1b2c40;
+  color: #edf6ff;
+  border-color: #38516c;
+}
+.afSpace.Dark :is(.afWarning, .afExample > div) {
+  color: #172335;
+}
+.quickBoard.track .quickHead .quickInner .org strong {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.24;
+}
+.quickBoard.track .quickInner .org {
+  max-width: none;
+}
+.quickBoard.track .quickInner .org:after {
+  display: none !important;
+}
+.track .afMenu svg,
+.track .afMode svg {
+  display: block !important;
+}
+.quickHome.Dark {
+  background: #101b2a;
+  color: #edf6ff;
+  --ink: #edf6ff;
+  --line: #425970;
+  --paper: #1b2c40;
+  --muted: #bdcbda;
+  color-scheme: dark;
+}
+.quickHome.Dark :is(button:not(.primary), .btn:not(.primary), .homeProject, .card, details) {
+  background: #1b2c40;
+  color: #edf6ff;
+  border-color: #425970;
+}
+.quickHome.Dark :is(h1, h2, h3, small, p, strong) {
+  color: inherit;
+}
+.quickHome header .afMode {
+  margin-left: auto;
+  padding: 7px;
+  min-width: 38px;
+}
+@media (max-width: 480px) {
+  .quickHome header {
+    gap: 5px;
+  }
+  .quickHome header button:not(.afMode) svg {
+    display: none;
+  }
+  .quickHome header .afMode {
+    margin-left: auto;
+  }
+  .quickHome header > .row {
+    font-size: 15px;
+  }
+}
