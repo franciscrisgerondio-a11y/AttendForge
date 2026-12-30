@@ -23,8 +23,18 @@ const seed = {
   privacy: 'For authorized school staff only.',
   studio: { ...defaultStudio(), quality: 'Full quality' },
 }
-const themes = presets.map((t) => {
-  const project = applyPreset(seed, t.id)
+async function navigate(page, name) {
+  const menu = page.locator('.afMenu').first()
+  const mobile = await menu.isVisible()
+  if (mobile) await menu.click()
+  await page
+    .locator(mobile ? '.afDrawer' : 'nav')
+    .getByRole('button', { name, exact: true })
+    .click()
+}
+const variants = presets.flatMap((t) => ['Light', 'Dark'].map((mode) => ({ ...t, mode })))
+const themes = variants.map((t) => {
+  const project = { ...applyPreset(seed, t.id), mode: t.mode }
   return { ...project, appearance: compile(project) }
 })
 import { testShell as code } from './test-shell.mjs'
@@ -53,6 +63,7 @@ const shots = process.env.SNAPSHOTS
 if (shots) fs.mkdirSync(shots, { recursive: true })
 const problems = new Map()
 function problem(message, sample) {
+  if (!problems.has(message)) console.log(message, sample)
   problems.set(message, [...(problems.get(message) || []), sample])
 }
 const views = [...sections, 'Sign in', 'Offline scanner', 'Loading', 'Error', 'Activation']
@@ -75,17 +86,22 @@ try {
     p.setDefaultTimeout(15000)
     p.on('pageerror', (err) => problem(err.message, screen))
     await p.goto(pathToFileURL(file).href)
-    await p.evaluate(async (themes) => {
-      await window.boot(themes)
-      await Promise.all(
-        ['Inter', 'AFPixel', 'AFMono', 'AFEditorial'].map((font) => document.fonts.load('16px ' + font)),
-      )
-      window.renderView(0, 'Overview')
-    }, themes)
+    await p.evaluate(
+      async (themes) => {
+        await window.boot(themes)
+        await Promise.all(
+          ['Inter', 'AFPixel', 'AFMono', 'AFEditorial'].map((font) =>
+            document.fonts.load('16px ' + font),
+          ),
+        )
+        window.renderView(0, 'Overview')
+      },
+      themes.map((t) => ({ ...t, groups: screen === 'tablet' ? ['Grade 10'] : ['Everyone'] })),
+    )
     await p.getByText('Attendance trend').waitFor()
     for (const [j, view] of views.entries()) {
       if (sections.includes(view)) {
-        await p.locator('nav').getByRole('button', { name: view, exact: true }).click()
+        await navigate(p, view)
         await p.locator('.track[data-area="' + view + '"]').waitFor()
         if (view === 'Reports') await p.getByText('140 records').waitFor()
       } else {
@@ -95,40 +111,40 @@ try {
       await p.evaluate(async () => {
         for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame)
       })
-      for (const [i, t] of presets.entries()) {
-        const sample = screen + ' ' + view + ' ' + t.id
+      for (const [i, t] of variants.entries()) {
+        const sample = screen + ' ' + view + ' ' + t.id + ' ' + t.mode
         const result = await p.evaluate(
-          async ({ i, view, id, accent }) => {
+          async ({ i, view, id, mode, grouped, accent }) => {
             window.renderView(i, view)
-            await new Promise(requestAnimationFrame)
+            await document.fonts.ready
             const root = document.querySelector('#root > :is(.track,.entry)')
             const bad = []
-            if (!root || root.dataset.skin !== id || root.dataset.area !== view) return ['View mismatch']
+            if (
+              !root ||
+              !root.classList.contains(mode) ||
+              root.dataset.skin !== id ||
+              root.dataset.area !== view
+            )
+              return ['View mismatch']
             if (root.dataset.camera === 'on' && root.dataset.quality !== 'Performance')
               bad.push('scanner effects')
             if (getComputedStyle(root).getPropertyValue('--accent').trim() !== accent)
               bad.push('wrong color')
             const art = root.querySelector('.trackerHeading,.gate .org')
-            if (!art || getComputedStyle(art, '::after').backgroundImage === 'none')
-              bad.push('missing motif')
-            if (view === 'Overview') {
-              const img = new Image()
-              img.src = getComputedStyle(art, '::after').backgroundImage.slice(5, -2)
-              try {
-                await img.decode()
-                if (img.naturalWidth !== 216 || img.naturalHeight !== 68)
-                  bad.push('wrong motif dimensions')
-              } catch {
-                bad.push('invalid motif')
-              }
-            }
+            if (!art) bad.push('missing page heading')
+            else if (
+              getComputedStyle(art, '::after').content !== 'none' &&
+              getComputedStyle(art, '::after').display !== 'none'
+            )
+              bad.push('extra header decoration')
             if (view === 'Scanner') {
               const summary = root.querySelector('.sessionSummary')
               const sel = root.querySelector('.sessionChoice select')
               if (
                 !summary?.clientHeight ||
                 !sel?.clientHeight ||
-                !summary.textContent.includes('Grade 10') ||
+                summary.textContent.includes('Everyone') ||
+                summary.textContent.includes('Grade 10') !== grouped ||
                 !summary.textContent.includes(sel.selectedOptions[0]?.textContent.split(' · ').at(-1))
               )
                 bad.push('session details missing')
@@ -161,7 +177,14 @@ try {
               bad.push('title missing')
             return [...new Set(bad)]
           },
-          { i, view, id: t.id, accent: themes[i].appearance.base.vars['--accent'] },
+          {
+            i,
+            view,
+            id: t.id,
+            mode: t.mode,
+            grouped: screen === 'tablet',
+            accent: themes[i].appearance.base.vars['--accent'],
+          },
         )
         if (i === 2 && view === 'Students') {
           const label = p.locator('label.btn').filter({ hasText: 'Import CSV' }).first()
@@ -179,7 +202,7 @@ try {
             },
             [themes[i]],
           )
-          await keyPage.locator('nav').getByRole('button', { name: 'Students', exact: true }).click()
+          await navigate(keyPage, 'Students')
           const upload = keyPage.locator('label.btn').filter({ hasText: 'Import CSV' }).locator('input')
           await upload.focus()
           await keyPage.waitForFunction(() => document.activeElement?.type === 'file')
@@ -225,7 +248,7 @@ try {
     await ctx.close()
   }
   for (const [key, v] of problems) console.log(key, v.length, v.slice(0, 4))
-  assert.equal(total, 1428)
+  assert.equal(total, 2856)
   assert.equal(problems.size, 0)
   console.log(engine, total, 'page checks and', audits, 'accessibility samples passed')
 } finally {
