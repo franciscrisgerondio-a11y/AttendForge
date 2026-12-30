@@ -1,3 +1,4 @@
+import { askUser } from './ask.js'
 import React, { useEffect, useState } from 'react'
 import { Field, Toggle } from './ui.jsx'
 import { check, summary, id } from './model.js'
@@ -61,8 +62,8 @@ export function Year({ state, send }) {
         ))}
         <button
           disabled={!year.trim()}
-          onClick={() => {
-            if (confirm('Start ' + year + ' and apply these enrollment changes?'))
+          onClick={async () => {
+            if (await askUser.confirm('Start ' + year + ' and apply these enrollment changes?'))
               send('rollover', { year, mapping: state.groups.map((g) => [g, (map[g] ?? g) || null]) })
           }}
         >
@@ -214,12 +215,12 @@ export function Meter({ api, p, state }) {
                 <button
                   className="danger"
                   onClick={async () => {
-                    const code = prompt('Enter the temporary recovery code')
+                    const code = await askUser.prompt('Enter the temporary recovery code')
                     if (
                       !code ||
-                      !confirm(
+                      !(await askUser.confirm(
                         'Replace all tracker records with the selected recovery point? Changes after it will be lost.',
-                      )
+                      ))
                     )
                       return
                     show('Requesting recovery…')
@@ -311,7 +312,7 @@ export const columns = {
   device: 'Device time (ms)',
   received: 'Received (ms)',
 }
-export function ReportOptions({ rows, options: o, set }) {
+export function ReportOptions({ rows, options: o, set, showGroup = true }) {
   const filter = (key, label, values) => (
     <Field
       label={label}
@@ -363,16 +364,20 @@ export function ReportOptions({ rows, options: o, set }) {
           ))}
         </div>
         <div className="pair">
-          {Object.entries(columns).map(([k, label]) => (
-            <Toggle
-              key={k}
-              disabled={o.cols.length === 1 && o.cols.includes(k)}
-              value={o.cols.includes(k)}
-              onChange={(on) => set({ ...o, cols: on ? [...o.cols, k] : o.cols.filter((x) => x !== k) })}
-            >
-              {label}
-            </Toggle>
-          ))}
+          {Object.entries(columns)
+            .filter(([k]) => showGroup || k !== 'g')
+            .map(([k, label]) => (
+              <Toggle
+                key={k}
+                disabled={o.cols.length === 1 && o.cols.includes(k)}
+                value={o.cols.includes(k)}
+                onChange={(on) =>
+                  set({ ...o, cols: on ? [...o.cols, k] : o.cols.filter((x) => x !== k) })
+                }
+              >
+                {label}
+              </Toggle>
+            ))}
         </div>
       </div>
     </details>
