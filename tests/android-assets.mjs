@@ -4,7 +4,7 @@ import JSZip from 'jszip'
 import { writeFileSync, readFileSync } from 'node:fs'
 
 // Exercise the signed APK's web payload with a simulated Java save/print interface.
-const apk = await JSZip.loadAsync(readFileSync(process.argv[2] || 'AttendForge-2.0.0-Preview.apk'))
+const apk = await JSZip.loadAsync(readFileSync(process.argv[2] || 'AttendForge-2.0.1-Preview.apk'))
 const html = await apk.file('assets/index.html').async('nodebuffer')
 assert.deepEqual(html, readFileSync('AttendForge.html'))
 const url = 'https://appassets.androidplatform.net/assets/index.html'
@@ -29,7 +29,11 @@ try {
       print: () => (window.printed = true),
     }
   })
-  const click = (name) => p.getByRole('button', { name, exact: true }).first().click()
+  const click = async (name) => {
+    if (['Scan', 'Settings', 'Records'].includes(name))
+      await p.getByRole('button', { name: 'Menu', exact: true }).click()
+    await p.getByRole('button', { name, exact: true }).first().click()
+  }
   const see = (s) => p.getByText(s).first().waitFor()
   const save = async (name) => {
     await click(name)
