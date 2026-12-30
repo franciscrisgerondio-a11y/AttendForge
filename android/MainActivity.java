@@ -143,7 +143,7 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     @Override public void onBackPressed(){
-        web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.dispatchEvent(new Event('cancel',{cancelable:true}));return true}const back=document.querySelector('[aria-label=\"All trackers\"],[aria-label=\"Back to home\"]');if(back){back.click();return true}return false})()",result->{if(!"true".equals(result))moveTaskToBack(true);});
+        web.evaluateJavascript("(()=>{const d=document.querySelector('.afAsk[open],.afDrawer[open]')||document.querySelector('dialog[open]');if(d){if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return true}const back=document.querySelector('[aria-label=\"All trackers\"],[aria-label=\"Back to home\"]');if(back){back.click();return true}return false})()",result->{if(!"true".equals(result))moveTaskToBack(true);});
     }
     @Override protected void onDestroy(){if(pending!=null)pending.deny();web.destroy();super.onDestroy();}
 }
