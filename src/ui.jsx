@@ -1,3 +1,4 @@
+import { askUser } from './ask.js'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   ChevronLeft,
@@ -415,8 +416,9 @@ export function Roles({ p, set, preview, live = false }) {
             <button onClick={() => add({ ...r, name: r.name + ' copy' })}>Duplicate</button>
             <button
               className="danger"
-              onClick={() => {
-                if (confirm('Delete ' + r.name + '?')) set({ roles: p.roles.filter((x) => x !== r) })
+              onClick={async () => {
+                if (await askUser.confirm('Delete ' + r.name + '?'))
+                  set({ roles: p.roles.filter((x) => x !== r) })
               }}
             >
               Delete
