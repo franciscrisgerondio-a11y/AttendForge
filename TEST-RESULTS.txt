@@ -1,10 +1,17 @@
-AttendForge 2.0.1 | Local verification, 20 December 2026
+AttendForge 2.0.2 | Local verification, 20 December 2026
 
-66 unit tests passed, including 2,652 theme and motion configuration combinations. These checks do not establish visual quality.
-Chromium, WebKit and Firefox exercised the mobile drawer, appearance switch, local group add / rename / delete, retention of the person, confirmation and cancellation, and 123 QR decode cases per engine with logo sizes up to 40%. The renderer may reduce a requested size to keep individual codes readable. Studio workflow tests exercised a 31% size.
-Shared service tests used local workerd with test identities. Owner-only group changes, preserved people and QR credentials, closing affected sessions, migration with group membership, and hosted group controls passed. The browser workflow covered roster updates between two accounts, sharing, offline use, syncing, revocation, dashboard logo reset and install prompt handling.
-Chromium checked the installed-web-app manifest under Android and Windows browser profiles and reported no installation errors. Simulated offline launch, scanner and queue recovery passed. The hosted operator upgrade from 2.0.0 retained the existing link, staff assignment, QR credential and attendance record in a local simulation.
-Windows x64 installer compiled. Archive test passed and extracted files matched the source HTML, licenses and compiled launcher. The Windows GUI install and uninstall have not been run. The installer is unsigned.
-Android preview compiled for Android 8 or newer, target 35. APK signature, alignment, camera-only permission, launch activity and exact HTML payload verified. Browser test with a simulated native bridge covered simulated camera release, image decoding, exports, application locking and backup restoration. No real Android package installation or hardware camera tested.
-This preview uses a separate application ID and a temporary signing key. Rebuilding creates a different key. Back up before switching builds. Production releases require a stable operator-controlled signing key.
-No user data, production deployment or real Google login used. Tests were run throughout development.
+Reproduced square filter corners and an opaque inner search field on 2.0.1. Tested the updated tray inset, touch targets, keyboard focus, filter selection, search, header wrapping and horizontal overflow. Manually spot-checked rendered dashboard screenshots.
+
+Playwright checks per engine (Chromium, Firefox and WebKit on Linux)
+- tests/dashboard-ui.mjs — 104 workspace combinations, 13 widths from 320 to 1440, signed out and 0, 1 or 3 publishing slots used, light and dark. Search and keyboard tests at 320, 768 and 1280.
+- tests/pages.mjs — 2,856 tracker views, 34 designs x 14 pages/states x 2 modes x 3 sizes. Includes mobile menu routing and mouse/keyboard CSV import. Grouped tablet fixture and ungrouped phone/desktop fixtures. Corrected obsolete expectations for removed header decorations and optional groups.
+- tests/quick-layout.mjs — 816 local tracker views, 34 designs x 4 pages x 2 modes x 3 sizes.
+- tests/skins.mjs — 680 overview checks, 34 designs x 10 layouts x 2 modes with rotating viewport widths and navigation styles. Used a generated 2.0.1 tracker fixture for compatibility.
+- tests/setup-layout.mjs — six setup steps at ten widths, including mobile drawer navigation.
+- tests/designer2.mjs and tests/controls21.mjs — Design Studio, picking, tour, artwork and brand import, QR customization, persistence, group lifecycle, mode changes and dialogs.
+- check-guide.mjs — illustrated guide, links and six widths.
+- Chromium axe samples on 68 overview and 12 workspace states. Automated checks do not establish full accessibility compliance.
+
+66 unit tests passed. Local simulated hosted tests covered sign-in, publishing, invitation, sync from admin to owner, offline queue, permissions and deletion. Simulated 2.0.1 upgrade retained alias, staff assignment, QR credential and attendance record. No production data, real sign-in or remote deployment used.
+
+Windows installer compiled and archive tested. Extracted files matched the app payload. Unsigned x64 installer. Android 8+ preview signed with a temporary key and separate app ID. APK alignment, signature, camera permission and embedded app checked. Simulated Android bridge covered camera release, import/export, QR, backup and restore. Chromium reported no installation errors under Windows and Android browser profiles. No physical device installations or exhaustive visual inspection of every interaction.
