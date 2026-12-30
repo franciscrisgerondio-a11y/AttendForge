@@ -43,10 +43,11 @@ export async function processImage(file, banner = false) {
     secondary: second && '#' + second.map((x) => x.toString(16).padStart(2, '0')).join(''),
   }
 }
-async function icon(p) {
+async function icon(p, n = 512) {
   const c = document.createElement('canvas')
-  c.width = c.height = 512
+  c.width = c.height = n
   const ctx = c.getContext('2d')
+  ctx.scale(n / 512, n / 512)
   ctx.fillStyle = p.brand
   ctx.fillRect(0, 0, 512, 512)
   if (p.logo) {
@@ -165,7 +166,11 @@ export async function projectZip(p) {
       .map(([, value]) => value)
       .join('')
   zip.file('dist/app.css', css)
-  json('dist/school.json', { ...take(pub), appearance })
+  json('dist/school.json', {
+    ...take(pub),
+    appearance,
+    alternate: { ...compile({ ...p, mode: p.mode === 'Dark' ? 'Light' : 'Dark' }), image: undefined },
+  })
   check(
     new TextEncoder().encode(JSON.stringify(take(priv))).length <= 59500,
     'Settings exceed the free secret budget. Reduce group and role definitions.',
@@ -179,8 +184,12 @@ export async function projectZip(p) {
     display: 'standalone',
     theme_color: p.brand,
     background_color: appearance.base.legacy ? '#ffffff' : appearance.base.vars['--page'],
-    icons: [{ src: 'icon.png', sizes: '512x512', type: 'image/png' }],
+    icons: [
+      { src: 'icon192.png', sizes: '192x192', type: 'image/png' },
+      { src: 'icon.png', sizes: '512x512', type: 'image/png' },
+    ],
   })
+  zip.file('dist/icon192.png', await icon(p, 192), { base64: true })
   zip.file('dist/icon.png', await icon(p), { base64: true })
   zip.file('dist/sw.js', bundle['dist/sw.js'].replace('RELEASE_VERSION', id()))
   zip.file(
