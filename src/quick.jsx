@@ -1,3 +1,5 @@
+import { Drawer, Mode, useMode } from './controls.jsx'
+import { askUser } from './ask.js'
 import { Receipt, heading } from './visuals.jsx'
 import { ConfirmRemoval } from './remove.jsx'
 import React, { useState, useEffect, useRef, useMemo } from 'react'
@@ -216,7 +218,7 @@ export function CameraTest({ close, auto = false }) {
     </div>
   )
 }
-function PersonForm({ person = {}, commit, scan }) {
+function PersonForm({ person = {}, commit, scan, groups }) {
   const [fields, set] = useState(() => ({ name: '', id: '', email: '', group: '', qr: '', ...person }))
   return (
     <form
@@ -227,16 +229,28 @@ function PersonForm({ person = {}, commit, scan }) {
       }}
     >
       {scan && <p>This code is new. Enter a name or save it with an anonymous ID.</p>}
-      {['name', 'id', 'group', 'email', 'qr'].map((k) => (
-        <Field
-          key={k}
-          label={{ name: 'Name', id: 'ID', group: 'Group', email: 'Email', qr: 'Existing QR value' }[k]}
-          value={fields[k]}
-          placeholder={k === 'id' || k === 'qr' ? 'Generated if blank' : 'Optional'}
-          disabled={(!!person.id && k === 'id') || (scan && k === 'qr')}
-          onChange={(v) => set({ ...fields, [k]: v })}
-        />
-      ))}
+      {['name', 'id', ...(groups.length ? ['group'] : []), 'email', 'qr'].map((k) =>
+        k === 'group' ? (
+          <Field
+            key={k}
+            label="Group (optional)"
+            options={[{ value: '', label: 'No group' }, ...groups]}
+            value={fields.group}
+            onChange={(group) => set({ ...fields, group })}
+          />
+        ) : (
+          <Field
+            key={k}
+            label={
+              { name: 'Name', id: 'ID', group: 'Group', email: 'Email', qr: 'Existing QR value' }[k]
+            }
+            value={fields[k]}
+            placeholder={k === 'id' || k === 'qr' ? 'Generated if blank' : 'Optional'}
+            disabled={(!!person.id && k === 'id') || (scan && k === 'qr')}
+            onChange={(v) => set({ ...fields, [k]: v })}
+          />
+        ),
+      )}
       {fields.extra?.map(([name, value], i) => (
         <Field
           key={i}
@@ -534,8 +548,8 @@ function SettingsPanel({ remove, doc, change, design, backup, download, cloud, l
         {locked && <button onClick={() => lock(true)}>Lock now</button>}
         <button
           className="danger"
-          onClick={() => {
-            if (confirm('Delete all attendance records for this tracker? Back up first.'))
+          onClick={async () => {
+            if (await askUser.confirm('Delete all attendance records for this tracker? Back up first.'))
               change((d) => ({ ...d, records: [] }), 'Records cleared')
           }}
         >
@@ -581,11 +595,16 @@ export function QuickBoard({
     [msg, M] = useState(''),
     [warn, W] = useState(false),
     [low, setLow] = useState(false)
+  const groups = [...new Set([...(doc.groups || []), ...doc.people.map((x) => x.group)].filter(Boolean))]
   const tabId = tabs[tab][2]
+  const [mode, toggleMode] = useMode(
+    { id: doc.uid || doc.id, title: o.title, mode: doc.design?.mode || 'Light' },
+    preview,
+  )
   const project = useMemo(() => {
-    const p = { ...initial(), ...doc.design, zone: o.zone, title: o.title, school: o.title }
+    const p = { ...initial(), ...doc.design, mode, zone: o.zone, title: o.title, school: o.title }
     return { ...p, appearance: compile(p) }
-  }, [doc.design, o.zone, o.title])
+  }, [doc.design, o.zone, o.title, mode])
   const p = screenProject({ ...project, replay, replayKind }, tabId)
   const visual = useAppearance(p, tabId, brandStyle(p))
   const today = stamp(o.zone, now).date
@@ -720,19 +739,32 @@ export function QuickBoard({
     >
       <header className="quickHead">
         <div className="quickInner">
+          <Drawer mode={p.mode} label="Menu" title={o.title}>
+            {tabs.map(([name, Icon], i) => (
+              <button
+                key={name}
+                className={tab === i ? 'current' : ''}
+                aria-current={tab === i ? 'page' : undefined}
+                onClick={() => {
+                  M('')
+                  go(i)
+                  Q('')
+                  if (!preview) window.scrollTo(0, 0)
+                }}
+              >
+                <Icon />
+                {i === 1 ? o.label : name}
+              </button>
+            ))}
+          </Drawer>
+          <Mode mode={mode} toggle={toggleMode} />
           {home && (
             <button aria-label="All trackers" onClick={home}>
               <ArrowLeft />
             </button>
           )}
           <div className="org row">
-            {p.logo ? (
-              <img src={p.logo} alt="" />
-            ) : (
-              <span className="quickMark">
-                <ScanLine />
-              </span>
-            )}
+            {p.logo && <img src={p.logo} alt="" />}
             <strong>{o.title}</strong>
           </div>
           {locked && (
@@ -857,6 +889,40 @@ export function QuickBoard({
                 <Plus />
                 Add person
               </button>
+              <details className="groupTools">
+                <summary>{groups.length ? 'Manage groups' : 'Groups (optional)'}</summary>
+                <div className="stack">
+                  <button onClick={() => open({ type: 'Add group' })}>Add group</button>
+                  {groups.map((g) => (
+                    <div className="row wrap" key={g}>
+                      <b>{g}</b>
+                      <button onClick={() => open({ type: 'Rename group', g })}>Rename</button>
+                      <button
+                        className="danger"
+                        onClick={async () => {
+                          if (
+                            await askUser.confirm(
+                              'Delete “' +
+                                g +
+                                '”? People will have no group. Previous records stay unchanged.',
+                            )
+                          )
+                            mutate(
+                              (d) => ({
+                                ...d,
+                                groups: groups.filter((x) => x !== g),
+                                people: d.people.map((x) => (x.group === g ? { ...x, group: '' } : x)),
+                              }),
+                              'Group deleted',
+                            )
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
               {importButton}
               <button onClick={() => sendCSV('Template', '\uFEFFName\r\n')}>CSV template</button>
               {!!doc.people.length && (
@@ -925,9 +991,42 @@ export function QuickBoard({
               <button onClick={close}>Cancel</button>
             </div>
           )}
+          {['Add group', 'Rename group'].includes(modal.type) && (
+            <form
+              className="stack"
+              onSubmit={(ev) => {
+                ev.preventDefault()
+                const name = ev.currentTarget.elements.namedItem('group').value.trim()
+                mutate((d) => {
+                  check(
+                    name &&
+                      name.toLowerCase() !== 'everyone' &&
+                      !groups.some((g) => g !== modal.g && g.toLowerCase() === name.toLowerCase()),
+                    'Choose a different group name.',
+                  )
+                  return {
+                    ...d,
+                    groups: [...groups.filter((g) => g !== modal.g), name],
+                    people: d.people.map((x) =>
+                      modal.g && x.group === modal.g ? { ...x, group: name } : x,
+                    ),
+                  }
+                }, 'Group saved')
+              }}
+            >
+              <label>
+                Group name
+                <input name="group" maxLength={80} required defaultValue={modal.g || ''} />
+              </label>
+              <button className="primary" type="submit">
+                Save group
+              </button>
+            </form>
+          )}
           {['Register code', 'Add person', 'Edit person'].includes(modal.type) && (
             <>
               <PersonForm
+                groups={groups}
                 person={current}
                 scan={!!modal.at}
                 commit={(data) =>
@@ -943,8 +1042,8 @@ export function QuickBoard({
               />
               {current?.id && (
                 <button
-                  onClick={() => {
-                    if (confirm('Replace this code? The old code will stop working.'))
+                  onClick={async () => {
+                    if (await askUser.confirm('Replace this code? The old code will stop working.'))
                       mutate(
                         (d) => ({
                           ...d,
@@ -1009,6 +1108,7 @@ export function QuickBoard({
 }
 
 export function QuickApp({ seed, advanced, customize, pack, shared }) {
+  const [homeMode, homeToggle] = useMode({ id: 'workspace', mode: 'Light' })
   const [doc, D] = useState(null),
     [list, setList] = useState([]),
     [issue, E] = useState(''),
@@ -1143,12 +1243,18 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
         />
       ) : (
         !seed && (
-          <div className="quickHome">
+          <div className={'quickHome ' + homeMode}>
             <header className="row between">
-              <div className="row">
+              <a
+                href={window.afHosted ? '#shared' : '#'}
+                className="row afHomeLink"
+                aria-label="AttendForge home"
+                onClick={() => window.scrollTo(0, 0)}
+              >
                 <Mark />
                 <strong>AttendForge</strong>
-              </div>
+              </a>
+              <Mode mode={homeMode} toggle={homeToggle} />
               <button onClick={() => open({ type: 'Test camera' })}>
                 <Camera />
                 Test camera
@@ -1274,7 +1380,7 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
                       check(key === form.get('confirm'), 'Passwords do not match.')
                       if (!key)
                         check(
-                          pass && confirm('Remove encryption on this device?'),
+                          pass && (await askUser.confirm('Remove encryption on this device?')),
                           'Enter a new password.',
                         )
                       await change((d) => d, key)
@@ -1286,7 +1392,9 @@ export function QuickApp({ seed, advanced, customize, pack, shared }) {
                     if (seed) {
                       check(
                         doc &&
-                          confirm('Replace the current local records and settings with this backup?'),
+                          (await askUser.confirm(
+                            'Replace the current local records and settings with this backup?',
+                          )),
                         'Open your tracker first.',
                       )
                       await change((d) => ({ ...copy, uid: d.uid, rev: d.rev }), pass || key)
