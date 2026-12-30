@@ -1,3 +1,5 @@
+import { Drawer, Mode, useMode } from './controls.jsx'
+import { askUser } from './ask.js'
 import { SessionOptions } from './session-options.jsx'
 import { Receipt, heading } from './visuals.jsx'
 import { useUpdates } from './updates.js'
@@ -102,13 +104,7 @@ export function Entry({ p, children, screen = 'Sign in', inert }) {
 export function Logo({ p }) {
   return (
     <div className="row org">
-      {p.logo ? (
-        <img alt="" src={p.logo} />
-      ) : (
-        <b>
-          <GraduationCap />
-        </b>
-      )}
+      {p.logo && <img alt="" src={p.logo} />}
       <strong>{p.school || 'Westbridge Academy'}</strong>
     </div>
   )
@@ -313,7 +309,7 @@ function Analytics({ rows, p, role }) {
           <small>Target {p.threshold}% · Average of eligible credits under each session’s rules</small>
         </div>
       )}
-      {show('groups') && (
+      {show('groups') && rows.some((x) => x.g !== 'Everyone') && (
         <div className="card">
           <h3>Group performance</h3>
           <Table headers={h} rows={tab(Object.entries(groups))} />
@@ -381,7 +377,17 @@ export function Tracker({
   })
   const [result, resultType] = useState('')
   const originalProject = p
-  p = screenProject(p, page)
+  const [mode, toggleMode] = useMode(p, preview)
+  p = screenProject(
+    mode === p.mode
+      ? p
+      : {
+          ...p,
+          mode,
+          appearance: p.alternate ? { ...p.alternate, image: p.appearance?.image } : p.appearance,
+        },
+    page,
+  )
   const visual = useAppearance(p, page, brandStyle(p), !!state?.role && !local)
   const lock = useRef(false),
     today = clock(p.zone).date,
@@ -642,7 +648,10 @@ export function Tracker({
   const active = sessions.filter((s) => !s.closed),
     s = active.find((s) => s.id === sid),
     owner = role.id === 'owner',
-    gopt = groups.map((x) => x)
+    grouped = groups.some((g) => g !== 'Everyone'),
+    gopt = groups.map((g) => (g === 'Everyone' ? { label: 'No group', value: g } : g))
+  const showGroup = grouped || rows.some((x) => x.g && x.g !== 'Everyone')
+  const visibleCols = op.cols.filter((k) => showGroup || k !== 'g')
   const pick = (
     <label className="field">
       <span>Open session</span>
@@ -652,7 +661,8 @@ export function Tracker({
             {s ? s.name : active.length ? 'Select a session' : 'No open sessions'}
             {s && (
               <small>
-                {s.g} · {s.day}
+                {grouped && s.g !== 'Everyone' ? s.g + ' · ' : ''}
+                {s.day}
               </small>
             )}
           </span>
@@ -669,7 +679,8 @@ export function Tracker({
           {!s && <option value="">{active.length ? 'Select a session' : 'No open sessions'}</option>}
           {active.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.name} · {item.g} · {item.day}
+              {item.name} · {grouped && item.g !== 'Everyone' ? item.g + ' · ' : ''}
+              {item.day}
             </option>
           ))}
         </select>
@@ -753,7 +764,7 @@ export function Tracker({
                     check(file.size <= 50000000, 'Choose a smaller backup.')
                     const raw = JSON.parse(await file.text())
                     const d = raw.encrypted
-                      ? await unseal(prompt('Backup password'), raw.encrypted)
+                      ? await unseal(await askUser.prompt('Backup password'), raw.encrypted)
                       : raw
                     check(
                       d?.format === 'AttendForge-Quick-1' &&
@@ -771,13 +782,13 @@ export function Tracker({
                       'Backup too large for one transaction. Keep your original and import a smaller roster.',
                     )
                     if (
-                      !confirm(
+                      !(await askUser.confirm(
                         'Move ' +
                           data.people.length +
                           ' IDs, names and QR credentials plus ' +
                           data.rows.length +
                           ' scans into this empty tracker? Scans become historical sessions. Contact details, custom fields, notes and event labels remain in your private backup.',
-                      )
+                      ))
                     )
                       return
                     const result = await api(data)
@@ -789,7 +800,37 @@ export function Tracker({
             </label>
           )}
           {owner && p.hosted && !preview && (
-            <button onClick={() => open('Add group', { name: '' })}>Add group</button>
+            <details className="groupTools">
+              <summary>{grouped ? 'Manage groups' : 'Groups (optional)'}</summary>
+              <div className="stack">
+                <button onClick={() => open('Add group', { name: '' })}>Add group</button>
+                {groups
+                  .filter((g) => g !== 'Everyone')
+                  .map((g) => (
+                    <div key={g} className="row wrap">
+                      <strong>{g}</strong>
+                      <button onClick={() => open('Rename group', { previous: g, name: g })}>
+                        Rename
+                      </button>
+                      <button
+                        className="danger"
+                        onClick={async () => {
+                          if (
+                            await askUser.confirm(
+                              'Delete “' +
+                                g +
+                                '”? Sync all offline scans first. Open sessions will close without marking pending people absent. People move to No group. Attendance history stays available. Group-specific staff access and invitations will be removed.',
+                            )
+                          )
+                            send('deleteGroup', { previous: g })
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </details>
           )}
           {can('edit') && (
             <>
@@ -854,7 +895,9 @@ export function Tracker({
                       {
                         id: 'S-101',
                         name: 'Sample Student',
-                        group: csvSafe(groups[0]),
+                        ...(grouped
+                          ? { group: csvSafe(groups[0] === 'Everyone' ? '' : groups[0]) }
+                          : {}),
                         ...Object.fromEntries(state.fields.map((f) => [f.name, ''])),
                       },
                     ]),
@@ -878,23 +921,23 @@ export function Tracker({
           headers={[
             'ID',
             'Name',
-            'Group',
+            ...(grouped ? ['Group'] : []),
             ...(can('attributes') ? state.fields.map((f) => f.name) : []),
             'Actions',
           ]}
           rows={filtered.map((x) => [
             x.id,
             x.name + (x.active ? '' : ' · Archived'),
-            x.g,
+            ...(grouped ? [x.g === 'Everyone' ? '—' : x.g] : []),
             ...(can('attributes') ? state.fields.map((f) => x.extra?.[f.name] || '—') : []),
             <div className="row wrap">
               {owner && !x.active && (
                 <button
                   className="danger"
-                  onClick={() =>
-                    confirm(
+                  onClick={async () =>
+                    (await askUser.confirm(
                       'Permanently de-identify this archived student and remove linked personal data? Prior backups are separate.',
-                    ) && send('anonymize', { id: x.id })
+                    )) && send('anonymize', { id: x.id })
                   }
                 >
                   De-identify
@@ -911,8 +954,8 @@ export function Tracker({
               {can('edit') && <button onClick={() => open('Edit student', x)}>Edit</button>}
               {can('archive') && (
                 <button
-                  onClick={() => {
-                    if (confirm('Change enrollment and invalidate the previous card?'))
+                  onClick={async () => {
+                    if (await askUser.confirm('Change enrollment and invalidate the previous card?'))
                       send('archive', { id: x.id })
                   }}
                 >
@@ -990,17 +1033,17 @@ export function Tracker({
           </>
         )}
         <Table
-          headers={['Session', 'Group', 'Date', 'Status', '']}
+          headers={['Session', ...(grouped ? ['Group'] : []), 'Date', 'Status', '']}
           rows={sessions.map((x) => [
             x.name,
-            x.g,
+            ...(grouped ? [x.g === 'Everyone' ? '—' : x.g] : []),
             x.day,
             x.closed ? 'Finalized' : 'Open',
             !x.closed && can('sessions') ? (
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    await askUser.confirm(
                       'Finalize this session? All pending students will be marked absent. Sync offline devices first.',
                     )
                   )
@@ -1016,7 +1059,7 @@ export function Tracker({
     ),
     Reports: () => (
       <div className="card stack">
-        <ReportOptions options={op} set={setOp} rows={rows} />
+        <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
         <div className="row wrap">
           {can('csv') && (
             <>
@@ -1026,14 +1069,14 @@ export function Tracker({
                     const d = narrow(await allRows(api, { action: 'report', from, to, export: true }))
                     check(d.length, 'No rows in range')
                     await toFile(
-                      d.map((row) => Object.fromEntries(op.cols.map((k) => [columns[k], row[k]]))),
+                      d.map((row) => Object.fromEntries(visibleCols.map((k) => [columns[k], row[k]]))),
                     )
                   })
                 }
               >
                 <Download /> Export CSV
               </button>
-              {['student', 'g', 'session'].map((key) => (
+              {['student', ...(showGroup ? ['g'] : []), 'session'].map((key) => (
                 <button
                   key={key}
                   onClick={() =>
@@ -1070,9 +1113,9 @@ export function Tracker({
               <button
                 onClick={() =>
                   task(async () => {
-                    await api({ action: 'report', from, to, export: true })(
-                      window.AttendForgeFiles ? window.AttendForgeFiles.print() : window.print(),
-                    )
+                    await api({ action: 'report', from, to, export: true })
+                    if (window.AttendForgeFiles) window.AttendForgeFiles.print()
+                    else window.print()
                   })
                 }
               >
@@ -1083,9 +1126,9 @@ export function Tracker({
           <small>{report.length} records</small>
         </div>
         <Table
-          headers={[...op.cols.map((k) => columns[k]), '']}
+          headers={[...visibleCols.map((k) => columns[k]), '']}
           rows={report.map((x) => [
-            ...op.cols.map((k) =>
+            ...visibleCols.map((k) =>
               k === 'status' ? (
                 <span
                   style={
@@ -1127,11 +1170,16 @@ export function Tracker({
           </button>
         )}
         <Table
-          headers={['Staff', 'Role', 'Groups', '']}
+          headers={['Staff', 'Role', ...(grouped ? ['Groups'] : []), '']}
           rows={staff.map((x) => [
             x.email,
             x.role === 'owner' ? p.ownerLabel : state.labels[x.role],
-            JSON.parse(x.groupset).join(', ') || 'All',
+            ...(grouped
+              ? [
+                  JSON.parse(x.groupset).join(', ') ||
+                    (state.roles.find((r) => r.id === x.role)?.scope === 'Assigned' ? 'None' : 'All'),
+                ]
+              : []),
             owner && x.uid !== state.uid ? (
               <div className="row wrap">
                 <button
@@ -1146,16 +1194,19 @@ export function Tracker({
                   Assign
                 </button>
                 <button
-                  onClick={() =>
-                    confirm('Offer ownership to ' + x.email + '? Once accepted you lose access.') &&
-                    send('transfer', { uid: x.uid })
+                  onClick={async () =>
+                    (await askUser.confirm(
+                      'Offer ownership to ' + x.email + '? Once accepted you lose access.',
+                    )) && send('transfer', { uid: x.uid })
                   }
                 >
                   Transfer
                 </button>
                 <button
                   className="danger"
-                  onClick={() => confirm('Remove this account?') && send('remove', { uid: x.uid })}
+                  onClick={async () =>
+                    (await askUser.confirm('Remove this account?')) && send('remove', { uid: x.uid })
+                  }
                 >
                   Remove
                 </button>
@@ -1246,10 +1297,10 @@ export function Tracker({
         />
         <button
           className="primary"
-          onClick={() => {
+          onClick={async () => {
             try {
               validRoles(roles, p.ownerLabel)
-              if (confirm('Apply permissions immediately?')) send('roles', { roles })
+              if (await askUser.confirm('Apply permissions immediately?')) send('roles', { roles })
             } catch (e) {
               M(e.message)
             }
@@ -1265,7 +1316,7 @@ export function Tracker({
         <button
           onClick={() =>
             task(async () => {
-              let pass = prompt('Backup passphrase · at least 12 characters')
+              let pass = await askUser.prompt('Backup passphrase · at least 12 characters')
               if (pass)
                 await save('Attendance.afbackup', JSON.stringify(await seal(pass, await archive(api))))
             })
@@ -1283,9 +1334,12 @@ export function Tracker({
               const file = e.target.files[0]
               if (file)
                 task(async () => {
-                  const data = await unseal(prompt('Backup passphrase'), JSON.parse(await file.text()))
+                  const data = await unseal(
+                    await askUser.prompt('Backup passphrase'),
+                    JSON.parse(await file.text()),
+                  )
                   if (
-                    confirm(
+                    await askUser.confirm(
                       'Restore ' +
                         data.students.length +
                         ' students and ' +
@@ -1352,10 +1406,32 @@ export function Tracker({
         <div className="printOnly">
           <Logo p={p} />
           <p>
-            {from} – {to} · {filter || 'All groups'}
+            {from} – {to} {grouped && (filter || 'All groups')}
           </p>
         </div>
         <div className="row between trackerHeading" {...heading(p, page)}>
+          <Drawer mode={p.mode} label="Menu" title={p.title}>
+            {nav.map((n) => {
+              const Icon = symbols[sections.indexOf(n)]
+              return (
+                <button
+                  key={n}
+                  aria-label={n}
+                  title={n}
+                  aria-current={n === page ? 'page' : undefined}
+                  className={n === page ? 'current' : ''}
+                  onClick={() => {
+                    change(n)
+                    onNavigate?.(n)
+                  }}
+                >
+                  <Icon />
+                  <span>{n}</span>
+                </button>
+              )
+            })}
+          </Drawer>
+          <Mode mode={mode} toggle={toggleMode} />
           <div>
             <small className="row" title={role.description}>
               <RoleIcon color={role.color} />
@@ -1376,8 +1452,9 @@ export function Tracker({
           <div className="card">
             <p>Ownership transfer pending · expires {new Date(transfer.until).toLocaleString()}</p>
             <button
-              onClick={() =>
-                confirm('Confirm ownership change?') && send(owner ? 'cancelTransfer' : 'takeOwnership')
+              onClick={async () =>
+                (await askUser.confirm('Confirm ownership change?')) &&
+                send(owner ? 'cancelTransfer' : 'takeOwnership')
               }
             >
               {owner ? 'Cancel transfer' : 'Accept ownership'}
@@ -1395,12 +1472,14 @@ export function Tracker({
           <div className="row wrap filters">
             <Field label="From" type="date" value={from} onChange={H} />
             <Field label="To" type="date" value={to} onChange={T} />
-            <Field
-              label="Group"
-              value={filter}
-              onChange={Z}
-              options={[{ label: 'All groups', value: '' }, ...groups]}
-            />
+            {grouped && (
+              <Field
+                label="Group"
+                value={filter}
+                onChange={Z}
+                options={[{ label: 'All groups', value: '' }, ...gopt]}
+              />
+            )}
             <label className="field rosterSearch">
               <span>Search</span>
               {search}
@@ -1474,8 +1553,8 @@ export function Tracker({
                         Save PNG
                       </button>
                       <button
-                        onClick={() =>
-                          confirm('Invalidate this card and issue a new one?') &&
+                        onClick={async () =>
+                          (await askUser.confirm('Invalidate this card and issue a new one?')) &&
                           send('rotate', { id: cards[0].id })
                         }
                       >
@@ -1547,11 +1626,15 @@ export function Tracker({
                 )}
                 {modal === 'Import students' && (
                   <Table
-                    headers={['ID', 'Name', 'Group']}
-                    rows={form.rows.map((x) => [x.id, x.name, x.g])}
+                    headers={['ID', 'Name', ...(grouped ? ['Group'] : [])]}
+                    rows={form.rows.map((x) => [
+                      x.id,
+                      x.name,
+                      ...(grouped ? [x.g === 'Everyone' ? '—' : x.g] : []),
+                    ])}
                   />
                 )}
-                {modal === 'Add group' && f('name', 'Group name')}
+                {['Add group', 'Rename group'].includes(modal) && f('name', 'Group name')}
                 {modal === 'New session' && (
                   <>
                     {f('name', 'Session name')}
@@ -1646,6 +1729,9 @@ export function Tracker({
                         break
                       case 'Edit student':
                         send('edit', form)
+                        break
+                      case 'Rename group':
+                        send('renameGroup', form)
                         break
                       case 'Add group':
                         send('addGroup', { name: form.name })
