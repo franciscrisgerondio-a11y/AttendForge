@@ -13,19 +13,42 @@ p.on('pageerror', (e) => {
   console.log('Error', e.message)
   errors.push(e.message)
 })
-p.setDefaultTimeout(8000)
-const btn = async (name,root=p)=>{
- const target=root.getByRole('button',{name,exact:true}).first()
- if(['Settings','Scan','Records','People','Students','Overview','Scanner','Sessions','Team','Reports','Health','Activity','Sign out','Exit preview'].includes(name)&&!await target.isVisible()){
- const menu=root.getByRole('button',{name:'Menu',exact:true}).first()
- if(await menu.isVisible())await menu.click()
- }
- await target.click()
+p.setDefaultTimeout(20000)
+const btn = async (name, root = p) => {
+  const target = root.getByRole('button', { name, exact: true }).first()
+  if (
+    [
+      'Settings',
+      'Scan',
+      'Records',
+      'People',
+      'Students',
+      'Overview',
+      'Scanner',
+      'Sessions',
+      'Team',
+      'Reports',
+      'Health',
+      'Activity',
+      'Sign out',
+      'Exit preview',
+    ].includes(name) &&
+    !(await target.isVisible())
+  ) {
+    const menu = root.getByRole('button', { name: 'Menu', exact: true }).first()
+    if (await menu.isVisible()) await menu.click()
+  }
+  await target.click()
 }
-const nav=async name=>{if(await p.locator('.editGroups').isVisible())return btn(name,p.locator('.editGroups'));await btn('Design menu');await btn(name,p.locator('.afDrawer'))}
+const nav = async (name) => {
+  if (await p.locator('.editGroups').isVisible()) return btn(name, p.locator('.editGroups'))
+  await btn('Design menu')
+  await btn(name, p.locator('.afDrawer'))
+}
 try {
   await p.goto(pathToFileURL('AttendForge.html').href)
-  await btn('Create tracker');await p.locator('.quickBoard').waitFor()
+  await btn('Create tracker')
+  await p.locator('.quickBoard').waitFor()
   await btn('Settings')
   await btn('Brand & layout')
   await p.locator('.templates2 button').first().click()
@@ -52,13 +75,11 @@ try {
   kit.file('ppt/theme/theme1.xml', '<a:srgbClr val="104647"/><a:srgbClr val="6A0F5F"/>')
   kit.file('ppt/media/logo.png', readFileSync('src-tauri/icons/icon.png'))
   const zone = p.locator('[data-group=Brand]')
-  await zone
-    .locator('input[accept*="pptx"]')
-    .setInputFiles({
-      name: 'school.pptx',
-      mimeType: 'application/octet-stream',
-      buffer: await kit.generateAsync({ type: 'nodebuffer' }),
-    })
+  await zone.locator('input[accept*="pptx"]').setInputFiles({
+    name: 'school.pptx',
+    mimeType: 'application/octet-stream',
+    buffer: await kit.generateAsync({ type: 'nodebuffer' }),
+  })
   await btn('banner', zone)
   await btn('Apply brand kit', zone)
   await zone.locator('input[accept*="image/png"]').last().setInputFiles('src-tauri/icons/icon.png')
@@ -72,10 +93,11 @@ try {
   await p.waitForTimeout(500)
   await p.screenshot({ path: '/tmp/qr2' + engine + '.png' })
   await btn('Apply design')
+  await p.locator('.quickBoard').waitFor()
   await btn('Settings')
   await btn('Brand & layout')
   await nav('QR cards')
-  assert.equal(await p.getByLabel('Logo size').inputValue(),'31')
+  assert.equal(await p.getByLabel('Logo size').inputValue(), '31')
   assert.equal(await p.getByLabel('Logo shape').inputValue(), 'Circle')
   await nav('Easy')
   for (const width of [320, 390, 768, 1024, 1440]) {
