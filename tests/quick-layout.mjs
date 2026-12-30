@@ -26,7 +26,7 @@ import {applyPreset} from './src/theme-engine.js'
 const root=createRoot(document.querySelector('#root')),base=blank()
 const people=[participant({name:'Lopez, Ana Monica',id:'001'}),participant({name:'Maria Santos',id:'002'})]
 const docs=presets.map(({id})=>mark({...base,design:snapshot(applyPreset({...initial(),...base.design},id)),people},people[0]))
-window.render=(i,tab)=>flushSync(()=>root.render(<QuickBoard key={i+'-'+tab} start={tab} doc={docs[i]} home={()=>{}} cloud={()=>{}} download={()=>{}} design={()=>{}} restore={()=>{}}/>))
+window.render=(i,tab,mode)=>flushSync(()=>root.render(<QuickBoard key={i+'-'+tab+'-'+mode} start={tab} doc={{...docs[i],design:{...docs[i].design,mode}}} home={()=>{}} cloud={()=>{}} download={()=>{}} design={()=>{}} restore={()=>{}}/>))
 `,
         loader: 'jsx',
         resolveDir: process.cwd(),
@@ -56,39 +56,45 @@ window.render=(i,tab)=>flushSync(()=>root.render(<QuickBoard key={i+'-'+tab} sta
     await p.setViewportSize({ width, height: 860 })
     const result = await p.evaluate(async () => {
       const bad = []
-      for (let t = 0; t < 4; t++)
-        for (let i = 0; i < 34; i++) {
-          window.render(i, t)
-          await document.fonts.ready
-          const root = document.querySelector('.quickBoard')
-          if (!root || root.dataset.area !== ['Scanner', 'Students', 'Reports', 'Settings'][t])
-            throw Error('Wrong page')
-          const clipped = [
-            document.documentElement,
-            root,
-            ...root.querySelectorAll(
-              'main,button,.btn,nav,.card,.quickHead,.quickPerson,form,.field,summary,.scanGrid',
-            ),
-          ].filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 3)
-          if (clipped.length)
-            bad.push([
-              root.dataset.skin,
-              t,
-              clipped
-                .map((el) => [
-                  el.tagName,
-                  el.className,
-                  el.textContent.slice(0, 14),
-                  el.scrollWidth,
-                  el.clientWidth,
-                ])
-                .slice(-3),
-            ])
-          if (i % 8 === 0) await new Promise(requestAnimationFrame)
-        }
+      for (const mode of ['Light', 'Dark'])
+        for (let t = 0; t < 4; t++)
+          for (let i = 0; i < 34; i++) {
+            window.render(i, t, mode)
+            await document.fonts.ready
+            const root = document.querySelector('.quickBoard')
+            if (
+              !root ||
+              !root.classList.contains(mode) ||
+              root.dataset.area !== ['Scanner', 'Students', 'Reports', 'Settings'][t]
+            )
+              throw Error('Wrong page')
+            const clipped = [
+              document.documentElement,
+              root,
+              ...root.querySelectorAll(
+                'main,button,.btn,nav,.card,.quickHead,.quickPerson,form,.field,summary,.scanGrid',
+              ),
+            ].filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 3)
+            if (clipped.length)
+              bad.push([
+                root.dataset.skin,
+                mode,
+                t,
+                clipped
+                  .map((el) => [
+                    el.tagName,
+                    el.className,
+                    el.textContent.slice(0, 14),
+                    el.scrollWidth,
+                    el.clientWidth,
+                  ])
+                  .slice(-3),
+              ])
+            if (i % 8 === 0) await new Promise(requestAnimationFrame)
+          }
       return bad
     })
-    count += 136
+    count += 272
     console.log(n, width, result.length, 'screens with issues', JSON.stringify(result.slice(0, 4)))
     errors.push(...result)
   }
