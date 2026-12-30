@@ -148,7 +148,7 @@ try {
       'Present',
     )
     console.log(
-      'Local Previous release → 2.0.0 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
+      'Local Previous release → 2.0.1 Worker upgrade retained the existing URL alias, staff assignment, QR credential and attendance record.',
     )
   } finally {
     await mf.dispose()
