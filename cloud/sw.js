@@ -7,6 +7,7 @@ const version = 'attendforge-RELEASE_VERSION',
     '/service.json',
     '/manifest.webmanifest',
     '/icon.png',
+    '/icon192.png',
   ]
 self.addEventListener('install', (event) =>
   event.waitUntil(caches.open(version).then((c) => c.addAll(paths))),

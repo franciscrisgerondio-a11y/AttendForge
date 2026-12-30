@@ -27,6 +27,7 @@ const expected = [
   'school.json',
   'sw.js',
   'icon.png',
+  'icon192.png',
 ]
 const sums = JSON.parse(fs.readFileSync('validation/checksums.json'))
 if (fs.lstatSync('dist').isSymbolicLink()) throw Error('Use a freshly extracted distribution.')
