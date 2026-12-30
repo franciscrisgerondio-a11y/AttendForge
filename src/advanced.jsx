@@ -1,3 +1,4 @@
+import { askUser } from './ask.js'
 import React, { useState, useRef, useEffect } from 'react'
 import { id } from './model.js'
 import { screens, byId } from './themes.js'
@@ -376,8 +377,12 @@ export function PaletteManager(props) {
               <button
                 aria-label="Delete color"
                 disabled={v.locked}
-                onClick={() => {
-                  if (confirm('Remove this swatch and reset its linked components to inherited colors?'))
+                onClick={async () => {
+                  if (
+                    await askUser.confirm(
+                      'Remove this swatch and reset its linked components to inherited colors?',
+                    )
+                  )
                     update(unlink(c, v.id))
                 }}
               >
