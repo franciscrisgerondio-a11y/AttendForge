@@ -167,6 +167,69 @@ if (process.env.UI9) {
       await a('accept', { code: inv.code }, guest)
       await deny({ tid, action: 'accept', code: inv.code }, guest)
       await deny({ tid, action: 'report' }, guest)
+      const base = (await a('state')).revision
+      const firstChange = { key: id(), base }
+      const issued = 'AF1-' + id()
+      const registration = {
+        change: firstChange,
+        rows: [{ id: 'new-offline', name: 'Offline Example', g: 'Everyone', issued }],
+      }
+      await a('import', registration)
+      await a('import', registration)
+      await deny({ tid, action: 'import', ...registration }, guest)
+      const newSession = {
+        change: { key: id(), base, after: firstChange.key, day: state.sessions[0].day },
+        name: 'Offline session',
+        g: 'Everyone',
+      }
+      const { sid } = await a('open', newSession)
+      assert.equal(sid, newSession.change.key)
+      assert.equal((await a('open', newSession)).sid, sid)
+      const mark = {
+        sid,
+        event: id(),
+        value: issued,
+        scannedAt: Date.now() - 1000,
+        change: { key: id(), base, after: sid },
+      }
+      await a('scan', mark)
+      assert.match((await a('scan', mark)).message, /synchronized/)
+      await a('close', { sid, change: { key: id(), base, after: mark.change.key } })
+      const snapshot23 = await a('state')
+      assert.equal(
+        snapshot23.students.filter((x) => x.id === 'new-offline' && x.qr === issued).length,
+        1,
+      )
+      assert.equal(snapshot23.sessions.filter((x) => x.id === sid && x.closed).length, 1)
+      await a('edit', { id: 'new-offline', g: 'Everyone', name: 'Changed online' })
+      await deny({
+        tid,
+        action: 'edit',
+        id: 'new-offline',
+        g: 'Everyone',
+        name: 'Stale',
+        change: { key: id(), student: { name: 'Offline Example' } },
+      })
+      await deny({ tid, action: 'close', sid: state.sessions[0].id, change: { key: id(), base } })
+      await deny({
+        tid,
+        action: 'open',
+        name: 'Stale',
+        g: 'Everyone',
+        change: { key: id(), day: '1999-01-01' },
+      })
+      await deny(
+        { tid, action: 'import', rows: [{ id: 'X', name: 'X', g: 'Everyone' }], change: { key: id() } },
+        guest,
+      )
+      await deny({ tid, action: 'archive', id: 'new-offline', change: { key: firstChange.key } })
+      assert.equal(
+        (await a('state')).students.find((x) => x.id === 'new-offline').name,
+        'Changed online',
+      )
+      console.log(
+        'Offline receipts, operation order, QR identity, day boundaries, stale writes and role checks passed',
+      )
       const theme = snapshot(projectData)
       theme.card = { ...theme.card, pattern: 'Rounded', ink: '#004242' }
       await deny({ tid, action: 'design', theme, version: 'initial' }, guest)
