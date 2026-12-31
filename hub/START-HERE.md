@@ -1,16 +1,18 @@
-# AttendForge 2.0.2 · Shared service
+# AttendForge 2.1.0 · Shared service
 
 Open site/guide.html for the 50-step illustrated guide. One operator sets up this service once. Ordinary organizers open the shared HTTPS address in a browser. They never run commands, configure Firebase or download the operator kit. Staff need only the invitation and their verified Google account. Participants need no account. Keep the operator folder private.
 
-## Update your live 1.0.0 through 2.0.1 site
+## Update your live 1.0.0 through 2.0.2 site
 
 1. Sync pending scans and back up important attendance. Keep the original operator folder intact. Extract the new ZIP into its own folder.
 2. Open Update-Windows.cmd (macOS/Linux users can run `node update.mjs`). Use the existing operator folder containing wrangler.json and site/config.js when prompted. Press Enter if it correctly detects your old folder.
 3. The updater validates the existing service configuration, reuses your Firebase settings and checks the package locally. Log into the original Cloudflare account. Verify the Worker and project before confirming with your Worker name. It lists secret names to check the existing maintenance setup. It never requests your Google secret file.
-4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 2.0.2 in My trackers. In two browsers open the same Students screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
+4. Reopen the original website on each device after all offline scans sync. Check for AttendForge 2.1.0 in My trackers. In two browsers open the same Students screen using different staff accounts. Look for Live. Add a fictional person on one and check the other. WebSocket restrictions can cause periodic sync instead. Check Health and confirm the next scheduled run.
 5. Keep this updated folder for future deployments. Do not publish the folder as a static site. Use the rollback action in the Cloudflare Worker deployment history if a previous code version is needed. Code rollback does not restore deleted tracker data.
 
-### Changes in 2.0.2
+### Changes in 2.1.0
+
+Open the shared tracker while signed in on each trusted device. When the connection drops, keep working in the same tab. The Offline banner shows the number of pending changes. You can register students, import CSVs, open sessions, make roster changes and take attendance within your assigned permissions. QR scanning offline requires the offline permission. Keep that tab open or reopen the same tracker with the same account to sync. Resolve any rejected changes and check the report online before finalizing the session. Do not clear browser storage while changes are pending. Cached reports can be incomplete. Use a connection for access changes, ownership, publishing, backup, restore, deletion and final exports. The older passphrase scanner remains separate.
 
 - Dashboard filters now have a rounded tray and inset focus indicators. The search field, usage bar and narrow screen header adapt to light and dark mode.
 
@@ -20,7 +22,7 @@ Open site/guide.html for the 50-step illustrated guide. One operator sets up thi
 
 - Owner customization is available in Share & manage → Brand & layout after publication. Choose QR cards to change colors and patterns. Test one printed sample before printing a full batch. Download ZIP exports QR images, while Print / PDF includes names and card artwork.
 - My trackers → Delete is owner-only. Sync and back up first. Confirm the exact name. Local attendance → Settings → Delete tracker removes the local copy and its recovery snapshot only.
-- Live updates use change notices with authenticated reads. Offline devices still need to unlock and sync their prepared session. Older application versions need one reload after upgrade.
+- Live updates use change notices with authenticated reads. If using the separate passphrase scanner, unlock it to send its own queue. Older application versions need one reload after upgrade.
 
 ## First installation
 
@@ -37,7 +39,7 @@ Open site/guide.html for the 50-step illustrated guide. One operator sets up thi
 - Under Team, invite one verified Google address per person. Pick a role and groups. Send the invitation link or QR privately. The recipient can use the phone camera to open it. Invitations expire after 48 hours and are single use. The general tracker QR lets existing members open the app. It grants no permissions.
 - Use Share & manage for usage, device access, unpublishing, resuming or deletion. A device represents a browser profile and staff account. Revocation blocks future calls from that registration. Remove the staff member in Team to block their account. Downloaded files, existing offline copies and provider recovery windows are outside the live deletion control.
 - To transfer, invite the future owner first. In Team offer ownership. The new owner must accept within 48 hours. The previous owner loses access. Reauthenticate before sensitive actions. Unpublishing pauses staff access and invalidates outstanding invites and ownership offers. Synchronize first. Before deleting, export the records and keep a secure backup. Choose Delete in My trackers and type the exact tracker name.
-- Online scans go directly to the shared service. Shared trackers receive change notifications while open and catch up when you return to the tab. For unreliable connections, open Scanner → Prepare offline session while online. Choose a private passphrase of 12 or more characters. Open the offline scanner and unlock it before scanning. Use the same browser profile. Only the prepared scanner queues offline records. Reconnect and leave that scanner unlocked until it reports zero pending. If signed out, reauthenticate with the same account, reopen the prepared session and unlock it. Verify the report before clearing the device. Queued scans require an eligible code, an open session and a valid timestamp within 24 hours. Daily sessions close after midnight in the tracker zone. Resolve errors before closure.
+- Open the shared tracker while signed in on each trusted device. When the connection drops, keep working in the same tab. The Offline banner shows the number of pending changes. You can register students, import CSVs, open sessions, make roster changes and take attendance within your assigned permissions. QR scanning offline requires the offline permission. Keep that tab open or reopen the same tracker with the same account to sync. Resolve any rejected changes and check the report online before finalizing the session. Do not clear browser storage while changes are pending. Cached reports can be incomplete. Use a connection for access changes, ownership, publishing, backup, restore, deletion and final exports. The older passphrase scanner remains separate. The server validates delayed attendance against open sessions and the original device time within 24 hours. Pending changes older than 29 days require manual review.
 
 ## Operations
 
@@ -48,8 +50,8 @@ Open site/guide.html for the 50-step illustrated guide. One operator sets up thi
 - Keep your operator folder private. The site folder contains public assets only. Run `node setup.mjs --check` on a fresh unpacked copy for a local Wrangler dry run. Do not upload the ZIP as a static website.
 
 
-## Using 2.0.2
+## Using 2.1.0
 
 Select the AttendForge name or logo to go home. Use the menu at the top left on a phone. The sun or moon changes the appearance for this device. In Students, expand Groups (optional) to create a group. Manage groups lets owners rename or remove a group. Sync all devices first. Removing a group closes its sessions, preserves existing attendance and moves people to No group. Staff with only that assignment need a new assignment. Historical session names reserve deleted group names.
 
-For the shared website on Android, open the site in Chrome outside messaging apps. Choose Install app, then Install on this device if offered. On Windows, open in Edge or Chrome and select Install app. If the prompt is unavailable use the browser's app menu. Reopen the installed app to sign in, select the tracker and prepare the offline session. The separate offline APK and Windows desktop installer use device-local data.
+For the shared website on Android, open the site in Chrome outside messaging apps. Choose Install app, then Install on this device if offered. On Windows, open in Edge or Chrome and select Install app. If the prompt is unavailable use the browser's app menu. Reopen the installed app to sign in, open the tracker and wait for its initial load. The separate offline APK and Windows desktop installer use device-local data.
