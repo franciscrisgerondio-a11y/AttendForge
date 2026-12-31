@@ -7,8 +7,8 @@ import assert from 'node:assert/strict'
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
 const builder = 'AttendForge.html',
-  quick = 'Attendance-Quick-2.0.2.html',
-  archive = 'AttendForge-2.0.2-Web.zip'
+  quick = 'Attendance-Quick-2.1.0.html',
+  archive = 'AttendForge-2.1.0-Web.zip'
 let server
 try {
   const ctx = await browser.newContext({
