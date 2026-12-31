@@ -81,7 +81,7 @@ export function projectChange(s, p, b, at) {
     )
       return
     sessions.unshift({
-      id: 'daily:' + g,
+      id: 'daily:' + day + ':' + g,
       g,
       day,
       name: 'Daily check-in',
@@ -92,6 +92,7 @@ export function projectChange(s, p, b, at) {
       grace: p.grace,
     })
   }
+  if (s.offlineDays > 1 && p.shared && b.sid?.startsWith('daily:' + day + ':')) daily(b.sid.slice(17))
   if (a === 'import') {
     for (const row of b.rows) {
       group(row.g)
@@ -277,10 +278,32 @@ export function sharedStore(uid, route, network, active, notify) {
     else await del(queue())
     status(q)
   }
+  const historyKey = () => prefix(uid) + 'history:' + tid
+  async function record(item, result) {
+    const d = await db(),
+      k = historyKey(),
+      log = (await d.read(k)) || []
+    await d.write(k, [{ at: Date.now(), action: item.body.action, result }, ...log].slice(0, 50))
+  }
+  async function inspect() {
+    verify()
+    return locked(queue(), async () => {
+      const pending = (await readQueue()).map((x) => ({
+        at: x.at,
+        label: explain(x.body),
+        error: x.error,
+        key: x.body.change.key,
+      }))
+      const history = (await (await db()).read(historyKey())) || []
+      verify()
+      return { pending, history }
+    })
+  }
   async function flush(discard, retry) {
     const q = await readQueue()
     if (discard) {
       check(q[0]?.body.change.key === discard, 'Pending changes have moved.')
+      await record(q[0], 'Discarded')
       q.shift()
       await save(q)
     }
@@ -297,13 +320,17 @@ export function sharedStore(uid, route, network, active, notify) {
         return changed
       }
       if (b.sid?.startsWith('daily:')) {
-        b.dailyGroup = b.sid.slice(6)
+        if (/^daily:\d{4}-\d{2}-\d{2}:/.test(b.sid)) {
+          b.dailyGroup = b.sid.slice(17)
+          b.change.day = b.sid.slice(6, 16)
+        } else b.dailyGroup = b.sid.slice(6)
         delete b.sid
       }
       try {
         if (Date.now() - item.at > 29 * 86400000)
           throw Error('Change is older than 29 days. Review it manually.')
-        await remote(b)
+        const result = await remote(b)
+        item.review = !!result.review
       } catch (e) {
         if (!e.network) {
           if (/Too many requests/i.test(e.message)) {
@@ -315,6 +342,7 @@ export function sharedStore(uid, route, network, active, notify) {
         status(q)
         return changed
       }
+      await record(item, item.review ? 'Awaiting owner review' : 'Synced').catch(() => {})
       q.shift()
       changed = true
       await save(q)
@@ -415,6 +443,28 @@ export function sharedStore(uid, route, network, active, notify) {
             break
           }
         }
+        if (
+          (offline || !navigator.onLine) &&
+          copy.s.offlineDays > 1 &&
+          doc.p.shared &&
+          copy.s.role.perm.includes('scan')
+        ) {
+          const date = clock(doc.p.zone).date
+          copy.s.sessions = copy.s.sessions.filter((x) => x.closed || x.day === date)
+          for (const g of copy.s.groups)
+            if (
+              !copy.s.sessions.some((x) => x.g === g && x.day === date && x.name === 'Daily check-in') &&
+              (!copy.s.students || copy.s.students.some((x) => x.active && x.g === g))
+            )
+              copy.s.sessions.push({
+                id: 'daily:' + date + ':' + g,
+                name: 'Daily check-in',
+                g,
+                day: date,
+                closed: 0,
+                checkout: +!!doc.p.checkout,
+              })
+        }
         return copy.s
       }
       if (a === 'report') {
@@ -465,7 +515,13 @@ export function sharedStore(uid, route, network, active, notify) {
         if (['close', 'correct', 'deleteGroup'].includes(a)) saved.change.base = s.revision
         await store.write(queue(), [{ body: saved, at }])
         try {
-          const result = await remote(b)
+          const online = { ...b, change: { ...b.change } }
+          if (/^daily:\d{4}-\d{2}-\d{2}:/.test(online.sid)) {
+            online.dailyGroup = online.sid.slice(17)
+            online.change.day = online.sid.slice(6, 16)
+            delete online.sid
+          }
+          const result = await remote(online)
           await del(queue())
           return result
         } catch (e) {
@@ -527,6 +583,7 @@ export function sharedStore(uid, route, network, active, notify) {
     call,
     resume,
     others,
+    inspect,
     clear: async () => {
       await del(account)
       for (const k of await keys())
