@@ -3,7 +3,9 @@ import { chromium, webkit, firefox } from '@playwright/test'
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
-export async function test(mf, origin, token) {
+import { initial } from '../src/model.js'
+import { defaultStudio } from '../src/themes.js'
+export async function test(mf, origin, token, request) {
   const name = process.env.ENGINE || 'chromium'
   const browser = await { chromium, webkit, firefox }[name].launch(
     name === 'chromium' ? { args: ['--no-sandbox'], executablePath: process.env.CHROME } : {},
@@ -145,6 +147,85 @@ export async function test(mf, origin, token) {
   }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
+    if (process.env.ROADMAP) {
+      const pub = await request({
+        action: 'publish',
+        project: { ...initial(), studio: defaultStudio(), shared: true, scheduleEnabled: false },
+        seed: { people: [{ id: '001', name: 'Ada', qr: 'test-card' }], rows: [] },
+      })
+      assert.ok(pub.data, pub.error)
+      const { tid } = pub.data
+      await p.goto(url + '#t=' + tid)
+      await click('Search everything')
+      await p.getByLabel('Find a page, person or session').fill('registration')
+      await click('Public registration')
+      await p.locator('textarea[name=questions]').fill('Year')
+      await click('Open registration')
+      const link = await p.getByLabel('Registration link').inputValue()
+      const noOverflow = async (pg) =>
+        assert.ok(
+          await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          'Mobile width ' + pg.url().split('#')[0],
+        )
+      await g.addInitScript(() => {
+        if (!sessionStorage.testedGuestLogin) {
+          localStorage.startSignedOut = '1'
+          sessionStorage.testedGuestLogin = '1'
+        } else delete localStorage.startSignedOut
+      })
+      await g.goto(link)
+      await click('Continue with Google', g)
+      await g.getByLabel('Name', { exact: true }).fill('Taylor')
+      await g.getByLabel('Year').fill('2026')
+      await noOverflow(g)
+      await click('Submit for approval', g)
+      await see(/Application sent/, g)
+      await p.getByPlaceholder('Assign student ID').fill('002')
+      await click('Approve and enroll')
+      await p.getByPlaceholder('Assign student ID').waitFor({ state: 'detached' })
+      const state = (await request({ tid, action: 'state' })).data
+      const qr = state.students.find((x) => x.id === '002').qr
+      await click('Scanner')
+      await p.getByText(/^Participant self check/).click()
+      await click('Display session QR')
+      await p.getByAltText('Session QR').waitFor()
+      const { build } = await import('esbuild')
+      const script = (
+        await build({
+          stdin: {
+            contents: "import decode from 'jsqr';window.decodeQR=decode",
+            resolveDir: process.cwd(),
+          },
+          bundle: true,
+          write: false,
+        })
+      ).outputFiles[0].text
+      await p.evaluate(script)
+      const target = await p.getByAltText('Session QR').evaluate(async (img) => {
+        await img.decode()
+        const c = document.createElement('canvas')
+        c.width = img.naturalWidth
+        c.height = img.naturalHeight
+        const ctx = c.getContext('2d')
+        ctx.drawImage(img, 0, 0)
+        return window.decodeQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height).data
+      })
+      await g.goto(target)
+      await g.getByLabel('Personal pass').fill(qr)
+      await noOverflow(g)
+      await click('Record attendance', g)
+      await see(/Recorded at/, g)
+      await g.goto(url + '#guest=' + tid + '&token=portal')
+      await see(/Taylor · Student/, g)
+      await noOverflow(g)
+      assert.doesNotMatch(await g.locator('body').innerText(), /Ada/)
+      assert.deepEqual(errors, [])
+      console.log(
+        name,
+        'Registration, approval, real session QR decoding, guest check-in and portal isolation passed',
+      )
+      return
+    }
     if (process.env.AF_TEST_TRANSFER) {
       const other = await make(0)
       await other.goto(url + '#local')
