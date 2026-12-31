@@ -2,6 +2,12 @@ import { check, id, clock, minutes, validRoles } from '../src/model.js'
 import { defaults, rule, blocked, scoring, mins, grade, creditFor } from '../src/policy.js'
 export const DAY = 86400000
 export const extensions = [
+  'CREATE TABLE IF NOT EXISTS applicants(account TEXT PRIMARY KEY, name TEXT, answers TEXT, created INTEGER)',
+  'CREATE TABLE IF NOT EXISTS excuses(sid TEXT,student TEXT,account TEXT,reason TEXT,result TEXT,PRIMARY KEY(sid,student))',
+  'CREATE TABLE IF NOT EXISTS family(student TEXT,account TEXT,relation TEXT,PRIMARY KEY(student,account))',
+  'CREATE INDEX IF NOT EXISTS familyAccess ON family(account)',
+  'CREATE TABLE IF NOT EXISTS delayed(k TEXT PRIMARY KEY,sid TEXT,student TEXT,stamp INTEGER,actor TEXT,departure INTEGER)',
+  'CREATE TABLE IF NOT EXISTS recycle(sid TEXT,student TEXT,t INTEGER,PRIMARY KEY(sid,student))',
   'CREATE TABLE IF NOT EXISTS profiles(student TEXT PRIMARY KEY,extra TEXT,expires INTEGER)',
   'CREATE TABLE IF NOT EXISTS policy(sid TEXT PRIMARY KEY,rules TEXT)',
   'CREATE TABLE IF NOT EXISTS visits(sid TEXT,student TEXT,arrived TEXT,leftAt TEXT,event TEXT UNIQUE)',
@@ -46,7 +52,7 @@ export const putValue = (q, k, v) =>
 export const getPolicy = (q, c, s) =>
   JSON.parse(q('SELECT rules FROM policy WHERE sid=?', s.id)[0]?.rules || 'null') || rule(c, s.day, s)
 export function createSession(q, c, day, g, name, slot = c, auto = false, reservedId) {
-  const policy = rule(c, day, slot)
+  const policy = rule({ ...c, statuses: getValue(q, 'liveStatuses', c.statuses) }, day, slot)
   policy.year = getValue(q, 'year', c.year)
   if (slot.start >= policy.finish || !q('SELECT 1 FROM students WHERE g=? AND active=1 LIMIT 1', g)[0]) {
     if (auto) return
@@ -113,16 +119,18 @@ export function tick(q, config, now) {
     }
   }
   if (getValue(q, 'daily') !== date) {
-    q('DELETE FROM receipts WHERE stamp<?', now - 2 * DAY)
+    q('DELETE FROM receipts WHERE stamp<?', now - 8 * DAY)
     q('DELETE FROM stage WHERE stamp<?', now - DAY)
     q('DELETE FROM invites WHERE expires<?', now)
     q('DELETE FROM usage WHERE day<?', new Date(now - 90 * DAY).toISOString().slice(0, 10))
     q('DELETE FROM recovery WHERE t<?', now - 28 * DAY)
+    c.retain = getValue(q, 'retentionDays') ?? c.retain
+    q('DELETE FROM applicants WHERE created<?', now - 30 * DAY)
     if (c.retain) {
       const before = new Date(Date.parse(date) - c.retain * DAY).toISOString().slice(0, 10)
       const list = q('SELECT id FROM sessions WHERE day<? AND closed=1 LIMIT 4', before)
       for (const { id } of list) {
-        for (const t of ['marks', 'policy', 'visits', 'receipts'])
+        for (const t of ['marks', 'policy', 'visits', 'receipts', 'delayed', 'recycle', 'excuses'])
           q('DELETE FROM ' + t + ' WHERE sid=?', id)
         q('DELETE FROM sessions WHERE id=?', id)
       }
@@ -169,7 +177,7 @@ export function rowsFor(q, where, args, b, c) {
   const rows = q(
     'SELECT marks.rowid AS cursor, sid,student,marks.name,day,g,sessions.name session,status,arrival,departure,device,received,closed,sessions.start,sessions.finish,(SELECT SUM((CAST(substr(leftAt,1,2) AS INTEGER)-CAST(substr(arrived,1,2) AS INTEGER))*60+CAST(substr(leftAt,4,2) AS INTEGER)-CAST(substr(arrived,4,2) AS INTEGER)) FROM visits WHERE visits.sid=marks.sid AND visits.student=marks.student AND leftAt IS NOT NULL) AS minutes,(SELECT count(*) FROM visits WHERE visits.sid=marks.sid AND visits.student=marks.student) AS visits FROM marks JOIN sessions ON sessions.id=marks.sid WHERE ' +
       where +
-      ' AND day BETWEEN ? AND ? AND marks.rowid>? ORDER BY marks.rowid LIMIT 501',
+      " AND NOT EXISTS(SELECT 1 FROM recycle r WHERE r.sid=marks.sid AND (r.student=marks.student OR r.student='')) AND day BETWEEN ? AND ? AND marks.rowid>? ORDER BY marks.rowid LIMIT 501",
     ...args,
     b.from,
     b.to,
@@ -206,6 +214,11 @@ const tables = [
   'enrollments',
   'staff',
   'audit',
+  'recycle',
+  'family',
+  'delayed',
+  'excuses',
+  'applicants',
 ]
 export function archivePage(q, config, b) {
   const i = b.table || 0,
@@ -257,6 +270,8 @@ export function restore(q, config, d, uid) {
   for (const t of d.version === 1 ? tables.slice(0, 3) : tables) {
     if (t === 'enrollments' || t === 'profiles') q('DELETE FROM ' + t)
     const fields = q('PRAGMA table_info(' + t + ')').map((x) => x.name)
+    if (['recycle', 'family', 'delayed', 'excuses', 'applicants'].includes(t) && d[t] === undefined)
+      continue
     check(Array.isArray(d[t]), 'Incomplete backup')
     for (let i = 0; i < d[t].length; i += 100) {
       const rows = d[t].slice(i, i + 100)
