@@ -1,5 +1,5 @@
 import { validWindow, windowWarning } from '../src/windows.js'
-import { rule } from '../src/policy.js'
+import { verifyPolicy, rule } from '../src/policy.js'
 import { defaults, details, permissible, blocked } from '../src/policy.js'
 import {
   migrate,
@@ -31,6 +31,29 @@ const str = (s, len = 100) => {
     'Invalid text or missing field',
   )
   return s.trim()
+}
+const coords = (x) =>
+  x &&
+  Number.isFinite(x.lat) &&
+  Math.abs(x.lat) <= 90 &&
+  Number.isFinite(x.lon) &&
+  Math.abs(x.lon) <= 180
+function inside(x, y) {
+  if (!coords(y) || !coords(x)) return false
+  const h = Math.PI / 360
+  return (
+    12742000 *
+      Math.asin(
+        Math.min(
+          1,
+          Math.sqrt(
+            Math.sin((x.lat - y.lat) * h) ** 2 +
+              Math.cos(2 * h * x.lat) * Math.cos(2 * h * y.lat) * Math.sin((x.lon - y.lon) * h) ** 2,
+          ),
+        ),
+      ) <=
+    x.radius
+  )
 }
 const dayMs = 86400000
 export function run(q, config, user, b, authorized = false, now = Date.now(), hosted = false) {
@@ -105,6 +128,94 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     log(inv.role)
     return {}
   }
+  if (act === 'participant' && hosted) {
+    if (b.registration) {
+      const form = get('registration')
+      check(form && form.token === b.token, 'Registration is closed.')
+      if (!b.submit) return { questions: form.questions, title: config.title }
+      check(one('SELECT count(*) n FROM applicants').n < 250, 'Registration full.')
+      const answers = form.questions.map((question, i) => [
+        question,
+        b.answers?.[i] ? str(b.answers[i], 120) : '',
+      ])
+      q(
+        'INSERT OR REPLACE INTO applicants VALUES(?,?,?,?)',
+        addr,
+        str(b.name),
+        JSON.stringify(answers),
+        now,
+      )
+      set('revision', id())
+      return { message: 'Application sent for approval.' }
+    }
+    if (b.portal) {
+      const rows = q(
+        `SELECT m.student,m.name,s.name AS session,s.id AS sid,s.day,m.status,m.arrival,m.departure,f.relation
+        FROM family f JOIN students st ON st.id=f.student AND st.active=1 JOIN marks m ON m.student=f.student JOIN sessions s ON s.id=m.sid
+        WHERE f.account=? AND NOT EXISTS (SELECT 1 FROM recycle r WHERE r.sid=m.sid AND r.student IN ('',m.student)) ORDER BY s.day DESC,m.rowid DESC LIMIT 200`,
+        addr,
+      )
+      if (b.excuse) {
+        const x = rows.find((x) => x.student === b.student && x.sid === b.sid)
+        check(x && x.status === 'Absent', 'Only linked absences may be excused.')
+        check(
+          !one('SELECT 1 FROM excuses WHERE sid=? AND student=?', x.sid, x.student),
+          'Already submitted.',
+        )
+        q('INSERT INTO excuses VALUES(?,?,?,?,?)', x.sid, x.student, addr, str(b.excuse, 300), 'Pending')
+        log(x.sid + ' · ' + x.student + ' · excuse')
+        set('revision', id())
+        return {}
+      }
+      const results = q('SELECT sid,student,result FROM excuses WHERE account=?', addr)
+      for (const r of rows)
+        r.excuse = results.find((v) => v.sid === r.sid && v.student === r.student)?.result
+      return { rows }
+    }
+    const gate = get('gate'),
+      today = clock(config.zone, now)
+    check(
+      gate && gate.token === b.token && now < gate.until,
+      'This code has expired. Scan the current code.',
+    )
+    if (gate.fence)
+      check(inside(gate.fence, b.position), 'Location unavailable or outside the allowed area.')
+    const s = one('SELECT * FROM sessions WHERE id=?', gate.sid)
+    check(s && !s.closed && s.day === today.date && today.time <= s.finish, 'Session unavailable.')
+    const st = b.linked
+      ? one(
+          "SELECT students.* FROM students JOIN family ON family.student=students.id WHERE family.relation='Student' AND family.account=? AND students.id=? AND students.active=1 AND students.g=?",
+          addr,
+          str(b.linked, 50),
+          s.g,
+        )
+      : one('SELECT * FROM students WHERE qr=? AND active=1 AND g=?', str(b.value, 512), s.g)
+    const m =
+      st &&
+      one(
+        "SELECT * FROM marks WHERE sid=? AND student=? AND NOT EXISTS (SELECT 1 FROM recycle WHERE sid=? AND student IN ('',?))",
+        s.id,
+        st.id,
+        s.id,
+        st.id,
+      )
+    const exp = st && one('SELECT expires FROM profiles WHERE student=?', st.id)?.expires
+    check(m && (!exp || exp > now), 'Check your credential and session.')
+    const time = today.time + ':' + String(new Date(now).getUTCSeconds()).padStart(2, '0')
+    const r = recordVisit(q, s, st, m, getPolicy(q, config, s), time, { out: gate.out })
+    q(
+      'UPDATE marks SET status=?,arrival=?,departure=?,received=?,device=NULL WHERE sid=? AND student=?',
+      r.status,
+      r.arrival,
+      r.departure,
+      now,
+      s.id,
+      st.id,
+    )
+    log(s.id + ' · ' + st.id + ' · ' + r.status)
+    set('revision', id())
+    return { message: 'Recorded at ' + time }
+  }
   check(member && role, 'No active staff assignment for this Google account.')
   const today = clock(config.zone, now)
   const session = () => {
@@ -149,15 +260,22 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
   )
     q('DELETE FROM recovery')
   // Shared trackers have one open roster for the local calendar day.
-  const daily = (key = config.groups[0]) => {
-    const g = group(key)
-    const open = one(
-      "SELECT * FROM sessions WHERE g=? AND day=? AND name='Daily check-in'",
-      g,
-      today.date,
+  const offlineDays = get('offlineDays') || 1
+  const delayedDay = b.change?.day
+  const earlier = hosted && delayedDay && delayedDay !== today.date
+  if (earlier)
+    check(
+      offlineDays > 1 &&
+        /^\d{4}-\d{2}-\d{2}$/.test(delayedDay) &&
+        delayedDay < today.date &&
+        Date.parse(today.date) - Date.parse(delayedDay) <= offlineDays * dayMs,
+      'The session date has passed. Review the offline session.',
     )
+  const daily = (key = config.groups[0], date = today.date) => {
+    const g = group(key)
+    const open = one("SELECT * FROM sessions WHERE g=? AND day=? AND name='Daily check-in'", g, date)
     if (open) return open
-    const sid = createSession(q, config, today.date, g, 'Daily check-in', config, true)
+    const sid = createSession(q, config, date, g, 'Daily check-in', config, true)
     if (!sid) return
     stamp()
     return one('SELECT * FROM sessions WHERE id=?', sid)
@@ -181,6 +299,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       const out = {
         role: config.shared && has('scan') ? { ...role, home: 'Scanner' } : role,
         year,
+        retentionDays: get('retentionDays') ?? config.retain,
+        offlineDays,
+        statuses: get('liveStatuses') || config.statuses,
         fields: has('attributes') || has('edit') ? config.fields : [],
         units: Object.fromEntries(scope.map((g) => [g, config.units[g] || ''])),
         groups: scope,
@@ -189,6 +310,23 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         roles: isOwner ? roles : has('invite') ? roles.filter((r) => permissible(role, r, roles)) : [],
         transfer: pending && (isOwner || pending.to === uid) && pending.until > now ? pending : null,
       }
+      if (isOwner && hosted) {
+        out.registration = get('registration')
+        out.applicants = q('SELECT * FROM applicants ORDER BY created')
+      }
+      if (isOwner && hosted)
+        out.excuses = q(
+          "SELECT e.*,s.day,s.name FROM excuses e JOIN sessions s ON s.id=e.sid WHERE result='Pending'",
+        )
+      if (isOwner && hosted) out.family = q('SELECT * FROM family ORDER BY student')
+      if (isOwner)
+        out.delayed = q(
+          'SELECT d.*,s.name AS session,m.name FROM delayed d JOIN sessions s ON d.sid=s.id JOIN marks m ON d.sid=m.sid AND d.student=m.student ORDER BY stamp LIMIT 250',
+        )
+      if (isOwner)
+        out.bin = q(
+          'SELECT r.*,s.name AS session,s.day,m.name FROM recycle r JOIN sessions s ON s.id=r.sid LEFT JOIN marks m ON m.sid=r.sid AND m.student=r.student ORDER BY r.t DESC LIMIT 250',
+        )
       if (has('people')) {
         out.staff = q('SELECT * FROM staff')
         out.invites = q('SELECT email,role,expires FROM invites WHERE expires>?', now)
@@ -223,7 +361,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       }
       if (has('scan') || has('sessions') || has('records'))
         out.sessions = q(
-          'SELECT * FROM sessions WHERE ' + where + ' ORDER BY closed,day DESC,rowid DESC LIMIT 250',
+          "SELECT * FROM sessions WHERE id NOT IN (SELECT sid FROM recycle WHERE student='') AND " +
+            where +
+            ' ORDER BY closed,day DESC,rowid DESC LIMIT 250',
           ...args,
         )
       if (config.shared && out.sessions)
@@ -293,6 +433,9 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       q('UPDATE marks SET student=?,name=? WHERE student=?', replacement, 'Removed student', st.id)
       q('UPDATE visits SET student=? WHERE student=?', replacement, st.id)
       q('DELETE FROM enrollments WHERE student=?', st.id)
+      for (const table of ['family', 'delayed', 'excuses'])
+        q('DELETE FROM ' + table + ' WHERE student=?', st.id)
+      q('UPDATE recycle SET student=? WHERE student=?', replacement, st.id)
       q('DELETE FROM profiles WHERE student=?', st.id)
       q('DELETE FROM students WHERE id=?', st.id)
       q(
@@ -315,7 +458,12 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       set('roles', b.roles)
       q('DELETE FROM invites')
       set('transfer', null)
-      log(b.roles.map((x) => x.name).join(', '))
+      log(
+        'Before ' +
+          roles.map((x) => x.name).join(', ') +
+          ' → After ' +
+          b.roles.map((x) => x.name).join(', '),
+      )
       return {}
     case 'invite': {
       need('invite')
@@ -351,6 +499,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     case 'assign': {
       onlyOwner()
       check(b.uid !== owner && one('SELECT uid FROM staff WHERE uid=?', b.uid))
+      const describe = () => {
+        const x = one('SELECT * FROM staff WHERE uid=?', b.uid)
+        return x ? x.email + ' · ' + x.role + ' · ' + x.groupset : 'Removed'
+      }
+      const before = describe()
       if (act === 'remove') q('DELETE FROM staff WHERE uid=?', b.uid)
       else {
         check(findRole(b.role))
@@ -360,7 +513,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       }
       q('DELETE FROM invites WHERE issuer=?', b.uid)
       set('transfer', null)
-      log(b.uid)
+      log('Before ' + before + ' → After ' + describe())
       return {}
     }
     case 'transfer': {
@@ -481,6 +634,141 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           'Imported ' + b.people.length + ' participants and ' + b.rows.length + ' historical scans',
       }
     }
+    case 'setStatuses': {
+      onlyOwner()
+      check(Array.isArray(b.statuses))
+      const statuses = b.statuses.map(({ name, credit, exclude, icon, color }) => ({
+        name,
+        credit,
+        exclude: !!exclude,
+        icon: icon || '●',
+        color: color || '#2563eb',
+      }))
+      check(
+        statuses.every(
+          (x) =>
+            typeof x.color === 'string' &&
+            /^#[a-f0-9]{6}$/i.test(x.color) &&
+            typeof x.icon === 'string' &&
+            x.icon.length <= 8 &&
+            x.name !== 'Pending sync',
+        ),
+        'Invalid status style.',
+      )
+      verifyPolicy({ ...config, statuses })
+      set('liveStatuses', statuses)
+      log('Updated attendance options')
+      return { message: 'Saved for new sessions' }
+    }
+    case 'historyImport': {
+      onlyOwner()
+      check(Array.isArray(b.rows) && b.rows.length && b.rows.length <= 500, 'Choose 1–500 rows.')
+      const map = new Map()
+      for (const x of b.rows) {
+        const who = one('SELECT * FROM students WHERE id=?', str(x.id, 50))
+        check(who, 'Import the roster first. Missing ID ' + x.id)
+        const day = str(x.day, 10),
+          name = str(x.session || 'Imported attendance')
+        check(
+          /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+            Number.isFinite(Date.parse(day)) &&
+            new Date(day).toISOString().slice(0, 10) === day &&
+            day <= today.date,
+          'Use YYYY-MM-DD dates through today.',
+        )
+        const sign = (t) =>
+          !t ? null : /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(t) ? t : undefined
+        const arrival = sign(x.arrival),
+          departure = sign(x.departure)
+        check(
+          arrival !== undefined &&
+            departure !== undefined &&
+            (!departure || (arrival && arrival <= departure)),
+          'Review arrival and departure times.',
+        )
+        const key = JSON.stringify([day, name, who.g])
+        if (!map.has(key)) {
+          check(
+            !one('SELECT 1 FROM sessions WHERE day=? AND name=? AND g=?', day, name, who.g),
+            'Session already exists. No changes made.',
+          )
+          const sid = id(),
+            policy = rule({ ...config, statuses: get('liveStatuses') || config.statuses }, day, config)
+          policy.year = year
+          q(
+            'INSERT INTO sessions VALUES(?,?,?,?,1,?,?,?,?)',
+            sid,
+            name,
+            who.g,
+            day,
+            '00:00',
+            0,
+            1,
+            '23:59',
+          )
+          q('INSERT INTO policy VALUES(?,?)', sid, JSON.stringify(policy))
+          map.set(key, { sid, policy })
+        }
+        const { sid, policy } = map.get(key)
+        const status = x.status || (arrival ? 'Present' : 'Absent')
+        check(
+          Object.hasOwn(policy.credits, status) &&
+            status !== 'Pending' &&
+            !(arrival && ['Absent', 'Excused'].includes(status)),
+          'Review attendance status.',
+        )
+        check(!one('SELECT 1 FROM marks WHERE sid=? AND student=?', sid, who.id), 'Duplicate entry.')
+        q(
+          'INSERT INTO marks VALUES(?,?,?,?,?,?,NULL,?)',
+          sid,
+          who.id,
+          who.name,
+          status,
+          arrival,
+          departure,
+          now,
+        )
+        if (arrival) q('INSERT INTO visits VALUES(?,?,?,?,?)', sid, who.id, arrival, departure, id())
+      }
+      log(b.rows.length)
+      return { message: b.rows.length + ' historical records imported' }
+    }
+    case 'bulkRoster': {
+      check(Array.isArray(b.items) && b.items.length && b.items.length <= 100, 'Select 1–100 students.')
+      check(new Set(b.items.map((x) => x.id)).size === b.items.length, 'Duplicate selection.')
+      for (const x of b.items) {
+        const target = one('SELECT * FROM students WHERE id=?', x.id)
+        check(
+          target &&
+            permitted(target.g) &&
+            x.name === target.name &&
+            x.g === target.g &&
+            x.active === target.active,
+          'Roster changed. Refresh selection.',
+        )
+        if (b.kind === 'edit') {
+          need('edit')
+          const extra = JSON.parse(
+            one('SELECT extra FROM profiles WHERE student=?', x.id)?.extra || '{}',
+          )
+          run(
+            q,
+            config,
+            user,
+            { action: 'edit', id: x.id, g: b.group || x.g, name: x.next || x.name, extra },
+            false,
+            now,
+            hosted,
+          )
+        } else {
+          need('archive')
+          check(['archive', 'restore'].includes(b.kind))
+          if (!!x.active === (b.kind === 'archive'))
+            run(q, config, user, { action: 'archive', id: x.id }, false, now, hosted)
+        }
+      }
+      return { message: b.items.length + ' students processed' }
+    }
     case 'import': {
       need('edit')
       check(
@@ -576,10 +864,179 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       log(b.id)
       return {}
     }
+    case 'retentionDays': {
+      onlyOwner()
+      check(
+        Number.isInteger(b.days) && (b.days === 0 || (b.days >= 30 && b.days <= 7300)),
+        'Choose 0 or 30–7300 days.',
+      )
+      log('Before ' + (get('retentionDays') ?? config.retain) + ' → After ' + b.days)
+      set('retentionDays', b.days)
+      return {}
+    }
+    case 'offlineDays':
+      onlyOwner()
+      check([1, 3, 7].includes(b.days))
+      set('offlineDays', b.days)
+      log('Before ' + offlineDays + ' → After ' + b.days)
+      return {}
+    case 'reviewDelayed': {
+      onlyOwner()
+      const x = one('SELECT * FROM delayed WHERE k=?', b.key)
+      check(x, 'Already reviewed.')
+      if (b.approve) {
+        const s = one('SELECT * FROM sessions WHERE id=?', x.sid),
+          st = one('SELECT * FROM students WHERE id=?', x.student)
+        check(
+          s &&
+            st?.active &&
+            s.g === st.g &&
+            !one("SELECT 1 FROM recycle WHERE sid=? AND (student='' OR student=?)", x.sid, x.student),
+          'Check session and student.',
+        )
+        const m = one('SELECT * FROM marks WHERE sid=? AND student=?', x.sid, x.student)
+        check(m && (!m.received || !!x.departure), 'Existing mark needs manual review.')
+        if (m.status === 'Absent' && !m.received) m.status = 'Pending'
+        const time = clock(config.zone, x.stamp).time
+        const res = recordVisit(q, s, st, m, getPolicy(q, config, s), time, { out: !!x.departure })
+        q(
+          'UPDATE marks SET arrival=?,departure=?,status=?,device=?,received=? WHERE sid=? AND student=?',
+          res.arrival,
+          res.departure,
+          res.status,
+          x.stamp,
+          now,
+          x.sid,
+          x.student,
+        )
+      }
+      q('DELETE FROM delayed WHERE k=?', x.k)
+      log((b.approve ? 'Approved ' : 'Rejected ') + x.k)
+      return {}
+    }
+    case 'registration': {
+      onlyOwner()
+      check(hosted)
+      if (b.account) {
+        const x = one('SELECT * FROM applicants WHERE account=?', b.account)
+        check(x, 'Already reviewed.')
+        if (b.approve) {
+          const student = str(b.student, 50)
+          run(
+            q,
+            config,
+            user,
+            { action: 'import', rows: [{ id: student, name: x.name, g: b.g }] },
+            false,
+            now,
+            hosted,
+          )
+          q('INSERT INTO family VALUES(?,?,?)', student, x.account, 'Student')
+        }
+        q('DELETE FROM applicants WHERE account=?', x.account)
+        log(b.approve ? 'Approved' : 'Declined')
+        return {}
+      }
+      check(Array.isArray(b.questions) && b.questions.length <= 6, 'Use up to six questions.')
+      set('registration', b.stop ? null : { token: id(), questions: b.questions.map((x) => str(x, 60)) })
+      log(b.stop ? 'Closed' : 'Opened')
+      return {}
+    }
+    case 'reviewExcuse': {
+      onlyOwner()
+      const x = one(
+        "SELECT * FROM excuses WHERE sid=? AND student=? AND result='Pending'",
+        b.sid,
+        b.student,
+      )
+      check(x, 'Request already resolved.')
+      if (b.approve) {
+        check(
+          one("SELECT 1 FROM marks WHERE sid=? AND student=? AND status='Absent'", x.sid, x.student),
+          'The record changed. Review again.',
+        )
+        run(
+          q,
+          config,
+          user,
+          {
+            action: 'correct',
+            sid: x.sid,
+            value: x.student,
+            status: 'Excused',
+            reason: 'Approved excuse',
+          },
+          false,
+          now,
+          hosted,
+        )
+      }
+      q(
+        'UPDATE excuses SET result=?,reason=? WHERE sid=? AND student=?',
+        b.approve ? 'Approved' : 'Denied',
+        '',
+        x.sid,
+        x.student,
+      )
+      log(x.sid + ' · ' + x.student + ' · ' + (b.approve ? 'Approved' : 'Denied'))
+      return {}
+    }
+    case 'family': {
+      onlyOwner()
+      check(hosted && one('SELECT 1 FROM students WHERE id=?', b.student))
+      const account = str(b.account, 200).toLowerCase()
+      check(email(account) && ['Student', 'Parent'].includes(b.relation), 'Enter a valid Google email.')
+      if (b.remove) q('DELETE FROM family WHERE student=? AND account=?', b.student, account)
+      else q('INSERT OR REPLACE INTO family VALUES(?,?,?)', b.student, account, b.relation)
+      log(b.student + ' · ' + (b.remove ? 'Removed' : b.relation))
+      return {}
+    }
+    case 'gate': {
+      check(isOwner && hosted)
+      if (b.stop) {
+        set('gate', null)
+        return {}
+      }
+      const s = session()
+      check(!s.closed && s.day === today.date && (!b.out || s.checkout), 'Select an open session today.')
+      if (b.previous) check(get('gate')?.token === b.previous, 'Another display replaced this code.')
+      const gate = { token: id(), sid: s.id, until: now + (b.rotate ? 90000 : 600000), out: !!b.out }
+      if (b.fence) {
+        check(
+          coords(b.fence) && [50, 100, 250, 500].includes(b.fence.radius),
+          'Choose a location and radius.',
+        )
+        const { lat, lon, radius } = b.fence
+        gate.fence = { lat, lon, radius }
+      }
+      set('gate', gate)
+      if (!b.previous) log(s.id)
+      return gate
+    }
+    case 'checkpoints': {
+      need('sessions')
+      check(
+        Array.isArray(b.stops) && b.stops.length >= 2 && b.stops.length <= 10,
+        'Choose 2–10 checkpoints.',
+      )
+      const name = str(b.name, 50),
+        stops = b.stops.map((x) => str(x, 40))
+      check(new Set(stops.map((x) => x.toLowerCase())).size === stops.length, 'Use unique checkpoints.')
+      const list = stops.map(
+        (stop) =>
+          run(q, config, user, { action: 'open', name: name + ' · ' + stop, g: b.g }, false, now, hosted)
+            .sid,
+      )
+      return {
+        sid: list[0],
+        list,
+        message: list.length + ' checkpoints opened. Choose a checkpoint in Scanner.',
+      }
+    }
     case 'open': {
       need('sessions')
       const g = group(b.g),
-        day = today.date
+        day = earlier ? delayedDay : today.date
       check(
         config.days.includes(new Date(day + 'T12:00Z').getUTCDay()) && !blocked(config, day),
         'No attendance scheduled today.',
@@ -606,11 +1063,23 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       log(sid)
       return { sid }
     }
+    case 'recycle':
+    case 'undoRemoval': {
+      onlyOwner()
+      const s = one('SELECT * FROM sessions WHERE id=?', b.sid)
+      const key = b.student || ''
+      check(s?.closed, 'Finalize the session first.')
+      if (key) check(one('SELECT 1 FROM marks WHERE sid=? AND student=?', b.sid, key), 'Unknown record.')
+      if (act === 'recycle') q('INSERT OR IGNORE INTO recycle VALUES(?,?,?)', b.sid, key, now)
+      else q('DELETE FROM recycle WHERE sid=? AND student=?', b.sid, key)
+      log(b.sid)
+      return { message: act === 'recycle' ? 'Moved to Recycle Bin' : 'Restored' }
+    }
     case 'close': {
       need('sessions')
       let s = session()
       finish(q, s)
-      log(s.id)
+      log(s.id + ' · Before open → After closed')
       return {}
     }
     case 'prepare': {
@@ -633,12 +1102,16 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       need(act)
       const s =
           config.shared && !b.sid && b.change && b.dailyGroup && ['scan', 'manual'].includes(act)
-            ? daily(b.dailyGroup)
+            ? daily(b.dailyGroup, earlier ? delayedDay : today.date)
             : config.shared && act === 'scan' && !b.sid && b.device === undefined
               ? daily()
               : session(),
         correction = act === 'correct'
       check(s, 'Add participants before scanning.')
+      check(
+        !one("SELECT 1 FROM recycle WHERE sid=? AND (student='' OR student=?)", s.id, b.value),
+        'Restore from the Recycle Bin first.',
+      )
       const policy = getPolicy(q, config, s)
       if (b.event) {
         check(
@@ -651,7 +1124,13 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           return { message: 'Previously synchronized' }
         }
       }
-      check(!s.closed || correction, 'Session closed. Ask for a correction.')
+      const hold =
+        hosted &&
+        offlineDays > 1 &&
+        b.device !== undefined &&
+        b.change &&
+        (s.closed || s.day !== today.date || now - b.device >= dayMs)
+      check(!s.closed || hold || correction, 'Session closed. Ask for a correction.')
       const st = one(
         'SELECT * FROM students WHERE ' + (act === 'scan' ? 'qr' : 'id') + '=?',
         str(b.value, config.shared ? 512 : 80),
@@ -671,7 +1150,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           (act === 'scan' || (hosted && act === 'manual' && !!b.change)) &&
             Number.isSafeInteger(b.device) &&
             b.device <= now + 60000 &&
-            now - b.device < dayMs,
+            now - b.device < (hosted && b.change ? offlineDays : 1) * dayMs,
           'Review device clock or expired scan.',
         )
         ts = b.device
@@ -694,6 +1173,21 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         log([s.id, st.id, m.status, status, str(b.reason, 300)].join(' · '))
       } else {
         check(date === s.day && time <= s.finish, 'Outside session date or cutoff.')
+        if (hold) {
+          q(
+            'INSERT OR IGNORE INTO delayed VALUES(?,?,?,?,?,?)',
+            b.change.key,
+            s.id,
+            st.id,
+            ts,
+            addr,
+            +!!b.out,
+          )
+          if (b.event) q('INSERT INTO receipts VALUES(?,?,?,?)', b.event, uid, s.id, now)
+          stamp()
+          log('Pending review ' + b.change.key)
+          return { message: 'Awaiting owner review', review: true }
+        }
         warning = windowWarning(policy.window, time, b.out)
         if (config.shared) time += ':' + String(new Date(ts).getUTCSeconds()).padStart(2, '0')
         ;({ arrival, departure, status } = recordVisit(q, s, st, m, policy, time, b))
@@ -734,7 +1228,16 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       }
       return {
         ...page,
-        meta: { version: 2, project: config.id, owner, roles, year, revision: get('revision') },
+        meta: {
+          version: 2,
+          project: config.id,
+          owner,
+          roles,
+          year,
+          offlineDays,
+          liveStatuses: get('liveStatuses'),
+          revision: get('revision'),
+        },
       }
     }
     case 'restorePart': {
@@ -760,7 +1263,15 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       onlyOwner()
       log()
       set('lastBackup', now)
-      const data = { version: 2, project: config.id, owner, roles, year }
+      const data = {
+        version: 2,
+        project: config.id,
+        owner,
+        roles,
+        year,
+        offlineDays,
+        liveStatuses: get('liveStatuses'),
+      }
       let next = {}
       do {
         const page = archivePage(q, config, next)
@@ -779,6 +1290,11 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           )
         : b.data
       restore(q, config, d, uid)
+      if (d.version === 2) {
+        if (d.liveStatuses)
+          run(q, config, user, { action: 'setStatuses', statuses: d.liveStatuses }, false, now, hosted)
+        if ([1, 3, 7].includes(d.offlineDays)) set('offlineDays', d.offlineDays)
+      }
       q('DELETE FROM stage')
       log(d.students.length)
       return {}
