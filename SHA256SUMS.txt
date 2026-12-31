@@ -1,3 +1,1 @@
-cf50b1f878838aa01227d27b685575bceda5ad7bafbc21a5234c35e7e5f9d64f  AttendForge-2.0.2-Cloud.zip
-64bb7dde791a47b999d70893b4f2c2ce955d687ae75c2f4358d8e7605f930d91  AttendForge-Setup-2.0.2.exe
-d3ab1c494a5248aa21943bd6e6ffaf73cf2a4e97a09c7ec8c6ce0f9802e0e1ce  AttendForge-2.0.2-Preview.apk
+c44fb6cdeb7279dcbcad066e87213569b861b208bea9b1f896c5a27a1327440c  AttendForge-2.1.0-Cloud.zip
