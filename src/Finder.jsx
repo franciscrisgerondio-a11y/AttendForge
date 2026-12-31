@@ -1,0 +1,112 @@
+import React, { useState, useEffect } from 'react'
+const actions = {
+  Students: 'roster import add qr cards groups',
+  Reports: 'export attendance csv analytics',
+  Settings: 'backup recycle restore policies statuses retention',
+  Team: 'invite roles permissions',
+  Scanner: 'camera scan qr check in',
+  Sessions: 'open finalize checkout',
+}
+export function Finder({
+  tr = (x) => x,
+  nav,
+  students,
+  sessions,
+  go,
+  hosted,
+  owner,
+  can = () => false,
+  hasSession,
+}) {
+  const [q, set] = useState(''),
+    [visible, toggle] = useState(false)
+  useEffect(() => {
+    const key = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault()
+        toggle(true)
+      }
+      if (e.key === 'Escape') toggle(false)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+  if (!visible)
+    return (
+      <button className="noprint" onClick={() => toggle(true)}>
+        {tr('Search everything')}
+      </button>
+    )
+  const sections = {
+    Settings: [
+      'Academic years & rollover',
+      'Retention',
+      'Custom attendance statuses',
+      'Recycle Bin',
+      'Automatic backups',
+      ...(hosted ? ['Student & parent access', 'Public registration', 'Offline window'] : []),
+    ],
+    Activity: ['Before and after'],
+    Reports: [
+      'Report filters & columns',
+      'My report layouts',
+      'Daily attendance heatmap',
+      'Chronic absence review',
+      'Streaks & participant profiles',
+      'Automatic daily summaries',
+      ...(owner ? ['Import attendance history'] : []),
+      ...(hosted && can('csv') && window.afHosted?.grant ? ['Google Sheets'] : []),
+    ],
+    Scanner: hasSession
+      ? [
+          'Kiosk mode',
+          ...(hosted && owner ? ['Participant self check'] : []),
+          ...(can('manual') ? ['School ID & barcode reader'] : []),
+        ]
+      : [],
+    Sessions: can('sessions') ? ['Event with multiple checkpoints'] : [],
+  }
+  const results = [
+    ...nav.map((x) => [tr(x), x, x + ' ' + (actions[x] || '')]),
+    ...(q.trim()
+      ? nav.flatMap((page) =>
+          (sections[page] || []).map((section) => [section, page, tr(page), { section }]),
+        )
+      : []),
+    ...(nav.includes('Students')
+      ? students.map((x) => [x.name + ' · ' + x.id, 'Students', '', x.id])
+      : []),
+    ...sessions
+      .map((x) => [x.name + ' · ' + x.day, x.closed ? 'Reports' : 'Scanner', '', x])
+      .filter((x) => nav.includes(x[1])),
+  ]
+    .filter((x) => (x[0] + ' ' + x[2]).toLowerCase().includes(q.toLowerCase().trim()))
+    .slice(0, 15)
+  return (
+    <section className="card noprint">
+      <div className="row">
+        <input
+          autoFocus
+          aria-label="Find a page, person or session"
+          placeholder="Find a page, person or session"
+          value={q}
+          onChange={(e) => set(e.target.value)}
+        />
+        <button onClick={() => toggle(false)}>Close search</button>
+      </div>
+      {results.map(([name, page, , data], i) => (
+        <button
+          key={i}
+          onClick={() => {
+            go(page, data)
+            toggle(false)
+            set('')
+          }}
+        >
+          {name}
+        </button>
+      ))}
+      {!results.length && <p>No matches</p>}
+    </section>
+  )
+}
