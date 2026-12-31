@@ -1,3 +1,5 @@
+import { Participant } from './participant.jsx'
+import { SyncCenter } from './sync-center.jsx'
 import { sharedStore } from './shared-offline.js'
 import { askUser } from './ask.js'
 import { get as localGet } from 'idb-keyval'
@@ -373,6 +375,7 @@ export function HubPortal({ hash, create, Editor }) {
     [manage, D] = useState(query.has('published') || query.has('existing')),
     [offline, O] = useState(false)
   // Resolve a custom address once, then bind the open session to its immutable ID.
+  const [center, showCenter] = useState(false)
   const syncing = React.useRef(false)
   const [sync, setSync] = useState({ offline: !navigator.onLine, count: 0 })
   const [generation, refreshSync] = useState(0)
@@ -524,10 +527,10 @@ export function HubPortal({ hash, create, Editor }) {
     if (x.paused) D(true)
   }
   useEffect(() => {
-    if (user && !offline) go(load)
+    if (user && !offline && !query.has('guest')) go(load)
   }, [user, offline])
   useEffect(() => {
-    if (!user || tid) return
+    if (!user || tid || query.has('guest')) return
     let alive = true
     const refresh = () => {
       if (navigator.onLine && !document.hidden)
@@ -565,7 +568,7 @@ export function HubPortal({ hash, create, Editor }) {
     )
   }
   if (inApp() && !user) return <BrowserHelp />
-  if (!tid)
+  if (!tid && !query.has('guest'))
     return (
       <Workspace
         {...{ ready, user, busy, msg, logout, create }}
@@ -591,6 +594,15 @@ export function HubPortal({ hash, create, Editor }) {
         />
       </div>
     )
+  if (query.has('guest') && user)
+    return (
+      <Participant
+        key={user.uid}
+        query={query}
+        logout={logout}
+        request={(body) => request(user, query.get('guest'), { ...body, action: 'participant' })}
+      />
+    )
   return (
     <>
       <header className="hubBar">
@@ -610,7 +622,18 @@ export function HubPortal({ hash, create, Editor }) {
             Sign out
           </button>
         )}
+        {p && <button onClick={() => showCenter(true)}>Sync Center</button>}
       </header>
+      {center && p && (
+        <SyncCenter
+          store={store}
+          api={api}
+          sync={sync}
+          owner={p.owner}
+          retry={() => go(() => refreshAfter(null, true))}
+          close={() => showCenter(false)}
+        />
+      )}
       {p && (sync.offline || sync.count > 0 || sync.error) && (
         <div className="afPending noprint" role="status">
           <strong>
@@ -675,7 +698,15 @@ export function HubPortal({ hash, create, Editor }) {
           <a href="#shared" className="afHomeLink" aria-label="AttendForge home">
             <Mark />
           </a>
-          <h1>{p?.paused ? 'Unpublished' : tid ? 'Open shared tracker' : 'Shared trackers'}</h1>
+          <h1>
+            {query.has('guest')
+              ? 'Participant access'
+              : p?.paused
+                ? 'Unpublished'
+                : tid
+                  ? 'Open shared tracker'
+                  : 'Shared trackers'}
+          </h1>
           {msg && (
             <div className="note warn" role="alert">
               {msg}
@@ -686,9 +717,11 @@ export function HubPortal({ hash, create, Editor }) {
           ) : !user ? (
             <>
               <p>
-                {query.has('invite')
-                  ? 'Sign in with the invited email address to join.'
-                  : 'Use the Google account you used to publish or join.'}
+                {query.has('guest')
+                  ? 'Sign in to continue as a participant.'
+                  : query.has('invite')
+                    ? 'Sign in with the invited email address to join.'
+                    : 'Use the Google account you used to publish or join.'}
               </p>
               <button className="primary" onClick={() => go(async () => U(await service.login()))}>
                 Continue with Google
