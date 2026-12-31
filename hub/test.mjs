@@ -67,7 +67,7 @@ async function request(body, email = 'owner@example.org', aud = project, age = 0
 if (process.env.UI9) {
   const { test } = await import('./test-ui.mjs')
   try {
-    await test(mf, origin, async (email) => request({}, email, project, 0, true))
+    await test(mf, origin, async (email) => request({}, email, project, 0, true), request)
   } finally {
     await mf.dispose()
   }
@@ -158,6 +158,27 @@ if (process.env.UI9) {
         (await call({ ...evt, tid: tid2, sid: otherSid, event: id() }, other)).message.includes('Kai'),
         true,
       )
+      const familyMember = 'family@example.org'
+      const params = { student: '007', relation: 'Parent', account: familyMember }
+      await a('family', params)
+      assert.equal((await a('participant', { portal: true }, familyMember)).rows.length, 1)
+      await deny({ action: 'state', tid }, familyMember)
+      await a('family', { ...params, remove: true })
+      assert.deepEqual((await a('participant', { portal: true }, familyMember)).rows, [])
+      await a('registration', { questions: ['Grade'] })
+      const token = (await a('state')).registration.token
+      await a(
+        'participant',
+        { registration: true, submit: true, token, name: 'Applicant', answers: ['First'] },
+        familyMember,
+      )
+      await a('registration', { account: familyMember, approve: false })
+      await a('registration', { stop: true, questions: [] })
+      await deny({ action: 'participant', tid, registration: true, token }, familyMember)
+      const gate = await a('gate', { sid: evt.sid })
+      await deny({ action: 'participant', tid, token: gate.token, value: 'unknown' }, familyMember)
+      await a('gate', { stop: true })
+      assert.ok((await a('usage')).samples.length > 0)
       const inv = await a('invite', {
         email: guest,
         role: projectData.roles[2].id,
