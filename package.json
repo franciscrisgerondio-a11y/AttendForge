@@ -1,9 +1,10 @@
 {
   "name": "attendforge",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Offline attendance tracker generator and cloud service",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "test:roadmap": "node tests/roadmap-browser.mjs",
     "build": "node build.mjs",
     "desktop": "tauri build",
     "build:hub": "npm run build && node hub/build.mjs",
