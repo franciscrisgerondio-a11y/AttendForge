@@ -1,3 +1,4 @@
+import { Forecast } from './Forecast.jsx'
 import { askUser } from './ask.js'
 import React, { useEffect, useState } from 'react'
 import { Field, Toggle } from './ui.jsx'
@@ -80,6 +81,7 @@ export function Year({ state, send }) {
 }
 export function Meter({ api, p, state }) {
   const [stats, S] = useState(null),
+    [samples, sample] = useState([]),
     [recent, historyRows] = useState([]),
     [err, E] = useState(''),
     [selected, choose] = useState(''),
@@ -91,6 +93,7 @@ export function Meter({ api, p, state }) {
       try {
         let v = await api({ action: 'usage' })
         if (!done) {
+          sample(v.samples || [])
           S(v.current)
           historyRows((v.usage || []).filter((row) => row.day !== v.current?.day))
           E('')
@@ -109,6 +112,7 @@ export function Meter({ api, p, state }) {
   return (
     <>
       <h3>Free tier usage · tracker only</h3>
+      <Forecast stats={stats} samples={samples} caps={state.caps || quota} recent={recent} />
       {stats ? (
         Object.entries(state.caps || quota).map(([k, max]) => {
           const n = stats[k],
