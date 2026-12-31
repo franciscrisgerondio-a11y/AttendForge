@@ -1,3 +1,5 @@
+import { Timeline } from './Timeline.jsx'
+import { ClipBoard } from './ClipBoard.jsx'
 import { askUser } from './ask.js'
 import React, { useState, useRef, useEffect } from 'react'
 import { id } from './model.js'
@@ -601,6 +603,16 @@ export function MotionEditor(props) {
           ]}
           onChange={(v) => local(v ? { preset: v } : { preset: undefined }, { key: 'preset' })}
         />
+        <Timeline
+          clips={clips}
+          list={list}
+          select={(n) => {
+            cancel()
+            pick(n)
+            replay((x) => x + 1)
+          }}
+        />
+        <ClipBoard group={group} t={t} apply={change} />
         {!enabled && (
           <small>Enable interface transitions and choose a moving preset to play effects.</small>
         )}
