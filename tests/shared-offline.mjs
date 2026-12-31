@@ -48,6 +48,7 @@ try {
       if (b.action === 'report') return { rows: [], revision: s.revision }
       if (mode === 'deny') throw Error('restricted')
       delivery.push([t, structuredClone(b)])
+      if (mode === 'review') return { review: true }
       if (mode === 'drop') {
         fail = true
         throw Object.assign(Error('lost ack'), { network: true })
@@ -116,8 +117,16 @@ try {
     mode = 'deny'
     await client.resume()
     expect(last.error === 'restricted' && last.count === 6, 'denied changes retained')
+    const blocked = await client.inspect()
+    expect(blocked.pending.length === 6 && blocked.pending[0].error === 'restricted', 'conflict details')
     mode = ''
     await client.resume(null, true)
+    const info = await client.inspect()
+    expect(
+      info.pending.length === 0 && info.history.length === 7 && info.history[0].result === 'Synced',
+      'sync history',
+    )
+    expect((await api('other').inspect()).history.length === 0, 'history account isolation')
     expect(
       !last.count &&
         delivery.length === 6 &&
@@ -125,6 +134,47 @@ try {
         delivery[5][1].sid === sid,
       'ordered replay',
     )
+    s.offlineDays = 7
+    s.students = [{ id: '42', qr: 'pass', name: 'New', g: 'Everyone', active: 1 }]
+    await client.call({ action: 'state' })
+    fail = true
+    delivery = []
+    const now = Date.now
+    for (let i = 1; i <= 2; i++) {
+      Date.now = () => now() + i * 86400000
+      const state = await client.call({ action: 'state' })
+      const daily = state.sessions.find((x) => x.name === 'Daily check-in')
+      expect(daily?.day && daily.id.includes(daily.day), 'missing daily session')
+      await client.call({ action: 'scan', value: 'pass', sid: daily.id, event: crypto.randomUUID() })
+    }
+    Date.now = () => now() + 3 * 86400000
+    mode = 'review'
+    fail = false
+    await client.resume(null, true)
+    expect(
+      delivery.length === 2 &&
+        delivery.every(([, b]) => b.dailyGroup === 'Everyone' && !b.sid) &&
+        delivery[0][1].change.day !== delivery[1][1].change.day,
+      'date-specific queued attendance',
+    )
+    expect(
+      (await client.inspect()).history[0].result === 'Awaiting owner review',
+      'missing review receipt',
+    )
+    fail = true
+    const latest = await client.call({ action: 'state' })
+    fail = false
+    await client.call({
+      action: 'scan',
+      sid: latest.sessions[0].id,
+      value: 'pass',
+      event: crypto.randomUUID(),
+    })
+    expect(
+      delivery.at(-1)[1].dailyGroup === 'Everyone' && !delivery.at(-1)[1].sid,
+      'connection recovered before first scan',
+    )
+    Date.now = now
     await client.clear()
     fail = true
     await rejects(() => api().call({ action: 'profile' }))
