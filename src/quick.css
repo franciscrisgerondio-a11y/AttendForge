@@ -2088,3 +2088,33 @@ body:has(.editor11) {
   outline: 2px solid currentColor;
   outline-offset: -4px;
 }
+.afPending {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px max(14px, calc((100% - 1200px) / 2));
+  background: #fff1cc;
+  color: #613600;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.afPending button {
+  min-height: 44px;
+  background: #fff;
+  color: #613600;
+  border: 1px solid #926200;
+  border-radius: 12px;
+  padding: 8px 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .afPending {
+    background: #392b12;
+    color: #ffe6ad;
+  }
+}
+@media print {
+  .afPending {
+    display: none;
+  }
+}
