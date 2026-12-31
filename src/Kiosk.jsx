@@ -1,0 +1,92 @@
+import { flushSync } from 'react-dom'
+import React, { useState, useEffect } from 'react'
+import { CameraBox } from './scanner.jsx'
+import { id } from './model.js'
+export function Kiosk({ sid, api, out, title }) {
+  const dlg = React.useRef(),
+    [pin, lock] = useState(''),
+    [msg, set] = useState(''),
+    [busy, wait] = useState(false)
+  const toggle = (e) => {
+    e.preventDefault()
+    const field = e.currentTarget.elements.namedItem('pin'),
+      v = field.value
+    field.value = ''
+    if (pin && pin !== v) return set('Incorrect PIN')
+    set('')
+    if (!pin) flushSync(() => lock(v))
+    if (pin) {
+      dlg.current.close()
+      if (document.fullscreenElement === dlg.current) document.exitFullscreen().catch(() => {})
+      lock('')
+    } else {
+      window.dispatchEvent(new Event('af-stop-camera'))
+      dlg.current.showModal()
+      dlg.current.requestFullscreen?.().catch(() => {})
+    }
+  }
+  const form = (
+    <form className="row" onSubmit={toggle}>
+      <input
+        name="pin"
+        type="password"
+        autoComplete="off"
+        placeholder="4–8 digit PIN"
+        aria-label="Kiosk PIN"
+        inputMode="numeric"
+        pattern="[0-9]{4,8}"
+        required
+      />
+      <button>{pin ? 'Exit station' : 'Start station'}</button>
+    </form>
+  )
+  async function scan(value) {
+    if (busy) return
+    wait(true)
+    try {
+      const r = await api({ action: 'scan', sid, out, value, event: id() })
+      set(r.message || 'Attendance recorded')
+    } catch (e) {
+      set(e.message)
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <details>
+      <summary>Kiosk mode</summary>
+      <small>
+        Supervised use only. Reloading the page exits this view. Use device app pinning for unattended
+        use.
+      </small>
+      {!pin && form}
+      {pin && (
+        <dialog
+          ref={dlg}
+          style={{
+            width: '100%',
+            height: '100%',
+            maxWidth: '100%',
+            maxHeight: '100%',
+            color: 'inherit',
+            background: 'var(--panel, Canvas)',
+          }}
+          onCancel={(e) => e.preventDefault()}
+        >
+          {pin && (
+            <div className="stack" style={{ maxWidth: 580, margin: 'auto' }}>
+              <h1>
+                {title} · Check-{out ? 'out' : 'in'}
+              </h1>
+              <strong role="status" style={{ fontSize: '1.6rem' }}>
+                {msg || 'Scan a pass'}
+              </strong>
+              <CameraBox auto notify={set} onCode={scan} />
+              {form}
+            </div>
+          )}
+        </dialog>
+      )}
+    </details>
+  )
+}
