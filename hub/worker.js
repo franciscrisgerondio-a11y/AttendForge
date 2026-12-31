@@ -203,6 +203,7 @@ export class Hub extends DurableObject {
       'CREATE TABLE IF NOT EXISTS devices (device TEXT PRIMARY KEY, ref TEXT UNIQUE, uid TEXT, label TEXT, seen INTEGER, revoked INTEGER)',
     )
     this.q('CREATE TABLE IF NOT EXISTS revocations (uid TEXT PRIMARY KEY, stamp INTEGER)')
+    this.q('CREATE TABLE IF NOT EXISTS spaceSamples(day TEXT PRIMARY KEY,bytes INTEGER)')
     this.initialized = true
   }
   usage() {
@@ -405,7 +406,7 @@ export class Hub extends DurableObject {
           check(!this.get('paused'), 'Tracker unpublished.')
           run(q, p, u, b)
         }
-        const owner = this.authorize(u)
+        const owner = a === 'participant' ? false : this.authorize(u)
         // The mutation and its acknowledgement commit together, even if the response is lost.
         const op = b.change
         if (op) {
@@ -439,11 +440,6 @@ export class Hub extends DurableObject {
               return { data: JSON.parse(seen.result) }
             }
           }
-          if (op.day && a === 'open')
-            check(
-              op.day === clock(p.zone).date,
-              'The session date has passed. Review the offline session.',
-            )
         }
         const last = op?.after ? this.get('offlineHead') : null
         const sameBase =
@@ -671,6 +667,14 @@ export class Hub extends DurableObject {
               'Too many active invitations. Cancel an invitation first.',
             )
           const data = run(q, p, u, b, false, Date.now(), true)
+          if (a === 'usage') {
+            q('INSERT OR IGNORE INTO spaceSamples VALUES(?,?)', day(), total.bytes)
+            q(
+              'DELETE FROM spaceSamples WHERE day<?',
+              new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
+            )
+            data.samples = q('SELECT * FROM spaceSamples ORDER BY day')
+          }
           if (a === 'usage') data.current = { day: day(), reads: 0, writes: 0, requests: 0, ...total }
           if (a === 'state') {
             data.caps = caps
@@ -933,7 +937,7 @@ export default {
       }
       if (action === 'dashboard' && result.data) result.data.pool = await directory.capacity()
       if (result.data && ['profile', 'accept'].includes(action)) result.data.slug = access.slug || ''
-      if (result.data && ['accept', 'remove', 'takeOwnership'].includes(action))
+      if (result.data && ['accept', 'remove', 'takeOwnership', 'restore'].includes(action))
         await directory.syncMembers(tid, await hub(env, tid).members())
       if (result.data?.deleted) await directory.finish(tid, false)
       if (action === 'prepare' && result.data)
