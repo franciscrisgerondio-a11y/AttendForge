@@ -6,6 +6,7 @@ import {
   browserPopupRedirectResolver,
   GoogleAuthProvider,
   signInWithPopup,
+  reauthenticateWithPopup,
   signOut,
 } from 'firebase/auth'
 const auth = initializeAuth(initializeApp(window.AF_CONFIGURATION), {
@@ -16,6 +17,16 @@ const provider = new GoogleAuthProvider()
 provider.setCustomParameters({ prompt: 'select_account' })
 window.afHosted = {
   auth,
+  grant: async (scope) => {
+    if (!['drive.file', 'calendar.events.owned', 'gmail.send'].includes(scope))
+      throw Error('Invalid Google permission')
+    const p = new GoogleAuthProvider()
+    p.addScope('https://www.googleapis.com/auth/' + scope)
+    const result = await reauthenticateWithPopup(auth.currentUser, p)
+    const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken
+    if (!token) throw Error('Reconnect to Google.')
+    return token
+  },
   login: async () => {
     try {
       return (await signInWithPopup(auth, provider)).user
