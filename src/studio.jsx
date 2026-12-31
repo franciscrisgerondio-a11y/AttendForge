@@ -1,3 +1,4 @@
+import { Layers } from './Layers.jsx'
 import { Easy, Artwork } from './easy.jsx'
 import { BrandImport } from './brand-import.jsx'
 import { PaletteManager, MotionEditor, ScreenOverrides, DeviceTuning, Jump } from './advanced.jsx'
@@ -691,6 +692,7 @@ export function Studio({
           </div>
         )}
         <Jump notify={notify} reveal={selectTab} />
+        {tab === 'Easy' && <Layers p={p} patch={patch} />}
         {tab === 'Easy' && (
           <Easy
             {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
