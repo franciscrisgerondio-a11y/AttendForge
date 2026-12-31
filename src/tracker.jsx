@@ -348,6 +348,8 @@ export function Tracker({
   api,
   logout,
   profileChanged,
+  syncGeneration = 0,
+  connection,
   blocked,
   offline,
   preview = false,
@@ -583,7 +585,7 @@ export function Tracker({
     return () => {
       alive = false
     }
-  }, [rev, api])
+  }, [rev, api, syncGeneration])
   useEffect(() => {
     let alive = true
     if (!state?.role || !can('records')) A([])
@@ -598,7 +600,17 @@ export function Tracker({
     return () => {
       alive = false
     }
-  }, [page, from, to, rev, api, state?.role?.id, can('records'), JSON.stringify(state?.groups)])
+  }, [
+    page,
+    from,
+    to,
+    rev,
+    syncGeneration,
+    api,
+    state?.role?.id,
+    can('records'),
+    JSON.stringify(state?.groups),
+  ])
   useEffect(() => {
     A([])
   }, [page, from, to])
@@ -1439,8 +1451,12 @@ export function Tracker({
             </small>
             <h1>{page || 'No pages assigned'}</h1>
             {p.hosted && (
-              <small className="syncStatus noprint" data-live={updated === 'Live'} role="status">
-                {updated}
+              <small
+                className="syncStatus noprint"
+                data-live={!connection?.offline && !connection?.count && updated === 'Live'}
+                role="status"
+              >
+                {connection?.offline ? 'Offline' : connection?.count ? 'Pending sync' : updated}
               </small>
             )}
           </div>
