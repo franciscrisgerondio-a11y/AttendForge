@@ -109,14 +109,16 @@ export function checkTheme(p) {
     check(
       object(e) &&
         Object.entries(e).every(([k, v]) =>
-          k === 'pages'
-            ? Array.isArray(v) && v.every((x) => screens.includes(x))
-            : k === 'fit'
-              ? ['cover', 'contain', 'repeat'].includes(v)
-              : Object.hasOwn(safe, k) &&
-                (safe[k] === 'b'
-                  ? typeof v === 'boolean'
-                  : Number.isFinite(v) && v >= safe[k][0] && v <= safe[k][1]),
+          k === 'layers'
+            ? inside(v, [0, 1, 2, 3, 4]) && v.length === 5
+            : k === 'pages'
+              ? Array.isArray(v) && v.every((x) => screens.includes(x))
+              : k === 'fit'
+                ? ['cover', 'contain', 'repeat'].includes(v)
+                : Object.hasOwn(safe, k) &&
+                  (safe[k] === 'b'
+                    ? typeof v === 'boolean'
+                    : Number.isFinite(v) && v >= safe[k][0] && v <= safe[k][1]),
         ),
       'Invalid page artwork or motion settings.',
     )
