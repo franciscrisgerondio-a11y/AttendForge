@@ -1,17 +1,11 @@
-AttendForge 2.0.2 | Local verification, 20 December 2026
+AttendForge 2.1.0 shared offline update | 21 December 2026
+Local verification using synthetic attendance and identities, Playwright and Miniflare. No production data or remote deployment used.
 
-Reproduced square filter corners and an opaque inner search field on 2.0.1. Tested the updated tray inset, touch targets, keyboard focus, filter selection, search, header wrapping and horizontal overflow. Manually spot-checked rendered dashboard screenshots.
+66 unit tests passed. Worker tests verified replay receipts, role checks, duplicate prevention, preserved QR identity, conflicting roster edits, stale session dates, change ordering, group handling, revocation, project isolation, maintenance, sharing and usage controls.
 
-Playwright checks per engine (Chromium, Firefox and WebKit on Linux)
-- tests/dashboard-ui.mjs — 104 workspace combinations, 13 widths from 320 to 1440, signed out and 0, 1 or 3 publishing slots used, light and dark. Search and keyboard tests at 320, 768 and 1280.
-- tests/pages.mjs — 2,856 tracker views, 34 designs x 14 pages/states x 2 modes x 3 sizes. Includes mobile menu routing and mouse/keyboard CSV import. Grouped tablet fixture and ungrouped phone/desktop fixtures. Corrected obsolete expectations for removed header decorations and optional groups.
-- tests/quick-layout.mjs — 816 local tracker views, 34 designs x 4 pages x 2 modes x 3 sizes.
-- tests/skins.mjs — 680 overview checks, 34 designs x 10 layouts x 2 modes with rotating viewport widths and navigation styles. Used a generated 2.0.1 tracker fixture for compatibility.
-- tests/setup-layout.mjs — six setup steps at ten widths, including mobile drawer navigation.
-- tests/designer2.mjs and tests/controls21.mjs — Design Studio, picking, tour, artwork and brand import, QR customization, persistence, group lifecycle, mode changes and dialogs.
-- check-guide.mjs — illustrated guide, links and six widths.
-- Chromium axe samples on 68 overview and 12 workspace states. Automated checks do not establish full accessibility compliance.
+Chromium, Firefox and WebKit exercised an invited admin disconnecting, creating a student and session, reloading offline, scanning the new QR image, seeing pending attendance, reconnecting, and checking the record from the owner's browser. A second disconnect tested simultaneous edits, review and discard without overwriting the owner. The browser tests use local service workers, real IndexedDB and simulated network loss.
 
-66 unit tests passed. Local simulated hosted tests covered sign-in, publishing, invitation, sync from admin to owner, offline queue, permissions and deletion. Simulated 2.0.1 upgrade retained alias, staff assignment, QR credential and attendance record. No production data, real sign-in or remote deployment used.
+tests/shared-offline.mjs passed in all three engines. It checks a lost response, encrypted queue storage, user isolation, queued group updates, concurrent student registrations, manual attendance, duplicates, pending reports, denial, retry and logout cleanup.
+The illustrated guide passed all three browser checks. A simulated upgrade from 2.0.2 preserved the alias, staff assignment, QR credential and attendance record. No physical device testing, real Google authentication or live Cloudflare deployment performed.
 
-Windows installer compiled and archive tested. Extracted files matched the app payload. Unsigned x64 installer. Android 8+ preview signed with a temporary key and separate app ID. APK alignment, signature, camera permission and embedded app checked. Simulated Android bridge covered camera release, import/export, QR, backup and restore. Chromium reported no installation errors under Windows and Android browser profiles. No physical device installations or exhaustive visual inspection of every interaction.
+See INSTALL-2.1.0.md and README.md for operating limits and test commands.
