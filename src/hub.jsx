@@ -1,3 +1,4 @@
+import { sharedStore } from './shared-offline.js'
 import { askUser } from './ask.js'
 import { get as localGet } from 'idb-keyval'
 import { inApp, BrowserHelp, Install } from './mobile.jsx'
@@ -21,8 +22,10 @@ async function request(user, tid, body) {
   const device = localStorage.getItem(key) || id()
   localStorage.setItem(key, device)
   const label = navigator.userAgentData?.platform || navigator.platform || 'Browser'
-  const token = await user.getIdToken().catch(() => {
-    throw Error('Reconnect or sign back in with your Google account.')
+  const token = await user.getIdToken().catch((e) => {
+    throw Object.assign(Error('Reconnect or sign back in with your Google account.'), {
+      network: !navigator.onLine || e.code === 'auth/network-request-failed',
+    })
   })
   check(service.auth.currentUser?.uid === user.uid, 'Sign in again.')
   const r = await fetch('/api', {
@@ -33,15 +36,20 @@ async function request(user, tid, body) {
       tid,
       device,
       label,
-      scannedAt: body.action === 'scan' ? body.device : undefined,
+      scannedAt: ['scan', 'manual'].includes(body.action) ? body.device : undefined,
     }),
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(body.change ? 12000 : 30000),
+  }).catch((e) => {
+    throw Object.assign(Error('Connection interrupted.'), { network: true })
   })
   const result = await r.json().catch(() => {
-    throw Error('The service is busy or offline. Keep unsent scans and retry later.')
+    throw Object.assign(Error('The service is busy or offline. Keep unsent scans and retry later.'), {
+      network: r.status >= 500 || r.ok,
+    })
   })
   if (result.error)
     throw Object.assign(Error(result.error), {
+      network: r.status >= 500,
       rejected: r.ok && !/limit|sign in|interrupted/i.test(result.error),
     })
   check(r.ok && result.data, 'Unable to reach the service. Try again.')
@@ -363,9 +371,66 @@ export function HubPortal({ hash, create, Editor }) {
     [busy, B] = useState(false),
     [msg, M] = useState(''),
     [manage, D] = useState(query.has('published') || query.has('existing')),
-    [offline, O] = useState(!!tid && !navigator.onLine)
+    [offline, O] = useState(false)
   // Resolve a custom address once, then bind the open session to its immutable ID.
-  const api = useMemo(() => (body) => request(user, p?.id || tid, body), [user, tid, p?.id])
+  const syncing = React.useRef(false)
+  const [sync, setSync] = useState({ offline: !navigator.onLine, count: 0 })
+  const [generation, refreshSync] = useState(0)
+  const [review, setReview] = useState(null)
+  const store = useMemo(
+    () =>
+      user &&
+      sharedStore(
+        user.uid,
+        tid,
+        (body, target) => request(user, target, body),
+        () => service.auth.currentUser?.uid === user.uid,
+        setSync,
+      ),
+    [user, tid],
+  )
+  const api = useMemo(() => store?.call || ((body) => request(user, tid, body)), [store, user, tid])
+  const refreshAfter = async (discard, retry) => {
+    const changed = await store.resume(discard, retry)
+    if (changed || discard || retry) {
+      await load()
+      refreshSync((x) => x + 1)
+    }
+  }
+  useEffect(() => {
+    if (!store || offline) return
+    const lost = () => setSync((s) => ({ ...s, offline: true }))
+    const connected = () => {
+      if (!navigator.onLine || syncing.current) return
+      syncing.current = true
+      setSync((s) => ({ ...s, offline: false }))
+      go(async () => {
+        await store.resume()
+        await load()
+        refreshSync((x) => x + 1)
+        if (tid) await store.others()
+      }).finally(() => {
+        syncing.current = false
+      })
+    }
+    const retry = () => {
+      if (!document.hidden && navigator.onLine && !sync.error && (sync.count || sync.offline))
+        connected()
+    }
+    window.addEventListener('offline', lost)
+    window.addEventListener('online', connected)
+    window.addEventListener('focus', retry)
+    const timer = setInterval(retry, 4500)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('offline', lost)
+      window.removeEventListener('online', connected)
+      window.removeEventListener('focus', retry)
+    }
+  }, [store, offline, sync.count, sync.offline, sync.error])
+  useEffect(() => {
+    if (store && navigator.onLine) store.others().catch((e) => M(e.message))
+  }, [store, tid])
   async function go(fn) {
     B(true)
     M('')
@@ -418,6 +483,8 @@ export function HubPortal({ hash, create, Editor }) {
   }
   const logout = async () => {
     await service.logout()
+    await store?.clear().catch(() => {})
+    setSync({ count: 0, offline: !navigator.onLine })
     U(null)
     P(null)
     L(null)
@@ -544,9 +611,55 @@ export function HubPortal({ hash, create, Editor }) {
           </button>
         )}
       </header>
+      {p && (sync.offline || sync.count > 0 || sync.error) && (
+        <div className="afPending noprint" role="status">
+          <strong>
+            {sync.offline ? 'Offline' : sync.error ? 'Sync needs review' : 'Syncing'} · {sync.count}{' '}
+            pending
+          </strong>
+          {sync.offline && (
+            <span>Changes stay on this device until synced. Reports may be incomplete.</span>
+          )}
+          {sync.error && (
+            <span>
+              {sync.first} — {sync.error}
+            </span>
+          )}
+          {!sync.offline && (
+            <button disabled={busy} onClick={() => go(() => refreshAfter(null, true))}>
+              Retry sync
+            </button>
+          )}
+          {sync.error && (
+            <button disabled={busy} onClick={() => setReview(sync.key)}>
+              Discard first change
+            </button>
+          )}
+        </div>
+      )}
+      {review && review === sync.key && (
+        <Modal title="Discard this change?" close={() => setReview(null)}>
+          <p>{sync.first}</p>
+          <p>
+            This deletes one unsent change from this device. Later changes may depend on it. The server
+            record stays as it is.
+          </p>
+          <button
+            className="danger"
+            onClick={() => {
+              setReview(null)
+              go(() => refreshAfter(review, false))
+            }}
+          >
+            Confirm discard
+          </button>
+        </Modal>
+      )}
       {p && !p.paused ? (
         <Tracker
           key={tid}
+          connection={sync}
+          syncGeneration={generation}
           p={p}
           api={api}
           logout={logout}
