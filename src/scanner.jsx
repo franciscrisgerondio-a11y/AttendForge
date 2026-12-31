@@ -6,7 +6,16 @@ import jsQR from 'jsqr'
 import { get, update } from 'idb-keyval'
 import { Field, Toggle, save } from './ui.jsx'
 import { check, clock, digest, id } from './model.js'
-export function CameraBox({ onCode, notify, quick = false, paused = false, auto = false, feedback }) {
+export function CameraBox({
+  tr = (x) => x,
+  manual = true,
+  onCode,
+  notify,
+  quick = false,
+  paused = false,
+  auto = false,
+  feedback,
+}) {
   const [ready, setReady] = useState(false),
     [torch, light] = useState(false),
     [lit, setLit] = useState(false),
@@ -161,7 +170,7 @@ export function CameraBox({ onCode, notify, quick = false, paused = false, auto 
               {!ready && (
                 <div className="cameraPrompt">
                   <ScanLine size={42} />
-                  <strong>{active && !paused ? 'Opening camera…' : 'Ready to scan'}</strong>
+                  <strong>{tr(active && !paused ? 'Opening camera…' : 'Ready to scan')}</strong>
                   {(!active || paused) && <span>Place a QR code inside the frame</span>}
                 </div>
               )}
@@ -207,7 +216,7 @@ export function CameraBox({ onCode, notify, quick = false, paused = false, auto 
       <div className="row wrap">
         <button className="primary" onClick={() => start(!active)}>
           <Camera />
-          {active ? 'Stop camera' : 'Start camera'}
+          {tr(active ? 'Stop camera' : 'Start camera')}
         </button>
         <button
           onClick={() => {
@@ -257,23 +266,25 @@ export function CameraBox({ onCode, notify, quick = false, paused = false, auto 
           />
         </label>
       </div>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (code.trim()) cb.current(code.trim(), 'Manual')
-          enter('')
-        }}
-      >
-        <input
-          aria-label="QR credential"
-          aria-description="Use a USB scanner or paste the QR value"
-          placeholder="Scan or paste"
-          value={code}
-          onChange={(e) => enter(e.target.value)}
-        />
-        <button>Submit</button>
-      </form>
+      {manual && (
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (code.trim()) cb.current(code.trim(), 'Manual')
+            enter('')
+          }}
+        >
+          <input
+            aria-label="QR credential"
+            aria-description="Use a USB scanner or paste the QR value"
+            placeholder={tr('Scan or paste')}
+            value={code}
+            onChange={(e) => enter(e.target.value)}
+          />
+          <button>Submit</button>
+        </form>
+      )}
     </div>
   )
 }
