@@ -162,7 +162,7 @@ try {
   await fill('Password', 'this is a test pass')
   await click('Restore')
   await click('Confirm', p.locator('.afAsk'))
-  await p.locator('dialog').waitFor({ state: 'detached' })
+  await p.locator('dialog').first().waitFor({ state: 'detached' })
   await click('Records')
   await see('2 unique · 2 scans')
   assert.deepEqual(issues, [])
