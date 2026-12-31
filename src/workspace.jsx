@@ -1,3 +1,4 @@
+import { useLanguage } from './Language.jsx'
 import { Mode, useMode } from './controls.jsx'
 import { ConfirmRemoval } from './remove.jsx'
 import React, { useEffect, useState } from 'react'
@@ -25,6 +26,7 @@ import { Mark, Modal } from './ui.jsx'
 
 import { Install } from './mobile.jsx'
 export function Workspace({ user, ready, account, busy, msg, login, logout, refresh, create, remove }) {
+  const [tr, language] = useLanguage()
   const [mode, toggle] = useMode({ id: 'workspace', mode: 'Light' })
   const [target, choose] = useState(null)
   const [filter, F] = useState('All'),
@@ -72,14 +74,14 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           <Mode mode={mode} toggle={toggle} />
           <a
             className="afHelp"
-            aria-label="Guide"
-            title="Guide"
+            aria-label={tr('Guide')}
+            title={tr('Guide')}
             href="/guide.html"
             target="_blank"
             rel="noopener"
           >
             <BookOpen />
-            <span>Guide</span>
+            <span>{tr('Guide')}</span>
           </a>
           {user && (
             <button onClick={logout}>
@@ -106,25 +108,28 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           <section className="afWelcome">
             <div>
               <span className="afKicker">
-                <ScanLine /> QR ATTENDANCE
+                <ScanLine /> {tr('QR ATTENDANCE')}
               </span>
               <h1>
-                One tracker.
+                {tr('One tracker.')}
                 <br />
-                Your whole team.
+                {tr('Your whole team.')}
               </h1>
               <p>
-                Start a roster, scan QR codes and see check-ins from every device. Participants don’t
-                need accounts.
+                {tr(
+                  'Start a roster, scan QR codes and see check-ins from every device. Participants don’t need accounts.',
+                )}
               </p>
               <div className="afActions">
                 <button className="afMain" disabled={!ready || busy || !online} onClick={login}>
                   <UserRound />
-                  {ready ? 'Continue with Google' : 'Connecting…'}
+                  {ready ? tr('Continue with Google') : tr('Connecting…')}
                 </button>
-                <button onClick={local}>Use on this device</button>
+                <button onClick={local}>{tr('Use on this device')}</button>
               </div>
-              <small>Sign in to create or join a shared tracker. No installation required.</small>
+              <small>
+                {tr('Sign in to create or join a shared tracker. No installation required.')}
+              </small>
             </div>
             <aside aria-label="Example check-ins">
               <div className="afExample">
@@ -154,9 +159,9 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
             <section className="afHero">
               <div>
                 <span className="afKicker">
-                  <Cloud /> SHARED WORKSPACE
+                  <Cloud /> {tr('Shared workspace').toUpperCase()}
                 </span>
-                <h1>My trackers</h1>
+                <h1>{tr('My trackers')}</h1>
                 <p>{user.email}</p>
               </div>
               <button
@@ -165,7 +170,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 onClick={create}
               >
                 <Plus />
-                Create tracker
+                {tr('Create tracker')}
               </button>
             </section>
             {account && (
@@ -188,7 +193,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
               <div className="afFilter" role="group" aria-label="Filter trackers">
                 {['All', 'Owned', 'Joined'].map((k) => (
                   <button key={k} aria-pressed={filter === k} onClick={() => F(k)}>
-                    {k}
+                    {tr(k)}
                   </button>
                 ))}
               </div>
@@ -197,7 +202,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 <input
                   type="search"
                   aria-label="Find tracker"
-                  placeholder="Search trackers"
+                  placeholder={tr('Search trackers')}
                   value={search}
                   onChange={(e) => S(e.target.value)}
                 />
@@ -207,7 +212,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
               </button>
             </div>
             {busy ? (
-              <p role="status">Updating trackers…</p>
+              <p role="status">{tr('Updating trackers…')}</p>
             ) : items.length ? (
               <div className="afProjects">
                 {items.map((item) => (
@@ -217,7 +222,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                       <span>
                         <strong>{item.title}</strong>
                         <small>
-                          {item.owner ? 'Owner' : 'Joined'}
+                          {tr(item.owner ? 'Owner' : 'Joined')}
                           {item.paused ? ' · Unpublished' : ''}
                           {item.slug ? ' · ' + item.slug : ''}
                         </small>
@@ -243,17 +248,17 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                 <ScanLine />
                 <h2>
                   {projects.length
-                    ? 'No matches'
+                    ? tr('No matches')
                     : account
-                      ? 'No shared trackers yet'
-                      : 'Waiting for your trackers'}
+                      ? tr('No shared trackers yet')
+                      : tr('Waiting for your trackers')}
                 </h2>
                 <p>
                   {projects.length
-                    ? 'Try a different name or filter.'
+                    ? tr('Try a different name or filter.')
                     : account
-                      ? 'Create a tracker or open the invitation your organizer sent.'
-                      : 'Check your connection and refresh.'}
+                      ? tr('Create a tracker or open the invitation your organizer sent.')
+                      : tr('Check your connection and refresh.')}
                 </p>
               </div>
             )}
@@ -263,22 +268,23 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
           <button onClick={local}>
             <ScanLine />
             <span>
-              <strong>Local attendance</strong>
-              <small>Create, import a CSV or restore a backup on this device</small>
+              <strong>{tr('Local attendance')}</strong>
+              <small>{tr('Create, import a CSV or restore a backup on this device')}</small>
             </span>
             <ChevronRight />
           </button>
           <button onClick={() => D('Install AttendForge')}>
             <MonitorSmartphone />
             <span>
-              <strong>Install app</strong>
-              <small>Optional shortcut for offline work</small>
+              <strong>{tr('Install app')}</strong>
+              <small>{tr('Optional shortcut for offline work')}</small>
             </span>
             <ChevronRight />
           </button>
         </section>
-        <footer>
-          <span>AttendForge · 2.1.0</span>
+        <footer style={{ flexWrap: 'wrap' }}>
+          {language}
+          <span>AttendForge · 2.2.0</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -313,7 +319,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-2.1.0-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-2.2.0-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>

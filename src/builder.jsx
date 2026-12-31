@@ -890,7 +890,7 @@ function App({ home, shared }) {
               </label>
             </div>
             <details className="cardDesigner">
-              <summary>Updates & recovery · 2.1.0</summary>
+              <summary>Updates & recovery · 2.2.0</summary>
               <div className="stack">
                 <p>
                   Open your previous project or import project.attendforge from the private folder.
@@ -1378,7 +1378,10 @@ function Root() {
     addEventListener('hashchange', route)
     return () => removeEventListener('hashchange', route)
   }, [])
-  if (window.afHosted && (route === '' || route === '#shared' || route.startsWith('#t=')))
+  if (
+    window.afHosted &&
+    (route === '' || route === '#shared' || route.startsWith('#t=') || route.startsWith('#guest='))
+  )
     return (
       <>
         <HubPortal Editor={LocalDesign} key={route} hash={route} create={() => S({})} />
