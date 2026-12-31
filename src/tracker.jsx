@@ -1,3 +1,25 @@
+import { Inbox } from './Inbox.jsx'
+import { useLanguage } from './Language.jsx'
+import { Ordered } from './Layers.jsx'
+import { EmailReport } from './EmailReport.jsx'
+import { Agenda } from './Agenda.jsx'
+import { Sheets } from './Sheets.jsx'
+import { Digest } from './Digest.jsx'
+import { PaperSheet } from './PaperSheet.jsx'
+import { SavedReports } from './SavedReports.jsx'
+import { workbook } from './workbook.js'
+import { Rankings } from './Rankings.jsx'
+import { Absences } from './Absences.jsx'
+import { HeatMap } from './HeatMap.jsx'
+import { Kiosk } from './Kiosk.jsx'
+import { TapPass } from './TapPass.jsx'
+import { SchoolID } from './SchoolID.jsx'
+import { Gate, Family, Admissions } from './participant.jsx'
+import { RefreshNotice } from './RefreshNotice.jsx'
+import { Finder } from './Finder.jsx'
+import { Guide } from './Guide.jsx'
+import { Checks } from './duplicates.jsx'
+import { useCopies } from './scheduled.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
 import { askUser } from './ask.js'
 import { SessionOptions } from './session-options.jsx'
@@ -285,7 +307,7 @@ function Analytics({ rows, p, role }) {
   })
   const h = ['Group', 'On time', 'Late', 'Absent', 'Excused', 'Rate', 'Minutes']
   return (
-    <div className="afDash">
+    <Ordered p={p}>
       <Stats rows={rows} p={p} />
       {show('trend') && (
         <div className="card stack">
@@ -340,7 +362,7 @@ function Analytics({ rows, p, role }) {
           />
         </details>
       )}
-    </div>
+    </Ordered>
   )
 }
 export function Tracker({
@@ -356,6 +378,10 @@ export function Tracker({
   request,
   onNavigate,
 }) {
+  const [tr, language] = useLanguage()
+  const [bulk, Bulk] = useState(false)
+  const [picked, pickRows] = useState({}),
+    [destination, moveTo] = useState('')
   const [state, S] = useState(null),
     [page, P] = useState(''),
     [msg, M] = useState(''),
@@ -401,6 +427,9 @@ export function Tracker({
     const pane = main.current?.closest('.viewportinner')
     if (pane) pane.scrollTop = 0
     else window.scrollTo(0, 0)
+    Bulk(false)
+    pickRows({})
+    moveTo('')
     P(page)
     resultType('')
     M('')
@@ -630,6 +659,7 @@ export function Tracker({
     }, 30000)
     return () => clearInterval(next)
   }, [today, to, p.zone, p.hosted, preview, local])
+  const copies = useCopies(!preview && !local && state?.role?.id === 'owner', api, state?.uid, p.id)
   if (!state?.role)
     return (
       <Entry p={originalProject} screen={msg ? 'Error' : state ? 'Activation' : 'Loading'}>
@@ -847,10 +877,10 @@ export function Tracker({
           {can('edit') && (
             <>
               <button className="primary" onClick={() => open('Add student', { g: groups[0] })}>
-                <UserRoundPlus /> Add student
+                <UserRoundPlus /> {tr('Add student')}
               </button>
               <label className="btn">
-                Import CSV
+                {tr('Import CSV')}
                 <input
                   hidden
                   type="file"
@@ -864,7 +894,18 @@ export function Tracker({
                         const parsed = Papa.parse(await file.text(), {
                           header: true,
                           skipEmptyLines: 'greedy',
-                          transformHeader: (h) => h.trim().toLowerCase(),
+                          transformHeader: (h) => {
+                            const k = h.trim().toLowerCase()
+                            return (
+                              new Map([
+                                ['student id', 'id'],
+                                ['student number', 'id'],
+                                ['lrn', 'id'],
+                                ['student name', 'name'],
+                                ['section', 'group'],
+                              ]).get(k) || k
+                            )
+                          },
                         })
                         check(
                           !parsed.errors.some((e) => e.type !== 'Delimiter') && parsed.data.length,
@@ -923,11 +964,90 @@ export function Tracker({
           )}
           {can('qr') && (
             <button onClick={() => printCards(filtered.filter((x) => x.active))}>
-              <Printer /> Print cards
+              <Printer /> {tr('Print cards')}
             </button>
           )}
         </div>
         {search}
+        {(can('edit') || can('archive')) && (
+          <details open={bulk} onToggle={(e) => Bulk(e.currentTarget.open)}>
+            <summary>Bulk actions · {Object.keys(picked).length} selected</summary>
+            <div className="stack">
+              <button
+                onClick={() =>
+                  pickRows(Object.fromEntries(filtered.slice(0, 100).map((x) => [x.id, x.name])))
+                }
+              >
+                Select first 100 matching
+              </button>
+              <button onClick={() => pickRows({})}>Clear selection</button>
+              {bulk &&
+                filtered.slice(0, 100).map((x) => (
+                  <div className="row wrap" key={x.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={Object.hasOwn(picked, x.id)}
+                        onChange={(e) => {
+                          const next = { ...picked }
+                          if (e.target.checked)
+                            Object.defineProperty(next, x.id, { value: x.name, enumerable: true })
+                          else delete next[x.id]
+                          pickRows(next)
+                        }}
+                      />
+                      {x.name} · {x.id}
+                    </label>
+                    {can('edit') && Object.hasOwn(picked, x.id) && (
+                      <input
+                        aria-label={'New name for ' + x.id}
+                        value={picked[x.id]}
+                        onChange={(e) => pickRows({ ...picked, [x.id]: e.target.value })}
+                      />
+                    )}
+                  </div>
+                ))}
+              {can('edit') && (
+                <label>
+                  Transfer to
+                  <select value={destination} onChange={(e) => moveTo(e.target.value)}>
+                    <option value="">Keep groups</option>
+                    {groups.map((g) => (
+                      <option key={g}>{g}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {['edit', 'archive', 'restore']
+                .filter((k) => can(k === 'edit' ? 'edit' : 'archive'))
+                .map((kind) => (
+                  <button
+                    key={kind}
+                    disabled={!Object.keys(picked).length}
+                    onClick={async () => {
+                      const items = students
+                        .filter((x) => Object.hasOwn(picked, x.id))
+                        .map(({ id, name, g, active }) => ({ id, name, g, active, next: picked[id] }))
+                      if (
+                        await askUser.confirm(
+                          'Apply ' +
+                            kind +
+                            ' to ' +
+                            items.length +
+                            ' students?' +
+                            (kind === 'edit' ? '' : ' QR credentials will change.'),
+                        )
+                      )
+                        send('bulkRoster', { items, group: destination, kind }, () => pickRows({}))
+                    }}
+                  >
+                    Bulk {kind}
+                  </button>
+                ))}
+            </div>
+          </details>
+        )}
+        <Checks people={students} />
         <Table
           key={q}
           headers={[
@@ -986,10 +1106,17 @@ export function Tracker({
           <>
             {!!s.checkout && (
               <Toggle value={out} onChange={O}>
-                Record check-out
+                {tr('Record check-out')}
               </Toggle>
             )}
+            <Kiosk key={sid} sid={sid} out={out} api={api} title={s.name} />
+            <TapPass accept={(value) => send('scan', { value, sid, out, event: id() })} />
+            {can('manual') && <SchoolID accept={(value) => send('manual', { value, sid, out })} />}
+            {p.hosted && owner && !preview && (
+              <Gate key={sid + out} sid={sid} tid={p.id} out={out} api={api} />
+            )}
             <CameraBox
+              tr={tr}
               notify={(m) => {
                 resultType('error')
                 M(m)
@@ -1014,6 +1141,42 @@ export function Tracker({
     ),
     Sessions: () => (
       <div className="card stack">
+        {p.hosted && !preview && <Agenda sessions={sessions} zone={p.zone} />}
+        {can('sessions') && (
+          <details>
+            <summary>Event with multiple checkpoints</summary>
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const { name, g, stops } = Object.fromEntries(new FormData(e.target))
+                send('checkpoints', {
+                  name,
+                  g,
+                  stops: stops
+                    .split(',')
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                })
+              }}
+            >
+              <label>
+                Event
+                <input required name="name" maxLength={50} />
+              </label>
+              <select aria-label="Event roster" name="g" hidden={!grouped}>
+                {groups.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+              <label>
+                Checkpoints separated by commas
+                <input required name="stops" placeholder="Entrance, Workshop, Lunch" />
+              </label>
+              <button>Open checkpoints</button>
+            </form>
+          </details>
+        )}
         {can('sessions') && (
           <div className="row wrap">
             <button
@@ -1064,6 +1227,15 @@ export function Tracker({
               >
                 Close
               </button>
+            ) : owner && x.closed ? (
+              <button
+                onClick={async () =>
+                  (await askUser.confirm('Move the session to the Recycle Bin?')) &&
+                  send('recycle', { sid: x.id })
+                }
+              >
+                Move to bin
+              </button>
             ) : null,
           ])}
         />
@@ -1071,6 +1243,99 @@ export function Tracker({
     ),
     Reports: () => (
       <div className="card stack">
+        {owner && (
+          <details className="noprint">
+            <summary>Import attendance history</summary>
+            <p>
+              Import the roster first. Use up to 500 rows, keeping each session in a single file. Dates
+              use YYYY-MM-DD and times use HH:MM. Existing sessions cannot be overwritten.
+            </p>
+            <button
+              onClick={() =>
+                save('History.csv', 'id,day,session,status,arrival,departure\n', 'text/csv')
+              }
+            >
+              History template
+            </button>
+            <input
+              aria-label="Historical attendance CSV"
+              type="file"
+              accept=".csv"
+              onChange={(e) => {
+                const file = e.target.files[0]
+                e.target.value = ''
+                if (!file) return
+                task(async () => {
+                  check(file.size <= 500000, 'Choose a smaller file.')
+                  const d = Papa.parse(await file.text(), {
+                    header: true,
+                    skipEmptyLines: 'greedy',
+                    transformHeader: (h) => {
+                      const k = h.trim().toLowerCase()
+                      return (
+                        new Map([
+                          ['date', 'day'],
+                          ['student id', 'id'],
+                          ['student', 'id'],
+                          ['time in', 'arrival'],
+                          ['time out', 'departure'],
+                        ]).get(k) || k
+                      )
+                    },
+                    transform: (v) => v.trim(),
+                  })
+                  check(
+                    !d.errors.length && d.data.length && d.data.length <= 500,
+                    'Check file format and row count.',
+                  )
+                  if (
+                    await askUser.confirm('Import ' + d.data.length + ' rows as finalized attendance?')
+                  ) {
+                    const r = await api({ action: 'historyImport', rows: d.data })
+                    M(r.message)
+                    reload()
+                  }
+                })
+              }}
+            />
+          </details>
+        )}
+        <SavedReports scope={p.id + state.uid} op={op} apply={setOp} />
+        <PaperSheet
+          students={students}
+          group={filter}
+          title={p.title}
+          authorize={can('csv') && (() => api({ action: 'report', from, to, export: true }))}
+        />
+        <Digest rows={report} p={p} />
+        {can('csv') && p.hosted && !preview && (
+          <Sheets
+            scope={p.id + state.uid}
+            load={async () => {
+              const data = narrow(await allRows(api, { action: 'report', from, to, export: true }))
+              check(data.length, 'No rows in range')
+              return [
+                visibleCols.map((k) => columns[k]),
+                ...data.map((x) => visibleCols.map((k) => x[k])),
+              ]
+            }}
+          />
+        )}
+        {owner && p.hosted && !preview && (
+          <EmailReport
+            members={state.family}
+            load={async (student, account) => {
+              const current = await api({ action: 'state' })
+              check(
+                current.family?.some((x) => x.student === student && x.account === account),
+                'Access changed',
+              )
+              return narrow(await allRows(api, { action: 'report', from, to, export: true })).filter(
+                (x) => x.student === student,
+              )
+            }}
+          />
+        )}
         <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
         <div className="row wrap">
           {can('csv') && (
@@ -1086,7 +1351,25 @@ export function Tracker({
                   })
                 }
               >
-                <Download /> Export CSV
+                <Download /> {tr('Export CSV')}
+              </button>
+              <button
+                onClick={() =>
+                  task(async () => {
+                    const data = narrow(await allRows(api, { action: 'report', from, to, export: true }))
+                    check(data.length, 'No rows in range')
+                    await save(
+                      'Attendance.xlsx',
+                      await workbook([
+                        visibleCols.map((k) => columns[k]),
+                        ...data.map((x) => visibleCols.map((k) => x[k])),
+                      ]),
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    )
+                  })
+                }
+              >
+                Export Excel
               </button>
               {['student', ...(showGroup ? ['g'] : []), 'session'].map((key) => (
                 <button
@@ -1150,28 +1433,51 @@ export function Tracker({
                   }
                   className={'chip ' + (safeStatus[x.status] || 'blue')}
                 >
-                  {x.status}
+                  {state.statuses
+                    ?.filter((y) => y.name === x.status)
+                    .map((y) => (
+                      <b key={y.name} style={{ color: y.color }}>
+                        {y.icon}{' '}
+                      </b>
+                    ))}
+                  {tr(x.status)}
                 </span>
               ) : (
                 x[k]
               ),
             ),
             can('correct') ? (
-              <button
-                onClick={() =>
-                  open('Correct record', {
-                    choices: x.choices,
-                    sid: x.sid,
-                    value: x.student,
-                    status: x.status === 'Pending' ? 'Present' : x.status,
-                  })
-                }
-              >
-                Correct
-              </button>
+              <div className="row wrap">
+                {owner && !!x.closed && (
+                  <button
+                    onClick={async () =>
+                      (await askUser.confirm('Move this record to the Recycle Bin?')) &&
+                      send('recycle', { sid: x.sid, student: x.student })
+                    }
+                  >
+                    Move to bin
+                  </button>
+                )}
+                <button
+                  onClick={() =>
+                    open('Correct record', {
+                      choices: x.choices,
+                      sid: x.sid,
+                      value: x.student,
+                      status: x.status === 'Pending' ? 'Present' : x.status,
+                    })
+                  }
+                >
+                  Correct
+                </button>
+              </div>
             ) : null,
           ])}
         />
+        <Checks rows={rows} />
+        <HeatMap rows={report} p={p} />
+        <Absences rows={report} p={p} />
+        <Rankings rows={report} p={p} />
       </div>
     ),
     Team: () => (
@@ -1237,6 +1543,16 @@ export function Tracker({
     ),
     Activity: () => (
       <div className="card">
+        <details>
+          <summary>Before and after</summary>
+          {state.logs
+            .filter((x) => x.detail?.includes(' → After '))
+            .map((x, i) => (
+              <p key={i}>
+                {new Date(x.t).toLocaleString()} · {x.actor} · {x.action} · {x.detail}
+              </p>
+            ))}
+        </details>
         <Table
           headers={['Time', 'Account', 'Action', 'Detail']}
           rows={state.logs.map((x) => [new Date(x.t).toLocaleString(), x.actor, x.action, x.detail])}
@@ -1296,7 +1612,137 @@ export function Tracker({
     ),
     Settings: () => (
       <div className="card stack">
+        {p.hosted && owner && !preview && (
+          <>
+            <Admissions state={state} send={send} tid={p.id} />
+            <Family excuses={state.excuses} members={state.family} send={send} tid={p.id} />
+          </>
+        )}
+        <details>
+          <summary>
+            Retention · {state.retentionDays ? state.retentionDays + ' days' : 'Keep history'}
+          </summary>
+          <p>
+            Daily maintenance permanently removes old finalized sessions, recycled records and activity
+            history. Save a backup first. Zero keeps history indefinitely. Pending applications expire
+            after 30 days.
+          </p>
+          <form
+            key={state.retentionDays}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const days = +e.target.days.value
+              if (
+                await askUser.confirm(
+                  days
+                    ? 'Permanently remove records older than ' + days + ' days during maintenance?'
+                    : 'Keep all future records?',
+                )
+              )
+                send('retentionDays', { days })
+            }}
+          >
+            <label>
+              Days to retain
+              <input
+                name="days"
+                type="number"
+                min="0"
+                max="7300"
+                required
+                defaultValue={state.retentionDays}
+              />
+            </label>
+            <button>Update retention</button>
+          </form>
+        </details>
         <Year state={state} send={send} />
+        <details>
+          <summary>Custom attendance statuses</summary>
+          <p>Scoring applies to new sessions. Use Correct in Reports to set a status.</p>
+          {state.statuses?.map((item, i) => (
+            <div className="row wrap" key={item.name}>
+              <span style={{ color: item.color }}>{item.icon}</span>
+              {item.name} · {item.exclude ? 'Excluded' : item.credit + '%'}
+              <button
+                onClick={() =>
+                  send('setStatuses', { statuses: state.statuses.filter((_, j) => j !== i) })
+                }
+              >
+                Remove {item.name}
+              </button>
+            </div>
+          ))}
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const v = Object.fromEntries(new FormData(e.target))
+              send('setStatuses', {
+                statuses: [
+                  ...(state.statuses || []).filter((x) => x.name !== v.name),
+                  { ...v, credit: +v.credit, exclude: !!v.exclude },
+                ],
+              })
+            }}
+          >
+            <label>
+              Status name
+              <input name="name" required maxLength={45} />
+            </label>
+            <label>
+              Credit %<input name="credit" type="number" min="0" max="100" defaultValue="100" required />
+            </label>
+            <label>
+              Icon
+              <input name="icon" defaultValue="★" maxLength={8} />
+            </label>
+            <label>
+              Color
+              <input name="color" type="color" defaultValue="#3651ab" />
+            </label>
+            <label>
+              <input type="checkbox" name="exclude" /> Exclude from scoring
+            </label>
+            <button>Save or replace status</button>
+          </form>
+        </details>
+        {p.hosted && (
+          <details>
+            <summary>
+              Offline window · {state.offlineDays || 1} days · {state.delayed?.length || 0} for review
+            </summary>
+            <p>
+              Older arrivals and closed-session scans need your approval when extended. Keep device
+              clocks accurate.
+            </p>
+            <select
+              aria-label="Offline window"
+              value={state.offlineDays || 1}
+              onChange={(e) => send('offlineDays', { days: +e.target.value })}
+            >
+              {[1, 3, 7].map((n) => (
+                <option value={n} key={n}>
+                  {n} days
+                </option>
+              ))}
+            </select>
+            {state.delayed?.map((d) => (
+              <div className="row wrap" key={d.k}>
+                {d.name} · {d.session} · {d.departure ? 'Out' : 'In'} ·{' '}
+                {new Date(d.stamp).toLocaleString()} · {d.actor}
+                {[true, false].map((approve) => (
+                  <button
+                    key={String(approve)}
+                    onClick={() => send('reviewDelayed', { approve, key: d.k })}
+                  >
+                    {approve ? 'Approve' : 'Reject'}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </details>
+        )}
         <h3>Staff roles</h3>
         <p>Saving roles revokes pending invitations and ownership offers. Check assignments first.</p>
         <Roles
@@ -1320,7 +1766,33 @@ export function Tracker({
         >
           Save live roles
         </button>
+        <details>
+          <summary>
+            Recycle Bin · {(state.bin?.length || 0) + students.filter((x) => !x.active).length}
+          </summary>
+          <p>
+            Archived students receive a new QR credential when restored. Restoring a record in a removed
+            session also requires restoring that session.
+          </p>
+          {students
+            .filter((x) => !x.active)
+            .map((x) => (
+              <div key={x.id} className="row wrap">
+                {x.name}
+                <button onClick={() => send('archive', { id: x.id })}>Restore student</button>
+              </div>
+            ))}
+          {state.bin?.map((x) => (
+            <div key={JSON.stringify([x.sid, x.student])} className="row wrap">
+              {x.day} · {x.session} · {x.name || 'Whole session'}
+              <button onClick={() => send('undoRemoval', { sid: x.sid, student: x.student })}>
+                Restore
+              </button>
+            </div>
+          ))}
+        </details>
         <h3>Encrypted attendance backup</h3>
+        {copies}
         <p>
           Includes attendance, QR credentials, enrollments, roles, staff and audit history. Restore to an
           empty tracker under the same verified owner. Keep the passphrase separate.
@@ -1385,8 +1857,8 @@ export function Tracker({
             return (
               <button
                 key={n}
-                aria-label={n}
-                title={n}
+                aria-label={tr(n)}
+                title={tr(n)}
                 aria-current={n === page ? 'page' : undefined}
                 className={n === page ? 'current' : ''}
                 onClick={() => {
@@ -1395,7 +1867,7 @@ export function Tracker({
                 }}
               >
                 <Icon />
-                <span>{n}</span>
+                <span>{tr(n)}</span>
               </button>
             )
           })}
@@ -1428,8 +1900,8 @@ export function Tracker({
               return (
                 <button
                   key={n}
-                  aria-label={n}
-                  title={n}
+                  aria-label={tr(n)}
+                  title={tr(n)}
                   aria-current={n === page ? 'page' : undefined}
                   className={n === page ? 'current' : ''}
                   onClick={() => {
@@ -1438,7 +1910,7 @@ export function Tracker({
                   }}
                 >
                   <Icon />
-                  <span>{n}</span>
+                  <span>{tr(n)}</span>
                 </button>
               )
             })}
@@ -1449,7 +1921,7 @@ export function Tracker({
               <RoleIcon color={role.color} />
               {role.name} · {state.email}
             </small>
-            <h1>{page || 'No pages assigned'}</h1>
+            <h1>{tr(page) || 'No pages assigned'}</h1>
             {p.hosted && (
               <small
                 className="syncStatus noprint"
@@ -1460,10 +1932,52 @@ export function Tracker({
               </small>
             )}
           </div>
-          <button aria-label="Refresh data" disabled={busy} onClick={reload}>
+          <button aria-label={tr('Refresh data')} disabled={busy} onClick={reload}>
             <RotateCw />
           </button>
         </div>
+        <div className="row wrap noprint">
+          {language}
+          <Guide key={state.uid + role.id} nav={nav} identity={p.id + state.uid + role.id} go={change} />
+          <Finder
+            hosted={p.hosted}
+            owner={owner}
+            can={can}
+            hasSession={!!s}
+            tr={tr}
+            nav={nav}
+            students={students}
+            sessions={sessions}
+            go={(page, data) => {
+              change(page)
+              if (data?.section) {
+                requestAnimationFrame(() => {
+                  const match = [...(main.current?.querySelectorAll('details>summary') || [])].find(
+                    (x) => x.textContent.trim().startsWith(data.section),
+                  )
+                  if (match) {
+                    match.parentElement.open = true
+                    match.focus()
+                    match.scrollIntoView({ block: 'center' })
+                  }
+                })
+                return
+              }
+              if (page === 'Students' && data) Q(data)
+              if (page === 'Reports' && data) {
+                setOp((v) => ({ ...v, session: '', status: '', year: '' }))
+                H(data.day)
+                T(data.day)
+                Q(data.name)
+              }
+              if (page === 'Scanner' && data) I(data.id)
+            }}
+          />
+          <Inbox state={state} connection={connection} message={msg} tr={tr} go={change} />
+        </div>
+        <RefreshNotice
+          blocked={busy || page === 'Scanner' || !!connection?.count || !!connection?.offline || !!modal}
+        />
         {transfer && (
           <div className="card">
             <p>Ownership transfer pending · expires {new Date(transfer.until).toLocaleString()}</p>
