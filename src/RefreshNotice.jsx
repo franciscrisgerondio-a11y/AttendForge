@@ -23,9 +23,9 @@ export function RefreshNotice({ blocked, service = navigator.serviceWorker }) {
     }
   }, [service])
   return ready ? (
-    <aside role="status" className="card noprint">
+    <div role="status" className="card noprint row wrap">
       Update installed. It will open on your next visit.{' '}
       {!blocked && <button onClick={() => location.reload()}>Reload now</button>}
-    </aside>
+    </div>
   ) : null
 }
