@@ -168,6 +168,7 @@ export function Modal({ title, children, close, wide = false }) {
     const d = ref.current,
       opener = document.activeElement
     d.showModal()
+    d.querySelector('[data-initial-focus]')?.focus()
     return () => {
       d.close()
       if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true })
