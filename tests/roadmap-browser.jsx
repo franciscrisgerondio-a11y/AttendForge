@@ -335,7 +335,7 @@ import { translate } from '../src/Language.jsx'
 export async function Language() {
   expect(
     translate('fil', 'Students') === 'Mga mag-aaral' &&
-      translate('es', 'Reports') === 'Informes' &&
+      translate('es', 'Reports') === 'Reports' &&
       translate('en', 'Reports') === 'Reports',
   )
 }
@@ -358,14 +358,28 @@ export async function Forecast() {
   )
   expect(document.body.textContent.includes('10 days') && document.body.textContent.includes('25.0%'))
 }
-import {Workspace} from '../src/workspace.jsx'
-export async function WorkspaceLanguages(){
- localStorage.setItem('af.language','fil')
- render(<Workspace user={{email:'a@example.org'}} account={{items:[]}}/>)
- expect(document.body.textContent.includes('Mga tracker ko')&&document.body.textContent.includes('Sinalihan'))
- const x=document.querySelector('footer select')
- x.value='es'
- flushSync(()=>x.dispatchEvent(new Event('change',{bubbles:true})))
- expect(document.body.textContent.includes('Mis registros'))
- render(null);localStorage.removeItem('af.language')
+import { Workspace } from '../src/workspace.jsx'
+export async function WorkspaceLanguages() {
+  localStorage.setItem('af.language', 'fil')
+  render(<Workspace user={{ email: 'a@example.org' }} account={{ items: [] }} />)
+  expect(
+    document.body.textContent.includes('Mga tracker ko') &&
+      document.body.textContent.includes('Sinalihan'),
+  )
+  const x = document.querySelector('footer select')
+  expect(Array.from(x.options, (o) => o.value).join(',') === 'en,fil')
+  x.value = 'en'
+  flushSync(() => x.dispatchEvent(new Event('change', { bubbles: true })))
+  expect(
+    document.body.textContent.includes('My trackers') && localStorage.getItem('af.language') === 'en',
+  )
+  render(null)
+  localStorage.setItem('af.language', 'es')
+  render(<Workspace user={{ email: 'a@example.org' }} account={{ items: [] }} />)
+  expect(
+    document.querySelector('footer select').value === 'en' &&
+      document.body.textContent.includes('My trackers'),
+  )
+  render(null)
+  localStorage.removeItem('af.language')
 }
