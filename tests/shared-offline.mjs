@@ -103,6 +103,7 @@ try {
     )
     await client.call({ action: 'renameGroup', previous: 'Science', name: 'Lab' })
     const sid = (await client.call({ action: 'open', name: 'Class', g: 'Lab' })).sid
+    await rejects(() => client.call({ action: 'manual', sid, value: 'unknown' }))
     await client.call({ action: 'manual', sid, value: 'Alice' })
     await rejects(() => client.call({ action: 'manual', sid, value: 'Alice' }))
     await rejects(() => client.call({ action: 'deleteTracker' }))
