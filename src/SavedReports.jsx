@@ -13,6 +13,7 @@ export function SavedReports({ scope, op, apply }) {
     try {
       localStorage.setItem(key, JSON.stringify(next))
       set(next)
+      M(next.length < items.length ? 'Layout removed.' : 'Layout saved.')
     } catch {
       M('Cannot save. Check device storage.')
     }
@@ -20,7 +21,7 @@ export function SavedReports({ scope, op, apply }) {
   return (
     <details className="noprint">
       <summary>My report layouts</summary>
-      <p>Choose filters and columns below, then name this layout. Saved on this device.</p>
+      <p>Choose filters and columns, then name this layout. Saved on this device.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -28,16 +29,18 @@ export function SavedReports({ scope, op, apply }) {
           if (name) update([{ name, op }, ...items.filter((x) => x.name !== name)].slice(0, 30))
         }}
       >
-        <input required name="title" placeholder="Layout name" maxLength="48" />
+        <input aria-label="Layout name" required name="title" placeholder="Layout name" maxLength="48" />
         <button>Save layout</button>
       </form>
       {items.map((x) => (
-        <div key={x.name}>
+        <div className="row wrap" key={x.name}>
           <button onClick={() => apply(x.op)}>{x.name}</button>
-          <button onClick={() => update(items.filter((v) => x !== v))}>Remove</button>
+          <button aria-label={'Remove ' + x.name} onClick={() => update(items.filter((v) => x !== v))}>
+            Remove
+          </button>
         </div>
       ))}
-      {msg}
+      <span role="status">{msg}</span>
     </details>
   )
 }
