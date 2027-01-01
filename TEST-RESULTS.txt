@@ -1,11 +1,23 @@
-AttendForge 2.1.0 shared offline update | 21 December 2026
-Local verification using synthetic attendance and identities, Playwright and Miniflare. No production data or remote deployment used.
+AttendForge 2.2.0 • 21 December 2026
+Local release verification with synthetic records. No live deployment or external messages.
 
-66 unit tests passed. Worker tests verified replay receipts, role checks, duplicate prevention, preserved QR identity, conflicting roster edits, stale session dates, change ordering, group handling, revocation, project isolation, maintenance, sharing and usage controls.
+Run npm ci with Node 24. Run npm run build:hub. Browser tests use Playwright. Set CHROME to a Chromium executable and select ENGINE where supported.
 
-Chromium, Firefox and WebKit exercised an invited admin disconnecting, creating a student and session, reloading offline, scanning the new QR image, seeing pending attendance, reconnecting, and checking the record from the owner's browser. A second disconnect tested simultaneous edits, review and discard without overwriting the owner. The browser tests use local service workers, real IndexedDB and simulated network loss.
+Final release checks
+- npm test passed 83 tests, including synchronization, review windows, permissions, record restoration, registration, historical CSV migration, status scoring, multi-checkpoint sessions and spreadsheet safety. The 34 by 78 motion test checks mappings, not the appearance of every combination.
+- npm run test:roadmap passed 24 checks on each of Chromium, Firefox and WebKit. Google APIs and NFC readers used test doubles.
+- node tests/shared-offline.mjs <engine> passed on all three engines including simulated date changes, review receipts, encrypted cache, offline reload, failed requests, isolation and retry.
+- UI9=1 ROADMAP=1 ENGINE=<engine> node hub/test.mjs passed on all three engines with a local Worker. Search for registration, participant sign-in, application, approval, QR rendering and decoding, check-in, private portal and mobile width checks used simulated accounts.
+- PUBLIC10=1 UI9=1 ENGINE=chromium node hub/test.mjs passed two-browser enrollment, edits, offline registration, session creation, scan synchronization, conflicts, role restrictions and revocation.
+- node hub/test.mjs and PUBLIC10=1 node hub/test.mjs passed local Worker tests including access controls and capacity checks.
+- node tests/upgrade.mjs with the original 2.1.0 Cloud archive passed local migration of the Worker with existing URL alias, staff assignment, QR and attendance. Update commands were simulated.
+- Chromium browser, deployment, cloud and PWA tests passed, including automated accessibility samples, cold launch, camera simulation, 32 concurrent scan requests and reconnect.
+- node check-guide.mjs passed six widths on Chromium, Firefox and WebKit.
 
-tests/shared-offline.mjs passed in all three engines. It checks a lost response, encrypted queue storage, user isolation, queued group updates, concurrent student registrations, manual attendance, duplicates, pending reports, denial, retry and logout cleanup.
-The illustrated guide passed all three browser checks. A simulated upgrade from 2.0.2 preserved the alias, staff assignment, QR credential and attendance record. No physical device testing, real Google authentication or live Cloudflare deployment performed.
+Additional checks during development
+- Chromium QR round trips passed 123 checks. Quick workflow, backup restoration, camera simulation, design controls and school recovery passed.
+- Quick layout checks passed 816 cases per engine on Chromium, Firefox and WebKit. These tests cover the separate local interface.
+- Spreadsheet sample verified with openpyxl for leading zeroes and literal formula-like text.
 
-See INSTALL-2.1.0.md and README.md for operating limits and test commands.
+Scope and operational limits
+No Windows or Android native installer was rebuilt. No physical device, live sign-in, production quota, cloud deployment, live GPS, NFC hardware, email delivery or external synchronization was certified. See INSTALL-2.2.0.md and hub/START-HERE.md for activation and operational checks. The new shared features live in the web service. The local Quick tracker remains separate.
