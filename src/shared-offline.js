@@ -149,6 +149,11 @@ export function projectChange(s, p, b, at) {
     if (a === 'close') session.closed = 1
     else if (a !== 'correct') {
       check(session.day === day, 'Session date has passed.')
+      if (a === 'manual' && s.students)
+        check(
+          s.students.some((x) => x.active && x.g === session.g && x.id === b.value),
+          'Unknown or inactive student ID for this session.',
+        )
       if (a === 'scan' && can('qr') && s.students)
         check(
           students.some((x) => x.active && x.g === session.g && x.qr === b.value),
