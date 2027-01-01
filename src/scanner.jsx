@@ -2,6 +2,7 @@ import { askUser } from './ask.js'
 import { drainQueue } from './sync.js'
 import React, { useRef, useState, useEffect } from 'react'
 import { Camera, ImageUp, LockKeyhole, RefreshCw, Flashlight, ScanLine } from 'lucide-react'
+import { readBadge } from './id-barcode.js'
 import jsQR from 'jsqr'
 import { get, update } from 'idb-keyval'
 import { Field, Toggle, save } from './ui.jsx'
@@ -12,6 +13,7 @@ export function CameraBox({
   onCode,
   notify,
   quick = false,
+  barcodes = quick,
   paused = false,
   auto = false,
   feedback,
@@ -65,16 +67,28 @@ export function CameraBox({
     [code, enter] = useState(''),
     [front, flip] = useState(false)
   cb.current = onCode
+  const buffer = useRef(null)
   function decode(source, w, h) {
-    const canvas = document.createElement('canvas'),
-      scale = Math.min(1, 900 / Math.max(w, h))
-    canvas.width = w * scale
-    canvas.height = h * scale
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
-    return jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, {
-      inversionAttempts: 'dontInvert',
-    })?.data
+    const canvas = (buffer.current ??= document.createElement('canvas'))
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    function frame(limit) {
+      const scale = Math.min(1, limit / Math.max(w, h))
+      const width = Math.max(1, Math.round(w * scale)),
+        height = Math.max(1, Math.round(h * scale))
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, width, height)
+      ctx.drawImage(source, 0, 0, width, height)
+      return ctx.getImageData(0, 0, width, height)
+    }
+    const image = frame(900)
+    const qr = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })?.data
+    if (qr) return { value: qr, barcode: false }
+    if (barcodes) {
+      const value = readBadge(Math.max(w, h) > 900 ? frame(1440) : image)
+      if (value) return { value, barcode: true }
+    }
   }
   useEffect(() => {
     setReady(false)
@@ -93,9 +107,12 @@ export function CameraBox({
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             audio: false,
-            video: device
-              ? { deviceId: { exact: device } }
-              : { facingMode: { ideal: front ? 'user' : 'environment' } },
+            video: {
+              ...(barcodes ? { width: { ideal: 1280 }, height: { ideal: 720 } } : {}),
+              ...(device
+                ? { deviceId: { exact: device } }
+                : { facingMode: { ideal: front ? 'user' : 'environment' } }),
+            },
           })
         } catch (e) {
           if (!['NotFoundError', 'OverconstrainedError'].includes(e.name)) throw e
@@ -124,15 +141,16 @@ export function CameraBox({
         timer = setInterval(() => {
           if (!v.videoWidth || v.readyState < 2) return
           try {
-            const key = decode(v, v.videoWidth, v.videoHeight)
-            if (!key) {
+            const hit = decode(v, v.videoWidth, v.videoHeight)
+            if (!hit) {
               if (++absent >= 3) held.current = ''
               return
             }
             absent = 0
+            const key = (hit.barcode ? 'id:' : 'qr:') + hit.value
             if (key !== held.current) {
               held.current = key
-              cb.current(key)
+              cb.current(hit.value, hit.barcode ? 'Barcode' : 'QR')
             }
           } catch {
             start(false)
@@ -153,7 +171,7 @@ export function CameraBox({
       clearInterval(timer)
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [front, active, device, paused])
+  }, [front, active, device, paused, barcodes])
   return (
     <div className="stack">
       {(active || quick) && (
@@ -171,7 +189,13 @@ export function CameraBox({
                 <div className="cameraPrompt">
                   <ScanLine size={42} />
                   <strong>{tr(active && !paused ? 'Opening camera…' : 'Ready to scan')}</strong>
-                  {(!active || paused) && <span>Place a QR code inside the frame</span>}
+                  {(!active || paused) && (
+                    <span>
+                      {barcodes
+                        ? tr('Show a QR code or ID barcode')
+                        : 'Place a QR code inside the frame'}
+                    </span>
+                  )}
                 </div>
               )}
             </>
@@ -179,6 +203,9 @@ export function CameraBox({
         </div>
       )}
       {feedback}
+      {barcodes && (!quick || active) && (
+        <small>{tr('Scan a QR code or center the entire ID barcode, including both ends.')}</small>
+      )}
       {warning && (
         <div role="alert" className="note warn">
           {warning}
@@ -229,7 +256,7 @@ export function CameraBox({
           {front ? 'Use rear camera' : 'Use front camera'}
         </button>
         <label className="btn">
-          <ImageUp /> QR image
+          <ImageUp /> {barcodes ? tr('QR or barcode image') : 'QR image'}
           <input
             className="afFileInput"
             type="file"
@@ -257,10 +284,15 @@ export function CameraBox({
                       })
                 let c = decode(pic, pic.width, pic.height)
                 pic.close?.()
-                if (c) cb.current(c, 'Image')
-                else notify('QR code not found')
+                if (c) cb.current(c.value, c.barcode ? 'Barcode' : 'Image')
+                else
+                  notify(
+                    barcodes
+                      ? 'No QR or barcode found. Use a sharp photo showing the whole code.'
+                      : 'QR code not found',
+                  )
               } catch {
-                notify('Choose a valid QR image')
+                notify(barcodes ? 'Choose a valid QR or barcode image.' : 'Choose a valid QR image')
               }
             }}
           />
