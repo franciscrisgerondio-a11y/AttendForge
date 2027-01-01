@@ -1,3 +1,7 @@
+AttendForge 2.2.1 • Language update
+English and Filipino only. Verified the fallback to English for an unsupported saved locale.
+The following results describe the base release.
+
 AttendForge 2.2.0 • 21 December 2026
 Local release verification with synthetic records. No live deployment or external messages.
 
