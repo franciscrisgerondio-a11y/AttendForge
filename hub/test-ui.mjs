@@ -147,6 +147,64 @@ export async function test(mf, origin, token, request) {
   }
   const see = (re, page = p) => page.getByText(re).first().waitFor()
   try {
+    if (process.env.BADGECAM) {
+      const { examples } = await import('../tests/bar-patterns.js')
+      const [, student, bars] = examples[0]
+      const { data, error } = await request({
+        action: 'publish',
+        project: { ...initial(), studio: defaultStudio(), shared: true, scheduleEnabled: false },
+        seed: {
+          people: [
+            { id: student, name: 'Ada', qr: 'unrelated-pass' },
+            { id: 'other', name: 'Other', qr: student },
+          ],
+          rows: [],
+        },
+      })
+      assert.ok(data, error)
+      const { tid } = data
+      await p.addInitScript((bars) => {
+        Object.defineProperty(window, 'BarcodeDetector', { value: undefined })
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+          value: async () => {
+            const canvas = document.createElement('canvas')
+            canvas.width = 960
+            canvas.height = 540
+            const ctx = canvas.getContext('2d')
+            const stream = canvas.captureStream(10)
+            const timer = setInterval(() => {
+              if (stream.getVideoTracks()[0].readyState === 'ended') return clearInterval(timer)
+              ctx.fillStyle = 'white'
+              ctx.fillRect(0, 0, 960, 540)
+              ctx.fillStyle = 'black'
+              for (let i = 0; i < bars.length; i++)
+                if (bars[i] === '1') ctx.fillRect(480 - 2 * bars.length + 4 * i, 210, 4, 120)
+            }, 80)
+            return stream
+          },
+        })
+      }, bars)
+      await p.goto(url + '#t=' + tid)
+      await see('Start camera')
+      await p.context().setOffline(true)
+      await click('Start camera')
+      await see(/1 pending/)
+      await p.waitForTimeout(1250)
+      await click('Stop camera')
+      await p.context().setOffline(false)
+      await p.locator('.afPending').waitFor({ state: 'detached' })
+      const day = (await request({ tid, action: 'state' })).data.sessions[0].day
+      const rows = (await request({ tid, action: 'report', from: day, to: day })).data.rows
+      assert.deepEqual(
+        rows.filter((x) => x.arrival).map((x) => x.student),
+        [student],
+      )
+      assert.deepEqual(errors, [])
+      console.log(
+        'PASS shared camera, offline barcode, exact roster ID despite QR collision, single mark and sync',
+      )
+      return
+    }
     if (process.env.ROADMAP) {
       const pub = await request({
         action: 'publish',
