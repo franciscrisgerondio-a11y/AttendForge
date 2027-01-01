@@ -966,20 +966,53 @@ export function Jump({ notify, reveal }) {
           'h3,summary,button,label.field>span:first-child,label.upload,.kit2 strong,.kit2 label,.file2',
         ) || [],
     ).filter((el) => !el.closest('.jump7'))
-  const names = q
-    ? Array.from(
-        new Set([
-          ...list,
-          ...find()
-            .map((el) => el.textContent.trim())
-            .filter((x) => x && x.length < 46),
-        ]),
-      )
-        .filter((n) => n.toLowerCase().includes(q.toLowerCase()))
+  const normalized = q.trim().toLowerCase()
+  const aliases = {
+    'Brand palette': 'colors colours swatches',
+    'Whole tracker background': 'wallpaper image photo',
+    'Page headers': 'banner heading',
+    'Scan confirmations': 'alerts feedback notifications popups',
+    'Animations & motion': 'effects speed transition',
+    'Design QR identification cards': 'qr logo size badge barcode',
+    'Device adjustments': 'phone mobile desktop tablet',
+    'Import brand kit': 'pdf powerpoint pptx upload branding',
+    'Per-screen styles': 'page overrides',
+  }
+  const labels = normalized ? find().map((el) => el.textContent.trim()) : []
+  const names = normalized
+    ? Array.from(new Set([...list, ...labels.filter((x) => x && x.length < 46)]))
+        .filter((n) => (n.toLowerCase() + ' ' + (aliases[n] || '')).includes(normalized))
+        .filter((n) => labels.some((label) => label.startsWith(n)))
         .slice(0, 12)
     : fav
   return (
-    <div className="jump7">
+    <div
+      className="jump7"
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
+        const results = [...e.currentTarget.querySelectorAll('.jumpItems .row > button:first-child')]
+        if (e.key === 'Escape' && q) {
+          e.preventDefault()
+          e.stopPropagation()
+          search('')
+          ref.current.focus()
+          return
+        }
+        if (!results.length) return
+        if (e.key === 'Enter' && e.target === ref.current && normalized) {
+          e.preventDefault()
+          results[0].click()
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          const targets = [ref.current, ...results]
+          targets[
+            (targets.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1) + targets.length) %
+              targets.length
+          ].focus()
+        }
+      }}
+    >
       <input
         type="search"
         ref={ref}
@@ -994,7 +1027,8 @@ export function Jump({ notify, reveal }) {
             <div className="row" key={n}>
               <button
                 onClick={() => {
-                  const el = find().find((x) => x.textContent.trim().startsWith(n))
+                  const candidates = find().filter((x) => x.textContent.trim().startsWith(n))
+                  const el = candidates.find((x) => x.closest('[data-group]')) || candidates[0]
                   if (!el) return notify('Open the relevant section and try again.')
                   const group = el.closest('[data-group]')
                   if (group) reveal?.(group.dataset.group)
@@ -1003,8 +1037,13 @@ export function Jump({ notify, reveal }) {
                     if (node.tagName === 'DETAILS') node.open = true
                   search('')
                   requestAnimationFrame(() => {
+                    const field = el
+                      .closest('label')
+                      ?.querySelector('input:not([type=file]),select,textarea')
+                    const target = field || el
+                    if (!target.matches('input,button,select,textarea,summary')) target.tabIndex = -1
+                    target.focus({ preventScroll: true })
                     el.scrollIntoView({ block: 'center' })
-                    el.closest('label')?.querySelector('input,select')?.focus()
                   })
                 }}
               >
@@ -1023,7 +1062,9 @@ export function Jump({ notify, reveal }) {
               </button>
             </div>
           ))}
-          {!names.length && <small>No matching setting</small>}
+          {!names.length && (
+            <small role="status">No matching setting. Try “logo”, “color” or “motion”.</small>
+          )}
         </div>
       )}
     </div>
