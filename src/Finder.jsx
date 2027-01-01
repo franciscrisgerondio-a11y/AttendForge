@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react'
+import { Search } from 'lucide-react'
+import { Modal } from './ui.jsx'
 const actions = {
   Students: 'roster import add qr cards groups',
   Reports: 'export attendance csv analytics',
   Settings: 'backup recycle restore policies statuses retention',
   Team: 'invite roles permissions',
-  Scanner: 'camera scan qr check in',
+  Scanner: 'camera scan qr barcode id check in',
   Sessions: 'open finalize checkout',
 }
 export function Finder({
@@ -22,21 +24,32 @@ export function Finder({
     [visible, toggle] = useState(false)
   useEffect(() => {
     const key = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key?.toLowerCase() === 'k' &&
+        !e.defaultPrevented &&
+        !document.querySelector('dialog[open]')
+      ) {
         e.preventDefault()
         toggle(true)
       }
-      if (e.key === 'Escape') toggle(false)
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
-  if (!visible)
-    return (
-      <button className="noprint" onClick={() => toggle(true)}>
-        {tr('Search everything')}
-      </button>
-    )
+  const trigger = (
+    <button
+      className="noprint toolSearch"
+      aria-haspopup="dialog"
+      aria-label={tr('Search everything')}
+      title={tr('Search everything')}
+      onClick={() => toggle(true)}
+    >
+      <Search aria-hidden="true" />
+      <span>{tr('Search everything')}</span>
+    </button>
+  )
+  if (!visible) return trigger
   const sections = {
     Settings: [
       'Academic years & rollover',
@@ -83,30 +96,58 @@ export function Finder({
     .filter((x) => (x[0] + ' ' + x[2]).toLowerCase().includes(q.toLowerCase().trim()))
     .slice(0, 15)
   return (
-    <section className="card noprint">
-      <div className="row">
-        <input
-          autoFocus
-          aria-label="Find a page, person or session"
-          placeholder="Find a page, person or session"
-          value={q}
-          onChange={(e) => set(e.target.value)}
-        />
-        <button onClick={() => toggle(false)}>Close search</button>
-      </div>
-      {results.map(([name, page, , data], i) => (
-        <button
-          key={i}
-          onClick={() => {
-            go(page, data)
-            toggle(false)
-            set('')
+    <>
+      {trigger}
+      <Modal
+        title={tr('Search everything')}
+        close={() => {
+          toggle(false)
+          set('')
+        }}
+      >
+        <div
+          className="searchPanel stack"
+          onKeyDown={(e) => {
+            if (e.isComposing || e.nativeEvent.isComposing) return
+            const items = [...e.currentTarget.querySelectorAll('input,button')]
+            const i = items.indexOf(e.target)
+            if (e.key === 'Enter' && i === 0) {
+              e.preventDefault()
+              items[1]?.click()
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus()
+            }
           }}
         >
-          {name}
-        </button>
-      ))}
-      {!results.length && <p>No matches</p>}
-    </section>
+          <input
+            type="search"
+            autoComplete="off"
+            data-initial-focus=""
+            aria-label="Find a page, person or session"
+            placeholder="Find a page, person or session"
+            value={q}
+            onChange={(e) => set(e.target.value)}
+          />
+
+          {results.map(([name, page, , data], i) => (
+            <button
+              key={i}
+              aria-label={name}
+              onClick={() => {
+                go(page, data)
+                toggle(false)
+                set('')
+              }}
+            >
+              <span>{name}</span>
+              {name !== tr(page) && <small>{tr(page)}</small>}
+            </button>
+          ))}
+          {!results.length && <p role="status">{tr('No matches')}</p>}
+        </div>
+      </Modal>
+    </>
   )
 }
