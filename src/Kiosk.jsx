@@ -67,13 +67,14 @@ export function Kiosk({ barcodes, sid, api, out, title }) {
       {pin && (
         <dialog
           ref={dlg}
+          aria-label="Kiosk mode"
           style={{
             width: '100%',
             height: '100%',
             maxWidth: '100%',
             maxHeight: '100%',
-            color: 'inherit',
-            background: 'var(--panel, Canvas)',
+            color: 'var(--ink, CanvasText)',
+            background: 'var(--paper, Canvas)',
           }}
           onCancel={(e) => e.preventDefault()}
         >
