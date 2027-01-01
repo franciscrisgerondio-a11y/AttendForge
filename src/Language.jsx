@@ -1,5 +1,9 @@
 import React, { useState } from 'react'
 const filipino = {
+  'Scan a QR code or center the entire ID barcode, including both ends.':
+    'I-scan ang QR code o igitna ang buong barcode ng ID, kasama ang magkabilang dulo.',
+  'QR or barcode image': 'Larawan ng QR o barcode',
+  'Show a QR code or ID barcode': 'Ipakita ang QR code o barcode ng ID',
   Guide: 'Gabay',
   'My trackers': 'Mga tracker ko',
   'Shared workspace': 'Pangkatang gawain',
