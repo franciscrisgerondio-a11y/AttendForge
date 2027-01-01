@@ -1,96 +1,78 @@
 import React, { useState } from 'react'
-const terms = {
-  Guide: ['Gabay', 'Guía'],
-  'My trackers': ['Mga tracker ko', 'Mis registros'],
-  'Shared workspace': ['Pangkatang gawain', 'Espacio compartido'],
-  'Create tracker': ['Gumawa ng tracker', 'Crear registro'],
-  All: ['Lahat', 'Todos'],
-  Owned: ['Akin', 'Propios'],
-  Joined: ['Sinalihan', 'Unidos'],
-  Owner: ['May-ari', 'Propietario'],
-  'Search trackers': ['Maghanap ng tracker', 'Buscar registros'],
-  'Local attendance': ['Lokal na talaan', 'Asistencia local'],
-  'Install app': ['I-install ang app', 'Instalar aplicación'],
-  'Use on this device': ['Gamitin sa device na ito', 'Usar en este dispositivo'],
-  'Continue with Google': ['Magpatuloy gamit ang Google', 'Continuar con Google'],
-  'Connecting…': ['Kumokonekta…', 'Conectando…'],
-  'Updating trackers…': ['Ina-update ang mga tracker…', 'Actualizando registros…'],
-  'No matches': ['Walang tugma', 'Sin resultados'],
-  'No shared trackers yet': ['Wala pang tracker', 'Aún no hay registros'],
-  'Waiting for your trackers': ['Hinihintay ang mga tracker', 'Cargando registros'],
-  'Try a different name or filter.': [
-    'Subukan ang ibang pangalan o filter.',
-    'Prueba otro nombre o filtro.',
-  ],
-  'Check your connection and refresh.': [
-    'Tingnan ang koneksyon at i-refresh.',
-    'Comprueba la conexión y vuelve a cargar.',
-  ],
-  'Create a tracker or open the invitation your organizer sent.': [
+const filipino = {
+  Guide: 'Gabay',
+  'My trackers': 'Mga tracker ko',
+  'Shared workspace': 'Pangkatang gawain',
+  'Create tracker': 'Gumawa ng tracker',
+  All: 'Lahat',
+  Owned: 'Akin',
+  Joined: 'Sinalihan',
+  Owner: 'May-ari',
+  'Search trackers': 'Maghanap ng tracker',
+  'Local attendance': 'Lokal na talaan',
+  'Install app': 'I-install ang app',
+  'Use on this device': 'Gamitin sa device na ito',
+  'Continue with Google': 'Magpatuloy gamit ang Google',
+  'Connecting…': 'Kumokonekta…',
+  'Updating trackers…': 'Ina-update ang mga tracker…',
+  'No matches': 'Walang tugma',
+  'No shared trackers yet': 'Wala pang tracker',
+  'Waiting for your trackers': 'Hinihintay ang mga tracker',
+  'Try a different name or filter.': 'Subukan ang ibang pangalan o filter.',
+  'Check your connection and refresh.': 'Tingnan ang koneksyon at i-refresh.',
+  'Create a tracker or open the invitation your organizer sent.':
     'Gumawa ng tracker o buksan ang imbitasyon ng tagapangasiwa.',
-    'Crea un registro o abre la invitación del organizador.',
-  ],
-  'Optional shortcut for offline work': [
-    'Shortcut para magamit kahit offline',
-    'Acceso directo para usar sin conexión',
-  ],
-  'Create, import a CSV or restore a backup on this device': [
+  'Optional shortcut for offline work': 'Shortcut para magamit kahit offline',
+  'Create, import a CSV or restore a backup on this device':
     'Gumawa, mag-import ng CSV o magbalik ng backup',
-    'Crear, importar CSV o restaurar una copia',
-  ],
-  'QR ATTENDANCE': ['PAGDALO GAMIT ANG QR', 'ASISTENCIA QR'],
-  'One tracker.': ['Isang talaan.', 'Un registro.'],
-  'Your whole team.': ['Para sa buong pangkat.', 'Todo tu equipo.'],
-  'Sign in to create or join a shared tracker. No installation required.': [
+  'QR ATTENDANCE': 'PAGDALO GAMIT ANG QR',
+  'One tracker.': 'Isang talaan.',
+  'Your whole team.': 'Para sa buong pangkat.',
+  'Sign in to create or join a shared tracker. No installation required.':
     'Mag-sign in para gumawa o sumali. Walang kailangang i-install.',
-    'Inicia sesión para crear o unirte. No necesitas instalar nada.',
-  ],
   'Start a roster, scan QR codes and see check-ins from every device. Participants don’t need accounts.':
-    [
-      'Gumawa ng listahan at mag-scan ng QR. Makikita ang pagdalo sa bawat device. Hindi kailangan ng account para magpakita ng QR.',
-      'Crea una lista, escanea códigos QR y consulta la asistencia en cada dispositivo. Mostrar un QR no requiere cuenta.',
-    ],
-  Overview: ['Pangkalahatan', 'Resumen'],
-  Scanner: ['Pag-scan', 'Escáner'],
-  Students: ['Mga mag-aaral', 'Estudiantes'],
-  Sessions: ['Mga sesyon', 'Sesiones'],
-  Reports: ['Mga ulat', 'Informes'],
-  Team: ['Pangkat', 'Equipo'],
-  Activity: ['Mga gawain', 'Actividad'],
-  Health: ['Katayuan', 'Estado'],
-  Settings: ['Mga setting', 'Ajustes'],
-  'Start camera': ['Buksan ang kamera', 'Abrir cámara'],
-  'Stop camera': ['Isara ang kamera', 'Cerrar cámara'],
-  'Ready to scan': ['Handa nang mag-scan', 'Listo para escanear'],
-  'Opening camera…': ['Binubuksan ang kamera…', 'Abriendo la cámara…'],
-  'Scan or paste': ['I-scan o idikit', 'Escanear o pegar'],
-  'Record check-out': ['Itala ang paglabas', 'Registrar salida'],
-  'Add student': ['Magdagdag ng mag-aaral', 'Agregar estudiante'],
-  'Import CSV': ['Mag-angkat ng CSV', 'Importar CSV'],
-  'Export CSV': ['I-export ang CSV', 'Exportar CSV'],
-  'Print cards': ['I-print ang mga kard', 'Imprimir tarjetas'],
-  'Sign out': ['Mag-sign out', 'Cerrar sesión'],
-  'Search everything': ['Hanapin', 'Buscar'],
-  'Refresh data': ['I-refresh ang datos', 'Actualizar datos'],
-  Notifications: ['Mga abiso', 'Notificaciones'],
-  Save: ['I-save', 'Guardar'],
-  Cancel: ['Kanselahin', 'Cancelar'],
-  Offline: ['Walang koneksyon', 'Sin conexión'],
-  'Pending sync': ['Naghihintay ng koneksyon', 'Pendiente de sincronizar'],
-  Live: ['Nakakonekta', 'En línea'],
-  Present: ['Dumalo', 'Presente'],
-  Absent: ['Lumiban', 'Ausente'],
-  Late: ['Nahuli', 'Tarde'],
-  Excused: ['May pahintulot', 'Justificado'],
-  Pending: ['Nakabinbin', 'Pendiente'],
+    'Gumawa ng listahan at mag-scan ng QR. Makikita ang pagdalo sa bawat device. Hindi kailangan ng account para magpakita ng QR.',
+  Overview: 'Pangkalahatan',
+  Scanner: 'Pag-scan',
+  Students: 'Mga mag-aaral',
+  Sessions: 'Mga sesyon',
+  Reports: 'Mga ulat',
+  Team: 'Pangkat',
+  Activity: 'Mga gawain',
+  Health: 'Katayuan',
+  Settings: 'Mga setting',
+  'Start camera': 'Buksan ang kamera',
+  'Stop camera': 'Isara ang kamera',
+  'Ready to scan': 'Handa nang mag-scan',
+  'Opening camera…': 'Binubuksan ang kamera…',
+  'Scan or paste': 'I-scan o idikit',
+  'Record check-out': 'Itala ang paglabas',
+  'Add student': 'Magdagdag ng mag-aaral',
+  'Import CSV': 'Mag-angkat ng CSV',
+  'Export CSV': 'I-export ang CSV',
+  'Print cards': 'I-print ang mga kard',
+  'Sign out': 'Mag-sign out',
+  'Search everything': 'Hanapin',
+  'Refresh data': 'I-refresh ang datos',
+  Notifications: 'Mga abiso',
+  Save: 'I-save',
+  Cancel: 'Kanselahin',
+  Offline: 'Walang koneksyon',
+  'Pending sync': 'Naghihintay ng koneksyon',
+  Live: 'Nakakonekta',
+  Present: 'Dumalo',
+  Absent: 'Lumiban',
+  Late: 'Nahuli',
+  Excused: 'May pahintulot',
+  Pending: 'Nakabinbin',
 }
 export function translate(lang, key) {
-  return lang === 'en' ? key : terms[key]?.[lang === 'fil' ? 0 : 1] || key
+  return lang === 'fil' && Object.hasOwn(filipino, key) ? filipino[key] : key
 }
 export function useLanguage() {
   const [lang, set] = useState(() => {
     try {
-      return localStorage.getItem('af.language') || 'en'
+      return localStorage.getItem('af.language') === 'fil' ? 'fil' : 'en'
     } catch {
       return 'en'
     }
@@ -119,7 +101,6 @@ export function Language({ value, update }) {
     >
       <option value="en">English</option>
       <option value="fil">Filipino</option>
-      <option value="es">Español</option>
     </select>
   )
 }
