@@ -1,3 +1,9 @@
+AttendForge 2.2.2 • Camera barcode update
+91 unit tests passed. Seven barcode formats in four orientations. Offline barcode and CSV checks passed in Chromium, Firefox and WebKit with browser-native barcode detection disabled.
+Chromium simulated camera tests passed for QR and ID barcodes, held-card suppression, camera controls, previews, shared offline attendance and reconnect with a conflicting QR value. A contrast check initially sampled a transition. The repeat and the check after transitions settled passed.
+Browser, Quick, PWA, deployment, guide and simulated upgrade checks passed. No physical card, device or live deployment tested.
+Earlier results follow.
+
 AttendForge 2.2.1 • Language update
 English and Filipino only. Verified the fallback to English for an unsupported saved locale.
 The following results describe the base release.
