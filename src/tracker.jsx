@@ -470,8 +470,8 @@ export function Tracker({
       D(null)
       resultType(r.warning ? 'error' : 'success')
       M(r.message || 'Saved')
-      if (action === 'scan' && p.feedback === 'Vibrate') navigator.vibrate?.(100)
-      if (action === 'scan' && p.feedback === 'Sound')
+      if (['scan', 'manual'].includes(action) && p.feedback === 'Vibrate') navigator.vibrate?.(100)
+      if (['scan', 'manual'].includes(action) && p.feedback === 'Sound')
         try {
           const ctx = new AudioContext(),
             o = ctx.createOscillator(),
@@ -1109,20 +1109,30 @@ export function Tracker({
                 {tr('Record check-out')}
               </Toggle>
             )}
-            <Kiosk key={sid} sid={sid} out={out} api={api} title={s.name} />
+            <Kiosk barcodes={can('manual')} key={sid} sid={sid} out={out} api={api} title={s.name} />
             <TapPass accept={(value) => send('scan', { value, sid, out, event: id() })} />
-            {can('manual') && <SchoolID accept={(value) => send('manual', { value, sid, out })} />}
+            {!can('manual') && (
+              <small>
+                QR only. Ask the owner for Record manually access to scan student ID barcodes.
+              </small>
+            )}
             {p.hosted && owner && !preview && (
               <Gate key={sid + out} sid={sid} tid={p.id} out={out} api={api} />
             )}
             <CameraBox
+              barcodes={can('manual')}
               tr={tr}
               notify={(m) => {
                 resultType('error')
                 M(m)
               }}
-              onCode={(value) => send('scan', { value, sid, out, event: id() })}
+              onCode={(value, source) =>
+                source === 'Barcode'
+                  ? send('manual', { value, sid, out })
+                  : send('scan', { value, sid, out, event: id() })
+              }
             />
+            {can('manual') && <SchoolID accept={(value) => send('manual', { value, sid, out })} />}
             {can('offline') && !preview && (
               <button onClick={() => task(() => prepare(p, api, s, state))}>
                 Prepare offline session
