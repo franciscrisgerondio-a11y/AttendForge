@@ -2,7 +2,7 @@ import { flushSync } from 'react-dom'
 import React, { useState, useEffect } from 'react'
 import { CameraBox } from './scanner.jsx'
 import { id } from './model.js'
-export function Kiosk({ sid, api, out, title }) {
+export function Kiosk({ barcodes, sid, api, out, title }) {
   const dlg = React.useRef(),
     [pin, lock] = useState(''),
     [msg, set] = useState(''),
@@ -40,11 +40,15 @@ export function Kiosk({ sid, api, out, title }) {
       <button>{pin ? 'Exit station' : 'Start station'}</button>
     </form>
   )
-  async function scan(value) {
+  async function scan(value, source) {
     if (busy) return
     wait(true)
     try {
-      const r = await api({ action: 'scan', sid, out, value, event: id() })
+      const r = await api(
+        source === 'Barcode'
+          ? { action: 'manual', sid, out, value }
+          : { action: 'scan', sid, out, value, event: id() },
+      )
       set(r.message || 'Attendance recorded')
     } catch (e) {
       set(e.message)
@@ -81,7 +85,7 @@ export function Kiosk({ sid, api, out, title }) {
               <strong role="status" style={{ fontSize: '1.6rem' }}>
                 {msg || 'Scan a pass'}
               </strong>
-              <CameraBox auto notify={set} onCode={scan} />
+              <CameraBox barcodes={barcodes} auto notify={set} onCode={scan} />
               {form}
             </div>
           )}
