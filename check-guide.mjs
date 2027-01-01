@@ -8,7 +8,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
   )
   try {
     const page = await browser.newPage({ offline: true })
-    await page.goto(pathToFileURL('AttendForge-2.2.0-Guide.html').href)
+    await page.goto(pathToFileURL('AttendForge-2.2.1-Guide.html').href)
     for (const width of [320, 390, 510, 768, 820, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       if (name === 'chromium' && width === 1280) await page.screenshot({ path: '/tmp/guide110.png' })
