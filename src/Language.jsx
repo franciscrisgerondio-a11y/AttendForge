@@ -1,5 +1,9 @@
 import React, { useState } from 'react'
 const filipino = {
+  'Clear filters': 'Alisin ang mga filter',
+  Filters: 'Mga filter',
+  Filtered: 'May filter',
+  'Hide filters': 'Itago ang mga filter',
   'Scan a QR code or center the entire ID barcode, including both ends.':
     'I-scan ang QR code o igitna ang buong barcode ng ID, kasama ang magkabilang dulo.',
   'QR or barcode image': 'Larawan ng QR o barcode',
