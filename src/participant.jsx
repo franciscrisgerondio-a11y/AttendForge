@@ -79,7 +79,7 @@ export function Gate({ api, sid, tid, out }) {
           <p>Expires {new Date(data.until).toLocaleTimeString()}</p>
         </div>
       )}
-      {error}
+      {error && <p role="alert">{error}</p>}
     </details>
   )
 }
@@ -269,8 +269,14 @@ export function Admissions({ state, send, tid }) {
             name="student"
             aria-label="Assign student ID"
           />
-          <select name="g" aria-label="Enrollment group">
-            {state.groups.map((x) => (
+          <select
+            name="g"
+            aria-label="Enrollment group"
+            hidden={
+              !state.groups?.length || (state.groups.length === 1 && state.groups[0] === 'Everyone')
+            }
+          >
+            {(state.groups || []).map((x) => (
               <option key={x}>{x}</option>
             ))}
           </select>
