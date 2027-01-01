@@ -69,6 +69,16 @@ try {
   )
   await p.goto(pathToFileURL('AttendForge.html').href)
   async function axe() {
+    // Check final colors once finite screen transitions have settled.
+    await p.evaluate(async () => {
+      await new Promise(requestAnimationFrame)
+      await Promise.allSettled(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().endTime < Infinity)
+          .map((a) => a.finished),
+      )
+    })
     const result = await new AxeBuilder({ page: p })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze()
