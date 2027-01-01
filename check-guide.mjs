@@ -2,12 +2,13 @@ import { chromium, firefox, webkit } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
+  if(process.env.ENGINE&&process.env.ENGINE!==name)continue
   const browser = await engine.launch(
     name === 'chromium' ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {},
   )
   try {
     const page = await browser.newPage({ offline: true })
-    await page.goto(pathToFileURL('AttendForge-2.1.0-Guide.html').href)
+    await page.goto(pathToFileURL('AttendForge-2.2.0-Guide.html').href)
     for (const width of [320, 390, 510, 768, 820, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       if (name === 'chromium' && width === 1280) await page.screenshot({ path: '/tmp/guide110.png' })
