@@ -284,7 +284,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
         </section>
         <footer style={{ flexWrap: 'wrap' }}>
           {language}
-          <span>AttendForge · 2.2.0</span>
+          <span>AttendForge · 2.2.1</span>
           <button onClick={() => D('Developer settings')}>
             <SlidersHorizontal />
             Developer settings
@@ -319,7 +319,7 @@ export function Workspace({ user, ready, account, busy, msg, login, logout, refr
                   <Settings2 />
                   Advanced builder
                 </button>
-                <a className="btn" href="/self-host.zip" download="AttendForge-2.2.0-Cloud.zip">
+                <a className="btn" href="/self-host.zip" download="AttendForge-2.2.1-Cloud.zip">
                   <Download />
                   Download self-host kit
                 </a>
