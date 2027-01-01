@@ -78,7 +78,10 @@ export function ImportReview({ people, source, commit }) {
   )
   return (
     <div className="stack">
-      <p>Match columns. Names alone work. Missing IDs are generated automatically.</p>
+      <p>
+        Match columns. For school ID barcodes, map the printed code value to ID. Missing IDs are
+        generated automatically.
+      </p>
       <div className="pair">
         {Object.entries(file.mapping).map(([k, v]) => (
           <Field
@@ -192,12 +195,19 @@ export function CameraTest({ close, auto = false }) {
   }, [])
   return (
     <div className="stack">
-      <p>Test with any QR code. Nothing is saved or sent.</p>
+      <p>Test with a QR code or school ID barcode. Nothing is saved or sent.</p>
       <CameraBox
         quick
         auto={auto}
         feedback={<div role="status">{msg}</div>}
-        onCode={() => show('QR detected · ' + new Date().toLocaleTimeString() + ' · No record saved')}
+        onCode={(value, source) =>
+          show(
+            (source === 'Barcode' ? 'Barcode detected · ' + value : 'QR detected') +
+              ' · ' +
+              new Date().toLocaleTimeString() +
+              ' · No record saved',
+          )
+        }
         notify={show}
       />
       {url && (
@@ -676,14 +686,19 @@ export function QuickBoard({
     if (modal) return
     if (!code.trim() || code.length > 512 || code.includes('\0'))
       return notify('Choose a QR code with a shorter identifier.', true)
-    const person =
-      doc.people.find((x) => x.qr === code) ||
-      (source === 'Manual' ? doc.people.find((x) => x.id === code) : null)
+    const badge = source === 'Barcode'
+    if (badge && code.length > 50) return notify('The barcode exceeds the 50-character ID limit.', true)
+    const person = badge
+      ? doc.people.find((x) => x.id === code)
+      : doc.people.find((x) => x.qr === code) ||
+        (source === 'Manual' ? doc.people.find((x) => x.id === code) : null)
     if (person) return record(person, source)
-    if (o.unknown === 'Anonymous') return record(participant({ qr: code }), source, true)
+    const identity = badge ? { id: code } : { qr: code }
+    if (o.unknown === 'Anonymous') return record(participant(identity), source, true)
     open({
-      type: o.unknown === 'Register' ? 'Register code' : 'Unknown QR code',
-      person: { qr: code },
+      type:
+        o.unknown === 'Register' ? 'Register code' : badge ? 'Unknown ID barcode' : 'Unknown QR code',
+      person: identity,
       at: Date.now(),
       source,
     })
@@ -979,9 +994,15 @@ export function QuickBoard({
           {modal.type === 'Delete tracker' && (
             <ConfirmRemoval title={doc.options.title} local remove={remove} cancel={close} />
           )}
-          {modal.type === 'Unknown QR code' && (
+          {['Unknown QR code', 'Unknown ID barcode'].includes(modal.type) && (
             <div className="stack">
-              <p>This code is not in your list. Save this scan with a name or an anonymous ID?</p>
+              <p>
+                {modal.source === 'Barcode'
+                  ? 'Student ID ' +
+                    current.id +
+                    ' is not in your list. Register it or record the ID without a name?'
+                  : 'This code is not in your list. Save this scan with a name or an anonymous ID?'}
+              </p>
               <button className="primary" onClick={() => open({ ...modal, type: 'Register code' })}>
                 Register with name
               </button>
