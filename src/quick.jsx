@@ -362,7 +362,13 @@ function Records({ doc, run, change }) {
               First {rows.at(-1).date} {rows.at(-1).time} · Last {rows[0].date} {rows[0].time} · Peak
               hour {peak[0]}:00
             </small>
-            <div className="chart">
+            <div
+              className="chart"
+              tabIndex={0}
+              role="region"
+              aria-label="Scans by date"
+              data-week={byDay.size <= 7 || undefined}
+            >
               {[...byDay]
                 .slice(0, 14)
                 .reverse()
