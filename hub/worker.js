@@ -1,7 +1,7 @@
 import { maintenance } from '../cloud/maintenance.js'
 import { DurableObject } from 'cloudflare:workers'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { run, schema } from '../cloud/engine.js'
+import { run, schema, changeGroups } from '../cloud/engine.js'
 import { tick, getValue, putValue } from '../cloud/operations.js'
 import { check, validate, normalized, id, digest, clock } from '../src/model.js'
 import { checkTheme, importDesign } from '../src/theme-engine.js'
@@ -255,7 +255,9 @@ export class Hub extends DurableObject {
             ),
             'Invalid group name.',
           )
-          p.groups = [...new Set(['Everyone', ...names])]
+          p.groups = [...new Set(['Everyone', ...p.groups, ...names])]
+          if (body.seed.defaultGroup && p.groups.includes(body.seed.defaultGroup))
+            p.defaultGroup = body.seed.defaultGroup
           check(
             new Set(p.groups.map((x) => x.toLowerCase())).size === p.groups.length,
             'Use distinct group names.',
@@ -422,6 +424,8 @@ export class Hub extends DurableObject {
               'manual',
               'correct',
               'addGroup',
+              'setDefaultGroup',
+              'bulkRoster',
               'renameGroup',
               'deleteGroup',
               'design',
@@ -497,75 +501,13 @@ export class Hub extends DurableObject {
           }
           if (['addGroup', 'renameGroup', 'deleteGroup'].includes(a)) {
             check(owner, 'Owner access required.')
-            const removing = a === 'deleteGroup',
-              editing = a !== 'addGroup',
-              old = b.previous
-            if (editing)
-              check(old !== 'Everyone' && p.groups.includes(old), 'Select an existing group first.')
-            const name = removing ? 'Everyone' : typeof b.name === 'string' ? b.name.trim() : ''
-            if (!removing)
-              check(
-                name &&
-                  name.length <= 80 &&
-                  !/[<>\x00-\x1f]/.test(name) &&
-                  !Object.hasOwn(Object.prototype, name) &&
-                  name.toLowerCase() !== 'everyone' &&
-                  !p.groups.some((v) => v !== old && v.toLowerCase() === name.toLowerCase()) &&
-                  !one('SELECT 1 FROM sessions WHERE g=? AND g<>? LIMIT 1', name, editing ? old : ''),
-                'Choose a new group name. Previous sessions reserve their historical group names.',
-              )
-            const next = {
-              ...p,
-              groups: !editing
-                ? [...p.groups, name]
-                : removing
-                  ? [...new Set(['Everyone', ...p.groups.filter((g) => g !== old)])]
-                  : p.groups.map((g) => (g === old ? name : g)),
-            }
-            if (editing) {
-              next.units = { ...p.units }
-              if (!removing && Object.hasOwn(next.units, old)) next.units[name] = next.units[old]
-              delete next.units[old]
-              next.schedules = (p.schedules || [])
-                .filter((x) => !removing || x.g !== old)
-                .map((x) => (x.g === old ? { ...x, g: name } : x))
-              for (const table of ['staff', 'invites']) {
-                for (const row of q('SELECT rowid AS rid,groupset FROM ' + table)) {
-                  const list = JSON.parse(row.groupset)
-                  if (!list.includes(old)) continue
-                  const updated = list
-                    .filter((g) => !removing || g !== old)
-                    .map((g) => (g === old ? name : g))
-                  if (!updated.length && table === 'invites')
-                    q('DELETE FROM invites WHERE rowid=?', row.rid)
-                  else
-                    q(
-                      'UPDATE ' + table + ' SET groupset=? WHERE rowid=?',
-                      JSON.stringify(updated),
-                      row.rid,
-                    )
-                }
-              }
-              if (removing) {
-                q('UPDATE sessions SET closed=1 WHERE g=? AND closed=0', old)
-                q(
-                  'UPDATE enrollments SET g=? WHERE g=? AND year=?',
-                  name,
-                  old,
-                  this.get('year') ?? p.year,
-                )
-                if (p.shared)
-                  q(
-                    "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT s.id,t.id,t.name,'Pending' FROM sessions s JOIN students t ON t.g=? AND t.active=1 WHERE s.g=? AND s.closed=0 AND s.name='Daily check-in'",
-                    old,
-                    name,
-                  )
-              } else {
-                q('UPDATE sessions SET g=? WHERE g=?', name, old)
-                q('UPDATE enrollments SET g=? WHERE g=?', name, old)
-              }
-              q('UPDATE students SET g=? WHERE g=?', name, old)
-            }
+            const { next, removing, editing, old, name } = changeGroups(
+              q,
+              p,
+              b,
+              this.get('year') ?? p.year,
+            )
+            if (editing && this.get('defaultGroup') === old) this.set('defaultGroup', name)
             validate(next)
             check(
               new TextEncoder().encode(JSON.stringify(next)).length <= 1600000,
