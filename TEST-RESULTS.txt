@@ -1,3 +1,8 @@
+AttendForge 2.2.4 • Low-resolution Code 39 recovery
+The previous release failed to decode the supplied card image. The new fallback uses sharpened grayscale rows, edge-weighted thresholding and interpolated edges. Three separate rows must match before accepting a recovery. The original decoder still handles clear frames first.
+Verified the original photo offline through image selection and roster matching in Chromium, Firefox and WebKit. Chromium simulated live video passed locally and on a shared tracker with a conflicting QR value, single pending mark and reconnect. All 36 scale and angle samples matched. Physical camera testing remains outstanding. No personal test image or decoded student number is included in the distribution.
+93 unit tests passed. Seven barcode formats and CSV, QR camera, installed app persistence, simulated 2.2.3 upgrade, and guide checks passed. Existing deployments need to be updated.
+
 AttendForge 2.2.3 • Web interface review
 
 The initial automated source scan covered tracked and untracked text files. An additional pass included generated text in release and operator, totaling 257,687 lines across 217 files before updating this report. Counts include repeated source embedded in exports. The 82 files in src accounted for 27,360 lines. The scan used pattern checks for clipping, focus, sizing, form controls, feedback, event handling, motion and unfinished work. Git internals, installed dependencies and binary artifacts were excluded. This was automated full-line coverage plus targeted manual code and screenshot review.
