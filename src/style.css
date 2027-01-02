@@ -2745,3 +2745,22 @@ dialog:has(.searchPanel) {
     border-color: var(--line);
   }
 }
+.memberChoices {
+  max-height: min(34dvh, 360px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.memberChoices .toggle {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 4px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.memberChoices small {
+  display: block;
+}
+.groupTools[open] {
+  flex-basis: 100%;
+  width: 100%;
+}
