@@ -98,7 +98,7 @@ export function verifyPolicy(c) {
   for (const field of c.fields)
     ensure(
       ['Text', 'Number', 'Date', 'Email'].includes(field.type) && typeof field.required === 'boolean',
-      'Check student field type.',
+      'Check member field type.',
     )
   for (const s of c.statuses) ensure(num(s.credit), 'Credit must be a whole percentage.')
   ensure(
@@ -169,7 +169,7 @@ export function details(fields, input = {}) {
           (f.type === 'Date' && !dateOk(v)) ||
           (f.type === 'Number' && !Number.isFinite(Number(v)))))
     )
-      throw Error('Check student field ' + f.name)
+      throw Error('Check member field ' + f.name)
     output[f.name] = v
   }
   return output
