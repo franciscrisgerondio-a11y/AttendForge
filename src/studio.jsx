@@ -692,12 +692,12 @@ export function Studio({
           </div>
         )}
         <Jump notify={notify} reveal={selectTab} />
-        {tab === 'Easy' && <Layers p={p} patch={patch} />}
         {tab === 'Easy' && (
           <Easy
             {...{ p, patch, record, director, choices, selectTab, Mini, browse, selected, onSelect }}
           />
         )}
+        {tab === 'Easy' && choices.includes('Overview') && <Layers p={p} patch={patch} />}
         <section {...group('Themes')}>
           <div className="styleNow">
             <div className="miniButton">
