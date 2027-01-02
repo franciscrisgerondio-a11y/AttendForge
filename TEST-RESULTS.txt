@@ -1,3 +1,24 @@
+AttendForge 2.2.3 • Web interface review
+
+The initial automated source scan covered tracked and untracked text files. An additional pass included generated text in release and operator, totaling 257,687 lines across 217 files before updating this report. Counts include repeated source embedded in exports. The 82 files in src accounted for 27,360 lines. The scan used pattern checks for clipping, focus, sizing, form controls, feedback, event handling, motion and unfinished work. Git internals, installed dependencies and binary artifacts were excluded. This was automated full-line coverage plus targeted manual code and screenshot review.
+
+Changes
+- Placed filters behind a date-range control on small screens. Added clear and invalid-date recovery. Moved CSV and Excel actions above optional reporting tools.
+- Restored missing bar fills in default charts, including local reports. Improved contrast in dark charts and scan confirmations.
+- Restored mobile sign-out and preview exit. Added keyboard controls to tracker search and direct links from notifications. Prevented update notices from taking on navigation styles.
+- Repaired oversized checkboxes, expanded forms, student selection rows, and QR logo controls. Adjusted toolbar and tour spacing.
+- Added search terms and keyboard navigation in Design Studio. Removed irrelevant layer controls for local trackers and moved optional dashboard ordering below the main templates.
+- Added a workspace filter reset and corrected offline help.
+
+Checks during development
+- 34 designs, two modes, 14 views, three viewport classes. 2,856 layout checks per engine in Chromium, Firefox and WebKit. The separate local board sweep ran 816 per engine. Setup and workspace sweeps ran 60 and 104 per engine respectively.
+- Automated accessibility samples across ten dashboard layouts in both modes, nine tracker screens, expanded forms and six setup steps. Keyboard focus, reduced motion, PDF rendering and simulated Pixel 7 and iPhone 13 touch flows passed after the touch test was updated to open the mobile drawer and identify the persistent scan status.
+- Component suite passed all 24 cases in each browser when invoked with ENGINE and no test-name argument. Design Studio search and customization flows passed in all three engines.
+- Expanded screen checks passed in both modes at 320, 360, 768 and 1280 pixels in each engine. Covered drawer access, date reset, search keyboard navigation, clipped content, checkbox width and invisible chart bars.
+- Simulated cloud upgrade from 2.2.2 retained URL alias, staff assignment, QR credential and attendance record. No production account or physical device was used.
+
+To reproduce, run npm ci, npm run build:hub, npm test and node tests/browser.mjs with Playwright browsers installed. The last step creates smoke.zip. For each browser (chromium, firefox, webkit) run node tests/pages.mjs BROWSER, node tests/quick-layout.mjs BROWSER and EXPANDED_UI=1 node tests/pwa.mjs --skins BROWSER in a POSIX shell. For touch, keyboard and accessibility checks run EXTENDED_UI=1 node tests/pwa.mjs. Layout counts cover selected states and sizes. Accessibility samples and emulation cannot establish that every possible combination is free of defects.
+
 AttendForge 2.2.2 • Camera barcode update
 91 unit tests passed. Seven barcode formats in four orientations. Offline barcode and CSV checks passed in Chromium, Firefox and WebKit with browser-native barcode detection disabled.
 Chromium simulated camera tests passed for QR and ID barcodes, held-card suppression, camera controls, previews, shared offline attendance and reconnect with a conflicting QR value. A contrast check initially sampled a transition. The repeat and the check after transitions settled passed.
