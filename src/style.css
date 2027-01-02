@@ -2509,3 +2509,239 @@ dialog.afDrawer[open] {
     width: 29px;
   }
 }
+
+/* Keep selection controls beside their labels in every form and studio panel. */
+input[type='checkbox'] {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  vertical-align: middle;
+}
+:is(.track, .editor11, .builder, .studio) label:has(> input[type='checkbox']):not(.field) {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+:is(.track, .hubPage, .entry) form:not(.stack, .row),
+.track details > form.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+:is(.track, .hubPage, .entry) form:not(.stack) > :is(input, select) {
+  min-width: 0;
+  flex: 1 1 165px;
+}
+.track main details:not(.card, .toolInbox) > :not(summary, .stack, dialog) {
+  margin-inline: 12px;
+  margin-bottom: 12px;
+  max-width: calc(100% - 24px);
+}
+.track details > .stack > .row:has(input[type='checkbox']) {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.track details > summary:focus-visible {
+  outline-offset: -4px;
+}
+.track .trackerTools {
+  gap: 8px;
+}
+.track .trackerTools > :is(.toolTour, .toolSearch, select),
+.track .toolInbox > summary {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.track .toolInbox > summary::-webkit-details-marker {
+  display: none;
+}
+.track .toolInbox > summary b {
+  border-radius: 30px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.track .toolInbox {
+  background: var(--paper);
+  border-radius: var(--btn);
+}
+.track .toolInbox[open],
+.track .tourPanel {
+  flex: 1 0 100%;
+  max-width: 100%;
+  order: 5;
+  border-radius: var(--curve);
+}
+.track .toolInbox[open] summary:after {
+  content: '×';
+  font-size: 20px;
+}
+.track .toolInbox[open] .stack {
+  max-height: min(340px, 45dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.track .toolInbox p {
+  margin: 0;
+}
+.searchPanel {
+  gap: 7px;
+}
+.searchPanel > button {
+  text-align: left;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.searchPanel > button:focus-visible {
+  outline-offset: -3px;
+}
+.searchPanel > button > small {
+  color: inherit;
+}
+.searchPanel > input {
+  margin-bottom: 6px;
+}
+dialog:has(.searchPanel) {
+  scroll-padding-top: 90px;
+}
+.filterSwitch {
+  display: none;
+}
+@media screen {
+  @container (max-width:760px) {
+    .track .trackerTools > :is(.toolTour, .toolSearch) span,
+    .track .toolInbox:not([open]) summary span {
+      display: none;
+    }
+    .track .trackerTools > :is(.toolTour, .toolSearch),
+    .track .toolInbox > summary {
+      padding: 7px;
+    }
+    .track .trackerTools {
+      gap: 6px;
+    }
+    .track .trackerTools > select {
+      margin-right: auto;
+      max-width: 42%;
+    }
+    .track .tourPanel .row button {
+      flex: 1 1 auto;
+    }
+  }
+  @container (max-width:560px) {
+    .track .filterSwitch {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      gap: 6px;
+    }
+    .track .filterSwitch span:first-child:after {
+      content: ' ▾';
+    }
+    .track .filterSwitch[aria-expanded='true'] span:first-child:after {
+      content: ' ▴';
+    }
+    .track .filterSwitch span:last-child {
+      font-weight: 450;
+      font-variant-numeric: tabular-nums;
+    }
+    .track .filterSwitch[aria-expanded='true'] {
+      margin-bottom: 12px;
+    }
+    .track main .filterArea .filterSwitch[aria-expanded='false'] + .filters {
+      display: none;
+    }
+  }
+}
+.track main details > label:not(.stack, .field, .toggle) {
+  display: block;
+}
+.track .toolInbox:not([open]) > summary {
+  line-height: 1.35;
+  min-height: 42px;
+}
+.track .toolInbox:not([open]) {
+  line-height: 0;
+}
+.track .toolInbox:not([open]) > summary {
+  vertical-align: middle;
+}
+.track main .reportActions {
+  align-items: center;
+}
+@media (max-width: 520px) {
+  .track .reportActions > button {
+    flex: 1 1 110px;
+  }
+}
+.chart[data-week] {
+  gap: clamp(2px, 0.45vw, 8px);
+}
+.chart[data-week] > div {
+  min-width: min-content;
+}
+.chart[data-week] > div > b {
+  min-width: 0;
+}
+.chart[data-week] > div small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chart:focus-visible {
+  outline-offset: -3px;
+}
+@media screen {
+  .track.Dark .afReceipt > div {
+    background: var(--paper) !important;
+    color: var(--ink) !important;
+    --tone: color-mix(in srgb, var(--accent), white 45%);
+  }
+  .track.Dark .afReceipt[data-error] > div {
+    --tone: #ffaba3;
+  }
+  .track.Dark:not([data-skin]) .chart {
+    --af-bars: color-mix(in srgb, var(--accent), white 38%);
+  }
+  .track.Dark:not([data-skin]) .chart b {
+    background: var(--af-bars);
+  }
+  .track .afReceipt > div {
+    max-height: calc(100dvh - 36px);
+    overflow-wrap: anywhere;
+  }
+  .track .afReceipt strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 100%;
+  }
+  .track .toolInbox:not([open]) > summary {
+    line-height: 1.35;
+  }
+  .track .trackerTools > select {
+    border-color: var(--line);
+  }
+}
