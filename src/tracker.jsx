@@ -313,13 +313,19 @@ function Analytics({ rows, p, role }) {
         <div className="card stack">
           <h3>Attendance trend</h3>
           {sorted.length ? (
-            <div className="chart" role="region" aria-label="Attendance trend by date" tabIndex={0}>
+            <div
+              className="chart"
+              data-week={sorted.length <= 7 || undefined}
+              role="region"
+              aria-label="Attendance trend by date"
+              tabIndex={0}
+            >
               {sorted.map(([k, rs]) => {
                 let s = summary(rs, p.excused)
                 return (
                   <div key={k}>
-                    <small>{s.rate ?? '—'}%</small>
-                    <b style={{ height: (s.rate || 1) + 'px' }} />
+                    <small>{s.rate == null ? '—' : s.rate + '%'}</small>
+                    <b style={{ height: (s.rate ?? 0) + 'px' }} />
                     <small>{k.slice(5)}</small>
                   </div>
                 )
@@ -419,11 +425,18 @@ export function Tracker({
   const visual = useAppearance(p, page, brandStyle(p), !!state?.role && !local)
   const lock = useRef(false),
     today = clock(p.zone).date,
-    [from, H] = useState(new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)),
+    weekStart = new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10),
+    [from, H] = useState(weekStart),
     [to, T] = useState(today)
   const can = (k) => state?.role?.perm.includes(k)
   const main = useRef(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const invalidDates = !from || !to || from > to
+  const filterId = React.useId()
   const change = (page) => {
+    setFiltersOpen(false)
+    const inbox = main.current?.querySelector('.toolInbox')
+    if (inbox) inbox.open = false
     const pane = main.current?.closest('.viewportinner')
     if (pane) pane.scrollTop = 0
     else window.scrollTo(0, 0)
@@ -437,6 +450,22 @@ export function Tracker({
     Z('')
     O(false)
     D(null)
+  }
+  const jump = (page, data) => {
+    change(page)
+    if (data?.section) {
+      requestAnimationFrame(() => {
+        const match = [...(main.current?.querySelectorAll('details>summary') || [])].find((x) =>
+          x.textContent.trim().startsWith(data.section),
+        )
+        if (match) {
+          for (let d = match.parentElement; d; d = d.parentElement?.closest('details')) d.open = true
+          match.focus()
+          match.scrollIntoView({ block: 'center' })
+        }
+      })
+      return
+    }
   }
   const reload = () => R((x) => x + 1),
     fields = (o) => F((x) => ({ ...x, ...o })),
@@ -618,7 +647,7 @@ export function Tracker({
   useEffect(() => {
     let alive = true
     if (!state?.role || !can('records')) A([])
-    if ((page === 'Overview' || page === 'Reports') && from && to && can('records'))
+    if ((page === 'Overview' || page === 'Reports') && from && to && from <= to && can('records'))
       allRows(api, { action: 'report', from, to })
         .then((r) => {
           if (alive) A(r)
@@ -739,14 +768,14 @@ export function Tracker({
           ).flat()
         : students
   const filtered = roster.filter((x) =>
-    (x.name + ' ' + x.id + ' ' + x.g).toLowerCase().includes(q.toLowerCase()),
+    (x.name + ' ' + x.id + ' ' + x.g).toLowerCase().includes(q.trim().toLowerCase()),
   )
   const narrow = (items) =>
     items.filter(
       (x) =>
         (!filter || x.g === filter) &&
         (page !== 'Reports' || ['year', 'session', 'status'].every((k) => !op[k] || x[k] === op[k])) &&
-        (x.student + ' ' + x.name + ' ' + x.session).toLowerCase().includes(q.toLowerCase()),
+        (x.student + ' ' + x.name + ' ' + x.session).toLowerCase().includes(q.trim().toLowerCase()),
     )
   const report = scenario === 'No analytics' ? [] : narrow(rows)
   const f = (key, label, options, type = 'text') => (
@@ -1253,6 +1282,91 @@ export function Tracker({
     ),
     Reports: () => (
       <div className="card stack">
+        <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
+        <div className="row wrap reportActions">
+          {can('csv') && (
+            <>
+              <button
+                className="primary"
+                onClick={() =>
+                  task(async () => {
+                    const d = narrow(await allRows(api, { action: 'report', from, to, export: true }))
+                    check(d.length, 'No rows in range')
+                    await toFile(
+                      d.map((row) => Object.fromEntries(visibleCols.map((k) => [columns[k], row[k]]))),
+                    )
+                  })
+                }
+              >
+                <Download /> {tr('Export CSV')}
+              </button>
+              <button
+                onClick={() =>
+                  task(async () => {
+                    const data = narrow(await allRows(api, { action: 'report', from, to, export: true }))
+                    check(data.length, 'No rows in range')
+                    await save(
+                      'Attendance.xlsx',
+                      await workbook([
+                        visibleCols.map((k) => columns[k]),
+                        ...data.map((x) => visibleCols.map((k) => x[k])),
+                      ]),
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    )
+                  })
+                }
+              >
+                Export Excel
+              </button>
+              {['student', ...(showGroup ? ['g'] : []), 'session'].map((key) => (
+                <button
+                  key={key}
+                  onClick={() =>
+                    task(async () => {
+                      const rows = narrow(
+                        await allRows(api, { action: 'report', from, to, export: true }),
+                      )
+                      check(rows.length, 'No records in range')
+                      await toFile(
+                        Object.entries(Object.groupBy(rows, (r) => r[key])).map(([k, list]) => {
+                          const s = summary(list, p.excused)
+                          return {
+                            [columns[key]]: k,
+                            ...(key === 'student' ? { Name: list[0].name } : {}),
+                            Sessions: list.length,
+                            Eligible: s.total,
+                            Present: s.present,
+                            Late: s.late,
+                            Absent: s.absent,
+                            Excused: s.exc,
+                            'Half days': list.filter((x) => x.status === 'Half day').length,
+                            'Early exits': list.filter((x) => x.status === 'Early departure').length,
+                            'Rate %': s.rate ?? '',
+                            Minutes: list.reduce((a, x) => a + (x.minutes || 0), 0),
+                          }
+                        }),
+                      )
+                    })
+                  }
+                >
+                  {key === 'student' ? 'Student' : columns[key]} totals CSV
+                </button>
+              ))}
+              <button
+                onClick={() =>
+                  task(async () => {
+                    await api({ action: 'report', from, to, export: true })
+                    if (window.AttendForgeFiles) window.AttendForgeFiles.print()
+                    else window.print()
+                  })
+                }
+              >
+                <Printer /> Print / PDF
+              </button>
+            </>
+          )}
+          <small>{report.length} records</small>
+        </div>
         {owner && (
           <details className="noprint">
             <summary>Import attendance history</summary>
@@ -1346,90 +1460,6 @@ export function Tracker({
             }}
           />
         )}
-        <ReportOptions showGroup={showGroup} options={op} set={setOp} rows={rows} />
-        <div className="row wrap">
-          {can('csv') && (
-            <>
-              <button
-                onClick={() =>
-                  task(async () => {
-                    const d = narrow(await allRows(api, { action: 'report', from, to, export: true }))
-                    check(d.length, 'No rows in range')
-                    await toFile(
-                      d.map((row) => Object.fromEntries(visibleCols.map((k) => [columns[k], row[k]]))),
-                    )
-                  })
-                }
-              >
-                <Download /> {tr('Export CSV')}
-              </button>
-              <button
-                onClick={() =>
-                  task(async () => {
-                    const data = narrow(await allRows(api, { action: 'report', from, to, export: true }))
-                    check(data.length, 'No rows in range')
-                    await save(
-                      'Attendance.xlsx',
-                      await workbook([
-                        visibleCols.map((k) => columns[k]),
-                        ...data.map((x) => visibleCols.map((k) => x[k])),
-                      ]),
-                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                    )
-                  })
-                }
-              >
-                Export Excel
-              </button>
-              {['student', ...(showGroup ? ['g'] : []), 'session'].map((key) => (
-                <button
-                  key={key}
-                  onClick={() =>
-                    task(async () => {
-                      const rows = narrow(
-                        await allRows(api, { action: 'report', from, to, export: true }),
-                      )
-                      check(rows.length, 'No records in range')
-                      await toFile(
-                        Object.entries(Object.groupBy(rows, (r) => r[key])).map(([k, list]) => {
-                          const s = summary(list, p.excused)
-                          return {
-                            [columns[key]]: k,
-                            ...(key === 'student' ? { Name: list[0].name } : {}),
-                            Sessions: list.length,
-                            Eligible: s.total,
-                            Present: s.present,
-                            Late: s.late,
-                            Absent: s.absent,
-                            Excused: s.exc,
-                            'Half days': list.filter((x) => x.status === 'Half day').length,
-                            'Early exits': list.filter((x) => x.status === 'Early departure').length,
-                            'Rate %': s.rate ?? '',
-                            Minutes: list.reduce((a, x) => a + (x.minutes || 0), 0),
-                          }
-                        }),
-                      )
-                    })
-                  }
-                >
-                  {key === 'student' ? 'Student' : columns[key]} totals CSV
-                </button>
-              ))}
-              <button
-                onClick={() =>
-                  task(async () => {
-                    await api({ action: 'report', from, to, export: true })
-                    if (window.AttendForgeFiles) window.AttendForgeFiles.print()
-                    else window.print()
-                  })
-                }
-              >
-                <Printer /> Print / PDF
-              </button>
-            </>
-          )}
-          <small>{report.length} records</small>
-        </div>
         <Table
           headers={[...visibleCols.map((k) => columns[k]), '']}
           rows={report.map((x) => [
@@ -1924,6 +1954,10 @@ export function Tracker({
                 </button>
               )
             })}
+            <button onClick={logout}>
+              <LogOut />
+              {preview ? 'Exit preview' : 'Sign out'}
+            </button>
           </Drawer>
           <Mode mode={mode} toggle={toggleMode} />
           <div>
@@ -1946,7 +1980,7 @@ export function Tracker({
             <RotateCw />
           </button>
         </div>
-        <div className="row wrap noprint">
+        <div className="row wrap noprint trackerTools">
           {language}
           <Guide key={state.uid + role.id} nav={nav} identity={p.id + state.uid + role.id} go={change} />
           <Finder
@@ -1959,20 +1993,7 @@ export function Tracker({
             students={students}
             sessions={sessions}
             go={(page, data) => {
-              change(page)
-              if (data?.section) {
-                requestAnimationFrame(() => {
-                  const match = [...(main.current?.querySelectorAll('details>summary') || [])].find(
-                    (x) => x.textContent.trim().startsWith(data.section),
-                  )
-                  if (match) {
-                    match.parentElement.open = true
-                    match.focus()
-                    match.scrollIntoView({ block: 'center' })
-                  }
-                })
-                return
-              }
+              jump(page, data)
               if (page === 'Students' && data) Q(data)
               if (page === 'Reports' && data) {
                 setOp((v) => ({ ...v, session: '', status: '', year: '' }))
@@ -1983,7 +2004,7 @@ export function Tracker({
               if (page === 'Scanner' && data) I(data.id)
             }}
           />
-          <Inbox state={state} connection={connection} message={msg} tr={tr} go={change} />
+          <Inbox state={state} connection={connection} message={msg} tr={tr} go={jump} />
         </div>
         <RefreshNotice
           blocked={busy || page === 'Scanner' || !!connection?.count || !!connection?.offline || !!modal}
@@ -2009,24 +2030,64 @@ export function Tracker({
           </div>
         )}
         {['Overview', 'Reports'].includes(page) && (
-          <div className="row wrap filters">
-            <Field label="From" type="date" value={from} onChange={H} />
-            <Field label="To" type="date" value={to} onChange={T} />
-            {grouped && (
-              <Field
-                label="Group"
-                value={filter}
-                onChange={Z}
-                options={[{ label: 'All groups', value: '' }, ...gopt]}
-              />
+          <div className="filterArea noprint">
+            <button
+              className="filterSwitch"
+              aria-controls={filterId}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              <span>{tr(filtersOpen ? 'Hide filters' : 'Filters')}</span>
+              <span>
+                {from || 'From?'} – {to || 'To?'}
+                {filter || q || (page === 'Reports' && (op.session || op.year || op.status))
+                  ? ' · ' + tr('Filtered')
+                  : ''}
+              </span>
+            </button>
+            <div id={filterId} className="row wrap filters">
+              <Field label="From" type="date" value={from} onChange={H} />
+              <Field label="To" type="date" value={to} onChange={T} />
+              {grouped && (
+                <Field
+                  label="Group"
+                  value={filter}
+                  onChange={Z}
+                  options={[{ label: 'All groups', value: '' }, ...gopt]}
+                />
+              )}
+              <label className="field rosterSearch">
+                <span>Search</span>
+                {search}
+              </label>
+              {(q ||
+                filter ||
+                from !== weekStart ||
+                to !== today ||
+                (page === 'Reports' && (op.session || op.year || op.status))) && (
+                <button
+                  onClick={() => {
+                    Q('')
+                    Z('')
+                    H(weekStart)
+                    T(today)
+                    if (page === 'Reports') setOp((v) => ({ ...v, session: '', status: '', year: '' }))
+                  }}
+                >
+                  {tr('Clear filters')}
+                </button>
+              )}
+            </div>
+            {invalidDates && (
+              <p role="alert" className="note warn">
+                {!from || !to
+                  ? 'Choose both dates or clear filters.'
+                  : 'Choose an end date on or after the start date.'}
+              </p>
             )}
-            <label className="field rosterSearch">
-              <span>Search</span>
-              {search}
-            </label>
           </div>
         )}
-        {content[page]?.()}
+        {(!invalidDates || !['Overview', 'Reports'].includes(page)) && content[page]?.()}
       </main>
       {modal && (
         <Modal
