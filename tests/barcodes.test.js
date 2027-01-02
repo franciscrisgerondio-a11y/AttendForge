@@ -39,3 +39,43 @@ test('ignore empty frames and single-row noise', () => {
   assert.equal(readBadge(img), undefined)
   assert.equal(readBadge(image('', false, false)), undefined)
 })
+
+// Simulate optical blur on a low-resolution badge without storing real card data.
+function softBadge(scale, reverse, rotated) {
+  const pattern = examples.find(([kind]) => kind === 'code39')[2]
+  const n = Math.ceil((pattern.length + 26) * scale),
+    width = rotated ? 96 : n,
+    height = rotated ? n : 96
+  const data = new Uint8ClampedArray(width * height * 4).fill(255)
+  for (let i = 0; i < n; i++) {
+    const x = (reverse ? n - 1 - i : i) / scale - 13
+    let gray = 0,
+      weights = 0
+    for (let j = -18; j <= 18; j++) {
+      const w = Math.exp(-((j / 7) ** 2) / 2)
+      gray += w * (pattern[Math.floor(x + j / 10)] === '1' ? 35 : 218)
+      weights += w
+    }
+    for (let row = 24; row < 72; row++) {
+      const at = (rotated ? i * width + row : row * width + i) * 4
+      data.fill(gray / weights, at, at + 3)
+    }
+  }
+  return { width, height, data }
+}
+test('blurred Code 39 at fractional module widths, rotations and light margins', () => {
+  for (const scale of [1.45, 2, 3, 4]) {
+    for (const reverse of [true, false])
+      for (const rotated of [true, false])
+        assert.equal(readBadge(softBadge(scale, reverse, rotated)), 'AB-00123', String(scale))
+  }
+})
+test('a cropped badge or two isolated soft scan lines do not identify a person', () => {
+  const badge = softBadge(1.45, false, false)
+  for (let i = 0; i < badge.height; i++)
+    if (i !== 48 && i !== 49) badge.data.fill(255, i * badge.width * 4, (i + 1) * badge.width * 4)
+  assert.equal(readBadge(badge), undefined)
+  const cut = softBadge(2, false, false)
+  for (let i = 0; i < cut.height; i++) cut.data.fill(255, i * cut.width * 4, (i * cut.width + 60) * 4)
+  assert.equal(readBadge(cut), undefined)
+})
