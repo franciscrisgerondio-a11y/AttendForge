@@ -1,10 +1,10 @@
 import { defaults, verifyPolicy, validateHierarchy } from './policy.js'
 export const rights = {
   Students: {
-    attributes: 'Read custom student fields',
-    roster: 'View student directory',
+    attributes: 'Read custom member fields',
+    roster: 'View member directory',
     edit: 'Add, edit and import',
-    archive: 'Archive or restore students',
+    archive: 'Archive or restore members',
     qr: 'Print and replace QR cards',
   },
   Attendance: {
@@ -241,7 +241,13 @@ export function normalized(p) {
           lateHalf: 0,
         }
       : {}),
-    ...(p.shared ? { groups: ['Everyone'], autoClose: true, closeDelay: 0 } : {}),
+    ...(p.shared
+      ? {
+          groups: ['Everyone', ...p.groups.map((g) => g.trim()).filter((g) => g && g !== 'Everyone')],
+          autoClose: true,
+          closeDelay: 0,
+        }
+      : {}),
   }
 }
 export function validate(p) {
