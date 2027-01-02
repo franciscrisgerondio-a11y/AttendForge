@@ -99,7 +99,10 @@ try {
     (process.argv.includes('--responsive')
       ? process.argv[process.argv.indexOf('--responsive') + 1] || 'chromium'
       : null)
-  if (designEngine) {
+  if (process.env.EXPANDED_UI) {
+    const { expandedUI } = await import('./expanded-ui.mjs')
+    await expandedUI(origin, browser, designEngine || 'chromium')
+  } else if (designEngine) {
     const { skins } = await import('./skins.mjs')
     await skins(origin, browser, designEngine, config)
   } else if (matrixEngine) {
