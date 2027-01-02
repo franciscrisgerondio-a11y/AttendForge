@@ -72,7 +72,7 @@ export function parseRoster(source) {
   mapping.qr = ''
   return { data, headers, mapping }
 }
-export function planImport(file, people, duplicates = 'Skip') {
+export function planImport(file, people, duplicates = 'Skip', defaultGroup = '') {
   const { data, headers, mapping } = file
   const lookup = new Map(people.map((p) => [p.id, p])),
     tokens = new Set(people.map((p) => p.qr)),
@@ -103,7 +103,7 @@ export function planImport(file, people, duplicates = 'Skip') {
       const row = participant({
         id: val('id'),
         name: val('name') || old?.name,
-        group: val('group') || old?.group,
+        group: val('group') || (old ? old.group : defaultGroup),
         email: val('email') || old?.email,
         qr: val('qr') || old?.qr,
         extra: extra.length ? extra : old?.extra,
@@ -224,6 +224,7 @@ export function validateLog(doc) {
         doc.groups.every((g) => typeof g === 'string' && g.trim() && g.length <= 80)),
     'Invalid group names.',
   )
+  check(doc.defaultGroup === undefined || text(doc.defaultGroup, 80), 'Invalid default group.')
   const opts = doc.options
   check(
     opts &&
