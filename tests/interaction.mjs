@@ -30,29 +30,35 @@ export async function mobile(origin, chrome) {
       page.setDefaultTimeout(10000)
       await page.goto(origin + '/lab')
       await page.getByText('Attendance trend').waitFor()
+      const navigate = async (name) => {
+        if (await button(page, 'Menu').isVisible()) await button(page, 'Menu').tap()
+        await button(page, name).tap()
+      }
       for (const view of ['Students', 'Scanner', 'Reports', 'Settings']) {
-        await button(page, view).tap()
+        await navigate(view)
         await page.getByRole('heading', { name: view, exact: true }).first().waitFor()
         assert.ok(
           await page.evaluate(() => document.body.scrollWidth <= innerWidth),
           device + ' ' + view,
         )
       }
-      await button(page, 'Students').tap()
+      await navigate('Students')
       await page.locator('tr').filter({ hasText: 'S-120' }).getByRole('button', { name: 'QR' }).tap()
       const png = await page.locator('.cards .idbody>img').getAttribute('src')
       await button(page, 'Close').tap()
-      await button(page, 'Scanner').tap()
+      await navigate('Scanner')
+      await page.locator('.track input[type=file]').setInputFiles({
+        name: 'printed.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(png.split(',')[1], 'base64'),
+      })
       await page
-        .locator('.track input[type=file]')
-        .setInputFiles({
-          name: 'printed.png',
-          mimeType: 'image/png',
-          buffer: Buffer.from(png.split(',')[1], 'base64'),
-        })
-      await page.getByText(/Sarah Choi ·/).waitFor()
+        .locator('[role=status]')
+        .filter({ hasText: /Sarah Choi ·/ })
+        .waitFor()
       await page.setViewportSize({ width: 812, height: 375 })
-      await button(page, 'Reports').tap()
+      await navigate('Reports')
+      if (await page.locator('.filterSwitch').isVisible()) await page.locator('.filterSwitch').tap()
       await page.getByLabel('Search', { exact: true }).fill('Sarah Choi')
       await page.locator('tr').filter({ hasText: 'Sarah Choi' }).first().waitFor()
       assert.equal(await page.locator('tr').filter({ hasText: 'Sarah Choi' }).count(), 7)
