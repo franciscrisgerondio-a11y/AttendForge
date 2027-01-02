@@ -75,13 +75,13 @@
     ) !important;
   }
   .chart > div:nth-child(4n + 2) > b {
-    background: var(--pick-data-2, var(--af-bars)) !important;
+    background: var(--pick-data-2, var(--af-bars, var(--accent))) !important;
   }
   .chart > div:nth-child(4n + 3) > b {
-    background: var(--pick-data-3, var(--af-bars)) !important;
+    background: var(--pick-data-3, var(--af-bars, var(--accent))) !important;
   }
   .chart > div:nth-child(4n) > b {
-    background: var(--pick-data-4, var(--af-bars)) !important;
+    background: var(--pick-data-4, var(--af-bars, var(--accent))) !important;
   }
   [data-picks~='card'] .card :is(h1, h2, h3) {
     color: var(--pick-card-title) !important;
