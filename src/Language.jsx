@@ -4,8 +4,8 @@ const filipino = {
   Filters: 'Mga filter',
   Filtered: 'May filter',
   'Hide filters': 'Itago ang mga filter',
-  'Scan a QR code or center the entire ID barcode, including both ends.':
-    'I-scan ang QR code o igitna ang buong barcode ng ID, kasama ang magkabilang dulo.',
+  'For ID barcodes, hold the card steady and fill the camera width. Keep both ends visible.':
+    'Para sa barcode, ilapit at hawakan nang steady ang ID. Dapat kita ang magkabilang dulo.',
   'QR or barcode image': 'Larawan ng QR o barcode',
   'Show a QR code or ID barcode': 'Ipakita ang QR code o barcode ng ID',
   Guide: 'Gabay',
