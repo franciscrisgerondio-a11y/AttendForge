@@ -60,6 +60,8 @@ const perms = {
   correct: 'correct',
   scan: 'scan',
   addGroup: 'owner',
+  setDefaultGroup: 'owner',
+  bulkRoster: 'edit',
   renameGroup: 'owner',
   deleteGroup: 'owner',
   design: 'owner',
@@ -110,7 +112,7 @@ export function projectChange(s, p, b, at) {
       daily(row.g)
     }
   } else if (['edit', 'archive', 'rotate'].includes(a)) {
-    check(student, 'Student is no longer available.')
+    check(student, 'Member is no longer available.')
     if (a === 'edit') {
       group(b.g)
       check(b.name?.trim(), 'Enter a name.')
@@ -130,7 +132,7 @@ export function projectChange(s, p, b, at) {
     if (s.students)
       check(
         students.some((x) => x.g === b.g && x.active),
-        'Add active students to this group first.',
+        'Add active members to this group first.',
       )
     sessions.unshift({
       id: b.change.key,
@@ -152,7 +154,7 @@ export function projectChange(s, p, b, at) {
       if (a === 'manual' && s.students)
         check(
           s.students.some((x) => x.active && x.g === session.g && x.id === b.value),
-          'Unknown or inactive student ID for this session.',
+          'Unknown or inactive member ID for this session.',
         )
       if (a === 'scan' && can('qr') && s.students)
         check(
@@ -160,6 +162,25 @@ export function projectChange(s, p, b, at) {
           'Unknown or inactive QR code.',
         )
     }
+  } else if (a === 'bulkRoster') {
+    check(
+      b.kind === 'edit' && b.items?.length && b.items.length <= 100,
+      'Select up to 100 members to edit offline.',
+    )
+    for (const item of b.items) {
+      const person = students.find((x) => x.id === item.id)
+      check(
+        person && person.g === item.g && person.active === item.active && person.name === item.name,
+        'Member changed. Refresh selection.',
+      )
+      group(b.group || item.g)
+      person.g = b.group || item.g
+      person.name = item.next || item.name
+      if (person.active) daily(person.g)
+    }
+  } else if (a === 'setDefaultGroup') {
+    group(b.g)
+    s.defaultGroup = b.g
   } else if (a.endsWith('Group')) {
     const name = a === 'deleteGroup' ? 'Everyone' : b.name?.trim()
     if (a !== 'deleteGroup')
@@ -171,7 +192,9 @@ export function projectChange(s, p, b, at) {
       group(b.previous)
       check(b.previous !== 'Everyone')
       s.groups = s.groups.filter((x) => x !== b.previous)
-      for (const x of students) if (x.g === b.previous) x.g = name
+      if (s.defaultGroup === b.previous) s.defaultGroup = name
+      if (a === 'deleteGroup' && !s.groups.includes('Everyone')) s.groups.unshift('Everyone')
+      for (const x of members) if (x.g === b.previous) x.g = name
       for (const x of sessions)
         if (x.g === b.previous && !x.closed) {
           if (a === 'deleteGroup') x.closed = 1
@@ -238,7 +261,7 @@ const explain = (b) =>
   [
     b.action,
     b.name || b.id || b.rows?.[0]?.name || b.previous || '',
-    b.rows?.length > 1 ? '(' + b.rows.length + ' students)' : '',
+    b.rows?.length > 1 ? '(' + b.rows.length + ' members)' : '',
     b.device ? new Date(b.device).toLocaleString() : '',
   ]
     .join(' ')
@@ -411,7 +434,10 @@ export function sharedStore(uid, route, network, active, notify) {
         throw e
       }
     }
-    if (!['state', 'report'].includes(a) && !Object.hasOwn(perms, a)) {
+    if (
+      (a === 'bulkRoster' && body.kind !== 'edit') ||
+      (!['state', 'report'].includes(a) && !Object.hasOwn(perms, a))
+    ) {
       if (!navigator.onLine)
         throw Error('This action needs a connection. Your pending changes are kept.')
       return remote(body)
