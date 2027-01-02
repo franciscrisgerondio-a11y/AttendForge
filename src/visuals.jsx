@@ -17,6 +17,7 @@ export function Receipt({ p, msg, error, preview = false }) {
   return (
     <div
       className="afReceipt"
+      data-error={error || undefined}
       style={{ position: preview ? 'absolute' : 'fixed', '--tone': error ? '#a33020' : p.brand }}
       aria-hidden="true"
     >
