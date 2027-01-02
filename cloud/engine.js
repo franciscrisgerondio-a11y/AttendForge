@@ -62,6 +62,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
   let one = (...args) => q(...args)[0],
     get = (k) => JSON.parse(one('SELECT v FROM system WHERE k=?', k)?.v || 'null'),
     set = (k, v) => q('INSERT OR REPLACE INTO system VALUES(?,?)', k, JSON.stringify(v))
+  if (!hosted) config = { ...config, ...(get('groupConfig') || {}) }
   const { uid } = user,
     addr = user.email.toLowerCase(),
     act = b.action,
@@ -291,6 +292,27 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     return value
   }
   switch (act) {
+    case 'addGroup':
+    case 'renameGroup':
+    case 'deleteGroup': {
+      check(!hosted && isOwner, 'Owner access required.')
+      const { next, editing, old, name } = changeGroups(q, config, b, year)
+      if (editing && get('defaultGroup') === old) set('defaultGroup', name)
+      set('groupConfig', {
+        groups: next.groups,
+        units: next.units,
+        schedules: next.schedules,
+        defaultGroup: next.defaultGroup,
+      })
+      log(name)
+      return { message: 'Groups updated' }
+    }
+    case 'setDefaultGroup': {
+      check(isOwner, 'Owner access required.')
+      set('defaultGroup', group(b.g))
+      log(b.g)
+      return { message: 'Default group saved' }
+    }
     case 'revision':
       return { revision: get('revision') }
     case 'state': {
@@ -305,6 +327,8 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         fields: has('attributes') || has('edit') ? config.fields : [],
         units: Object.fromEntries(scope.map((g) => [g, config.units[g] || ''])),
         groups: scope,
+        defaultGroup:
+          [get('defaultGroup'), config.defaultGroup].find((g) => scope.includes(g)) ?? scope[0],
         email: addr,
         uid,
         roles: isOwner ? roles : has('invite') ? roles.filter((r) => permissible(role, r, roles)) : [],
@@ -428,7 +452,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     case 'anonymize': {
       onlyOwner()
       const st = one('SELECT * FROM students WHERE id=?', b.id)
-      check(st && !st.active, 'Archive the student first.')
+      check(st && !st.active, 'Archive the member first.')
       const replacement = 'Removed-' + id()
       q('UPDATE marks SET student=?,name=? WHERE student=?', replacement, 'Removed student', st.id)
       q('UPDATE visits SET student=? WHERE student=?', replacement, st.id)
@@ -444,7 +468,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
         st.id,
         st.id,
       )
-      log('Archived student de-identified')
+      log('Archived member de-identified')
       return {}
     }
     case 'roles':
@@ -734,7 +758,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       return { message: b.rows.length + ' historical records imported' }
     }
     case 'bulkRoster': {
-      check(Array.isArray(b.items) && b.items.length && b.items.length <= 100, 'Select 1–100 students.')
+      check(Array.isArray(b.items) && b.items.length && b.items.length <= 100, 'Select 1–100 members.')
       check(new Set(b.items.map((x) => x.id)).size === b.items.length, 'Duplicate selection.')
       for (const x of b.items) {
         const target = one('SELECT * FROM students WHERE id=?', x.id)
@@ -767,7 +791,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
             run(q, config, user, { action: 'archive', id: x.id }, false, now, hosted)
         }
       }
-      return { message: b.items.length + ' students processed' }
+      return { message: b.items.length + ' members processed' }
     }
     case 'import': {
       need('edit')
@@ -811,13 +835,13 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
           ['name', 'g', 'active', ...(has('qr') ? ['qr'] : [])].every(
             (k) => !(k in prior) || prior[k] === s[k],
           ),
-          'Student changed on another device. Review the pending change.',
+          'Member changed on another device. Review the pending change.',
         )
         if (has('attributes') && prior.extra)
           check(
             JSON.stringify(prior.extra) ===
               (one('SELECT extra FROM profiles WHERE student=?', b.id)?.extra || '{}'),
-            'Student details changed on another device.',
+            'Member details changed on another device.',
           )
       }
       if (act === 'edit') {
@@ -892,7 +916,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
             st?.active &&
             s.g === st.g &&
             !one("SELECT 1 FROM recycle WHERE sid=? AND (student='' OR student=?)", x.sid, x.student),
-          'Check session and student.',
+          'Check session and member.',
         )
         const m = one('SELECT * FROM marks WHERE sid=? AND student=?', x.sid, x.student)
         check(m && (!m.received || !!x.departure), 'Existing mark needs manual review.')
@@ -1142,7 +1166,7 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
       const exp = st && one('SELECT expires FROM profiles WHERE student=?', st.id)?.expires
       if (act === 'scan') check(!exp || exp > now, 'Expired QR. Request a replacement.')
       const m = one('SELECT * FROM marks WHERE sid=? AND student=?', s.id, st.id)
-      check(m, 'Student outside the session roster.')
+      check(m, 'Member outside the session roster.')
       let ts = now
       if (b.device !== undefined) {
         if (act === 'scan') need('offline')
@@ -1302,4 +1326,70 @@ export function run(q, config, user, b, authorized = false, now = Date.now(), ho
     default:
       throw Error('Unsupported action')
   }
+}
+
+// Shared SQL updates for the hosted worker, standalone worker and local preview.
+// The caller owns the transaction and checks owner access.
+export function changeGroups(q, p, b, year) {
+  const one = (...args) => q(...args)[0],
+    a = b.action
+  const removing = a === 'deleteGroup',
+    editing = a !== 'addGroup',
+    old = b.previous
+  if (editing) check(old !== 'Everyone' && p.groups.includes(old), 'Select an existing group first.')
+  const name = removing ? 'Everyone' : typeof b.name === 'string' ? b.name.trim() : ''
+  if (!removing)
+    check(
+      name &&
+        name.length <= 80 &&
+        !/[<>\x00-\x1f]/.test(name) &&
+        !Object.hasOwn(Object.prototype, name) &&
+        name.toLowerCase() !== 'everyone' &&
+        !p.groups.some((v) => v !== old && v.toLowerCase() === name.toLowerCase()) &&
+        !one('SELECT 1 FROM sessions WHERE g=? AND g<>? LIMIT 1', name, editing ? old : ''),
+      'Choose a new group name. Previous sessions reserve their historical group names.',
+    )
+  const next = {
+    ...p,
+    groups: !editing
+      ? [...p.groups, name]
+      : removing
+        ? [...new Set(['Everyone', ...p.groups.filter((g) => g !== old)])]
+        : p.groups.map((g) => (g === old ? name : g)),
+  }
+  if (editing) {
+    next.units = { ...p.units }
+    if (!removing && Object.hasOwn(next.units, old)) next.units[name] = next.units[old]
+    delete next.units[old]
+    next.schedules = (p.schedules || [])
+      .filter((x) => !removing || x.g !== old)
+      .map((x) => (x.g === old ? { ...x, g: name } : x))
+    for (const table of ['staff', 'invites']) {
+      for (const row of q('SELECT rowid AS rid,groupset FROM ' + table)) {
+        const list = JSON.parse(row.groupset)
+        if (!list.includes(old)) continue
+        const updated = list.filter((g) => !removing || g !== old).map((g) => (g === old ? name : g))
+        if (!updated.length && table === 'invites') q('DELETE FROM invites WHERE rowid=?', row.rid)
+        else q('UPDATE ' + table + ' SET groupset=? WHERE rowid=?', JSON.stringify(updated), row.rid)
+      }
+    }
+    if (removing) {
+      q('UPDATE sessions SET closed=1 WHERE g=? AND closed=0', old)
+      q('UPDATE enrollments SET g=? WHERE g=? AND year=?', name, old, year)
+      if (p.shared)
+        q(
+          "INSERT OR IGNORE INTO marks(sid,student,name,status) SELECT s.id,t.id,t.name,'Pending' FROM sessions s JOIN students t ON t.g=? AND t.active=1 WHERE s.g=? AND s.closed=0 AND s.name='Daily check-in'",
+          old,
+          name,
+        )
+    } else {
+      q('UPDATE sessions SET g=? WHERE g=?', name, old)
+      q('UPDATE enrollments SET g=? WHERE g=?', name, old)
+    }
+    q('UPDATE students SET g=? WHERE g=?', name, old)
+  }
+
+  if (editing && next.defaultGroup === old) next.defaultGroup = name
+  check(next.groups.length <= 120, 'Use at most 120 groups.')
+  return { next, removing, editing, old, name }
 }
