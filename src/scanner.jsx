@@ -204,7 +204,11 @@ export function CameraBox({
       )}
       {feedback}
       {barcodes && (!quick || active) && (
-        <small>{tr('Scan a QR code or center the entire ID barcode, including both ends.')}</small>
+        <small>
+          {tr(
+            'For ID barcodes, hold the card steady and fill the camera width. Keep both ends visible.',
+          )}
+        </small>
       )}
       {warning && (
         <div role="alert" className="note warn">
