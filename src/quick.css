@@ -1709,7 +1709,7 @@ body:has(.editor11) {
   min-height: 20px;
   accent-color: #007668;
 }
-.kit2 .toggle2 {
+.kit2 .toggle2, .editor11 .qrDesigner label:has(>input[type="checkbox"]) {
   display: flex;
   gap: 9px;
   align-items: center;
