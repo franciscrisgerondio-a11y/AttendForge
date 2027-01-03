@@ -97,6 +97,7 @@ export function Publish({ project, doc, address, setAddress }) {
       const seed = doc
         ? {
             groups: doc.groups || [],
+            defaultGroup: doc.defaultGroup || 'Everyone',
             people: doc.people.map(({ id, name, qr, group }) => ({ id, name, qr, group })),
             rows: doc.records.map(({ id, at, status, action }) => ({ id, at, status, action })),
           }
