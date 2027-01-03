@@ -42,7 +42,7 @@ const filipino = {
     'Gumawa ng listahan at mag-scan ng QR. Makikita ang pagdalo sa bawat device. Hindi kailangan ng account para magpakita ng QR.',
   Overview: 'Pangkalahatan',
   Scanner: 'Pag-scan',
-  Students: 'Mga mag-aaral',
+  Students: 'Mga miyembro',
   Sessions: 'Mga sesyon',
   Reports: 'Mga ulat',
   Team: 'Pangkat',
@@ -55,7 +55,7 @@ const filipino = {
   'Opening camera…': 'Binubuksan ang kamera…',
   'Scan or paste': 'I-scan o idikit',
   'Record check-out': 'Itala ang paglabas',
-  'Add student': 'Magdagdag ng mag-aaral',
+  'Add member': 'Magdagdag ng miyembro',
   'Import CSV': 'Mag-angkat ng CSV',
   'Export CSV': 'I-export ang CSV',
   'Print cards': 'I-print ang mga kard',
@@ -75,7 +75,11 @@ const filipino = {
   Pending: 'Nakabinbin',
 }
 export function translate(lang, key) {
-  return lang === 'fil' && Object.hasOwn(filipino, key) ? filipino[key] : key
+  return lang === 'fil' && Object.hasOwn(filipino, key)
+    ? filipino[key]
+    : key === 'Students'
+      ? 'Members'
+      : key
 }
 export function useLanguage() {
   const [lang, set] = useState(() => {
