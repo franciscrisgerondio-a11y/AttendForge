@@ -41,7 +41,7 @@ export function Guide({ nav, identity, go }) {
   ) : (
     <section className="card noprint tourPanel" aria-live="polite">
       <b>
-        {i + 1} / {steps.length} · {steps[i]}
+        {i + 1} / {steps.length} · {steps[i] === 'Students' ? 'Members' : steps[i]}
       </b>
       <p>{tips[steps[i]]}</p>
       <div className="row wrap">

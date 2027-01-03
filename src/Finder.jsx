@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Search } from 'lucide-react'
 import { Modal } from './ui.jsx'
 const actions = {
-  Students: 'roster import add qr cards groups',
+  Students: 'members students roster import add qr cards groups',
   Reports: 'export attendance csv analytics',
   Settings: 'backup recycle restore policies statuses retention',
   Team: 'invite roles permissions',
@@ -51,13 +51,14 @@ export function Finder({
   )
   if (!visible) return trigger
   const sections = {
+    Students: owner ? ['Manage groups'] : [],
     Settings: [
       'Academic years & rollover',
       'Retention',
       'Custom attendance statuses',
       'Recycle Bin',
       'Automatic backups',
-      ...(hosted ? ['Student & parent access', 'Public registration', 'Offline window'] : []),
+      ...(hosted ? ['Member & parent access', 'Public registration', 'Offline window'] : []),
     ],
     Activity: ['Before and after'],
     Reports: [
