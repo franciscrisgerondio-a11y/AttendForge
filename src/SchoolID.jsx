@@ -8,7 +8,7 @@ export function SchoolID({ accept }) {
     <details>
       <summary>School ID & barcode reader</summary>
       <p>
-        Start the camera above to scan a printed barcode. Its value must match the student ID, including
+        Start the camera above to scan a printed barcode. Its value must match the member ID, including
         any leading zeroes. You can also type the ID here or use a USB reader.
       </p>
       <form
