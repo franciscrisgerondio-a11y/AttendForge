@@ -1,3 +1,4 @@
+import { GroupAssignment } from './GroupAssignment.jsx'
 import { Drawer, Mode, useMode } from './controls.jsx'
 import { askUser } from './ask.js'
 import { Receipt, heading } from './visuals.jsx'
@@ -69,12 +70,13 @@ function UploadFile({ children, accept, onFile }) {
     </label>
   )
 }
-export function ImportReview({ people, source, commit }) {
+export function ImportReview({ people, source, commit, groups = [], defaultGroup = '' }) {
+  const [fallback, choose] = useState(defaultGroup)
   const [file, set] = useState(source),
     [duplicate, mode] = useState('Skip')
   const { changes, issues, failure } = useMemo(
-    () => planImport(file, people, duplicate),
-    [file, people, duplicate],
+    () => planImport(file, people, duplicate, fallback),
+    [file, people, duplicate, fallback],
   )
   return (
     <div className="stack">
@@ -99,6 +101,14 @@ export function ImportReview({ people, source, commit }) {
         Use trusted, unique codes. Unmapped columns are kept as extra fields. QR values are never opened
         as links.
       </small>
+      {!!groups.length && (
+        <Field
+          label="New members without a CSV group"
+          options={[{ value: '', label: 'No group' }, ...groups]}
+          value={fallback}
+          onChange={choose}
+        />
+      )}
       <Field label="Existing IDs" options={['Skip', 'Update']} value={duplicate} onChange={mode} />
       <strong>
         {changes.length} ready · {issues.length} skipped
@@ -228,8 +238,15 @@ export function CameraTest({ close, auto = false }) {
     </div>
   )
 }
-function PersonForm({ person = {}, commit, scan, groups }) {
-  const [fields, set] = useState(() => ({ name: '', id: '', email: '', group: '', qr: '', ...person }))
+function PersonForm({ person = {}, commit, scan, groups, defaultGroup = '' }) {
+  const [fields, set] = useState(() => ({
+    name: '',
+    id: '',
+    email: '',
+    group: defaultGroup,
+    qr: '',
+    ...person,
+  }))
   return (
     <form
       className="stack"
@@ -272,7 +289,7 @@ function PersonForm({ person = {}, commit, scan, groups }) {
         />
       ))}
       <button className="primary">
-        {scan ? 'Register and check in' : person.id ? 'Save changes' : 'Add person'}
+        {scan ? 'Register and check in' : person.id ? 'Save changes' : 'Add member'}
       </button>
     </form>
   )
@@ -453,7 +470,7 @@ function SettingsPanel({ remove, doc, change, design, backup, download, cloud, l
               options: {
                 ...o,
                 title: o.title.trim() || 'My attendance',
-                label: o.label.trim() || 'People',
+                label: o.label.trim() || 'Members',
               },
             }),
             'Settings saved',
@@ -612,6 +629,7 @@ export function QuickBoard({
     [warn, W] = useState(false),
     [low, setLow] = useState(false)
   const groups = [...new Set([...(doc.groups || []), ...doc.people.map((x) => x.group)].filter(Boolean))]
+  const defaultGroup = groups.includes(doc.defaultGroup) ? doc.defaultGroup : ''
   const tabId = tabs[tab][2]
   const [mode, toggleMode] = useMode(
     { id: doc.uid || doc.id, title: o.title, mode: doc.design?.mode || 'Light' },
@@ -699,7 +717,7 @@ export function QuickBoard({
       : doc.people.find((x) => x.qr === code) ||
         (source === 'Manual' ? doc.people.find((x) => x.id === code) : null)
     if (person) return record(person, source)
-    const identity = badge ? { id: code } : { qr: code }
+    const identity = { group: defaultGroup, ...(badge ? { id: code } : { qr: code }) }
     if (o.unknown === 'Anonymous') return record(participant(identity), source, true)
     open({
       type:
@@ -865,9 +883,9 @@ export function QuickBoard({
                   <>
                     <p>Have a list? Import names or scan a code to add your first participant.</p>
                     {importButton}
-                    <button onClick={() => open({ type: 'Add person' })}>
+                    <button onClick={() => open({ type: 'Add member' })}>
                       <Plus />
-                      Add person
+                      Add member
                     </button>
                   </>
                 ) : (
@@ -906,14 +924,25 @@ export function QuickBoard({
         {tab === 1 && (
           <div className="card stack">
             <div className="row wrap">
-              <button className="primary" onClick={() => open({ type: 'Add person' })}>
+              <button className="primary" onClick={() => open({ type: 'Add member' })}>
                 <Plus />
-                Add person
+                Add member
               </button>
               <details className="groupTools">
                 <summary>{groups.length ? 'Manage groups' : 'Groups (optional)'}</summary>
                 <div className="stack">
                   <button onClick={() => open({ type: 'Add group' })}>Add group</button>
+                  {!!groups.length && (
+                    <Field
+                      label="Default group"
+                      value={defaultGroup}
+                      options={[{ value: '', label: 'No group' }, ...groups]}
+                      help="Used for new members and CSV rows without a group. Existing members stay where they are."
+                      onChange={(v) =>
+                        mutate((d) => ({ ...d, groups, defaultGroup: v }), 'Default group saved')
+                      }
+                    />
+                  )}
                   {groups.map((g) => (
                     <div className="row wrap" key={g}>
                       <b>{g}</b>
@@ -931,6 +960,7 @@ export function QuickBoard({
                             mutate(
                               (d) => ({
                                 ...d,
+                                defaultGroup: defaultGroup === g ? '' : defaultGroup,
                                 groups: groups.filter((x) => x !== g),
                                 people: d.people.map((x) => (x.group === g ? { ...x, group: '' } : x)),
                               }),
@@ -944,6 +974,21 @@ export function QuickBoard({
                   ))}
                 </div>
               </details>
+              <GroupAssignment
+                people={doc.people}
+                groups={['', ...groups]}
+                save={(items, target) => {
+                  const ids = new Set(items.map((x) => x.id))
+                  mutate(
+                    (d) => ({
+                      ...d,
+                      groups,
+                      people: d.people.map((x) => (ids.has(x.id) ? { ...x, group: target } : x)),
+                    }),
+                    'Group updated for ' + ids.size + ' members',
+                  )
+                }}
+              />
               {importButton}
               <button onClick={() => sendCSV('Template', '\uFEFFName\r\n')}>CSV template</button>
               {!!doc.people.length && (
@@ -958,13 +1003,18 @@ export function QuickBoard({
                 </>
               )}
             </div>
+            {!groups.length && (
+              <small>
+                Groups are optional. Open Groups above to add one and assign members after import.
+              </small>
+            )}
             <Field
               label="Search people"
               placeholder="Name, ID, group or email"
               value={query}
               onChange={Q}
             />
-            {!people.length && <p>No participants here yet. You can add just a name or import a CSV.</p>}
+            {!people.length && <p>No members here yet. You can add just a name or import a CSV.</p>}
             {people.slice(0, limit).map((person) => (
               <div className="quickPerson" key={person.id}>
                 <div>
@@ -979,7 +1029,7 @@ export function QuickBoard({
                     <QrCode />
                     QR
                   </button>
-                  <button onClick={() => open({ type: 'Edit person', person })}>Edit</button>
+                  <button onClick={() => open({ type: 'Edit member', person })}>Edit</button>
                 </div>
               </div>
             ))}
@@ -1004,7 +1054,7 @@ export function QuickBoard({
             <div className="stack">
               <p>
                 {modal.source === 'Barcode'
-                  ? 'Student ID ' +
+                  ? 'Member ID ' +
                     current.id +
                     ' is not in your list. Register it or record the ID without a name?'
                   : 'This code is not in your list. Save this scan with a name or an anonymous ID?'}
@@ -1033,6 +1083,7 @@ export function QuickBoard({
                   )
                   return {
                     ...d,
+                    defaultGroup: defaultGroup === modal.g ? name : defaultGroup,
                     groups: [...groups.filter((g) => g !== modal.g), name],
                     people: d.people.map((x) =>
                       modal.g && x.group === modal.g ? { ...x, group: name } : x,
@@ -1050,10 +1101,11 @@ export function QuickBoard({
               </button>
             </form>
           )}
-          {['Register code', 'Add person', 'Edit person'].includes(modal.type) && (
+          {['Register code', 'Add member', 'Edit member'].includes(modal.type) && (
             <>
               <PersonForm
                 groups={groups}
+                defaultGroup={defaultGroup}
                 person={current}
                 scan={!!modal.at}
                 commit={(data) =>
@@ -1063,7 +1115,7 @@ export function QuickBoard({
                     mutate((d) => {
                       check(current || !d.people.some((x) => x.id === person.id), 'ID already exists.')
                       return { ...d, people: mergePeople(d.people, [person]) }
-                    }, 'Participant saved')
+                    }, 'Member saved')
                   })
                 }
               />
@@ -1088,11 +1140,13 @@ export function QuickBoard({
           {modal.file && (
             <ImportReview
               people={doc.people}
+              groups={groups}
+              defaultGroup={defaultGroup}
               source={modal.file}
               commit={(changes) =>
                 mutate(
                   (d) => ({ ...d, people: mergePeople(d.people, changes) }),
-                  changes.length + ' participants imported',
+                  changes.length + ' members imported',
                   () => go(1),
                 )
               }
