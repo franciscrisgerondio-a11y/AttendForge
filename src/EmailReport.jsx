@@ -46,7 +46,7 @@ export function EmailReport({ members, load }) {
   return (
     <details className="noprint">
       <summary>Email a participant report</summary>
-      <p>Send the selected student’s filtered records to one linked address via Gmail.</p>
+      <p>Send the selected member’s filtered records to one linked address via Gmail.</p>
       <form onSubmit={send}>
         <select aria-label="Recipient" name="recipient">
           {members.map((x, i) => (
