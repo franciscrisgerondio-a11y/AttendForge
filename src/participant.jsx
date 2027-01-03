@@ -45,8 +45,8 @@ export function Gate({ api, sid, tid, out }) {
     <details>
       <summary>Participant self check-{out ? 'out' : 'in'}</summary>
       <p>
-        Participants sign in with Google and use a personal pass or a linked student ID. Displaying a
-        code replaces the previous one for this tracker.
+        Participants sign in with Google and use a personal pass or a linked member ID. Displaying a code
+        replaces the previous one for this tracker.
       </p>
       <label>
         Location check
@@ -87,7 +87,7 @@ export function Family({ members, send, tid, excuses }) {
   const link = guestLink(tid, 'portal')
   return (
     <details>
-      <summary>Student & parent access</summary>
+      <summary>Member & parent access</summary>
       <h3>Requests · {excuses?.length || 0}</h3>
       {excuses?.map((x) => (
         <article key={JSON.stringify(x)}>
@@ -106,7 +106,7 @@ export function Family({ members, send, tid, excuses }) {
         </article>
       ))}
       <p>
-        Link a verified Google email to one student ID. Review the address before granting access. Only
+        Link a verified Google email to one member ID. Review the address before granting access. Only
         linked, active participants appear.
       </p>
       <form
@@ -116,7 +116,7 @@ export function Family({ members, send, tid, excuses }) {
           send('family', Object.fromEntries(new FormData(e.target)))
         }}
       >
-        <input required name="student" aria-label="Link student ID" placeholder="Student ID" />
+        <input required name="student" aria-label="Link member ID" placeholder="Member ID" />
         <input
           required
           name="account"
@@ -125,7 +125,7 @@ export function Family({ members, send, tid, excuses }) {
           placeholder="Google email"
         />
         <select name="relation" aria-label="Relationship">
-          <option>Student</option>
+          <option value="Student">Member</option>
           <option>Parent</option>
         </select>
         <button>Grant access</button>
@@ -209,7 +209,7 @@ export function Admissions({ state, send, tid }) {
       <summary>Public registration · {state.applicants?.length || 0} waiting</summary>
       <p>
         Anyone with this link can apply after Google sign-in. Approval links the applicant’s account to
-        the new student.
+        the new member.
       </p>
       {f ? (
         <>
@@ -263,14 +263,10 @@ export function Admissions({ state, send, tid }) {
               {q} · {v}
             </p>
           ))}
-          <input
-            placeholder="Assign student ID"
-            required
-            name="student"
-            aria-label="Assign student ID"
-          />
+          <input placeholder="Assign member ID" required name="student" aria-label="Assign member ID" />
           <select
             name="g"
+            defaultValue={state.defaultGroup}
             aria-label="Enrollment group"
             hidden={
               !state.groups?.length || (state.groups.length === 1 && state.groups[0] === 'Everyone')
@@ -381,12 +377,12 @@ function Arrival({ request, query, logout }) {
               }}
             >
               <label>
-                Your student ID
+                Your member ID
                 <input name="student" required maxLength="50" />
               </label>
-              <button disabled={busy}>Use linked student ID</button>
+              <button disabled={busy}>Use linked member ID</button>
             </form>
-            <small>Available when the organizer linked your Google account as a student.</small>
+            <small>Available when the organizer linked your Google account as a member.</small>
           </details>
           <p>Scan your personal QR or enter its pass code.</p>
           <CameraBox manual={false} paused={busy} onCode={(value) => submit(value)} notify={set} />

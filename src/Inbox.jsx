@@ -8,7 +8,7 @@ export function Inbox({ state, connection, message, tr = (x) => x, go }) {
   }, [message])
   const todo = [
     ['Registration requests', state.applicants, 'Public registration'],
-    ['Excuses', state.excuses, 'Student & parent access'],
+    ['Excuses', state.excuses, 'Member & parent access'],
     ['Delayed attendance', state.delayed, 'Offline window'],
   ].filter(([, v]) => v?.length)
   const count = log.length + todo.reduce((n, [, list]) => n + list.length, 0) + (connection?.count || 0)
