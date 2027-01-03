@@ -22,7 +22,7 @@ export function blank(seed = {}) {
     options: {
       title: 'My attendance',
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Manila',
-      label: 'People',
+      label: 'Members',
       policy: 'Once a day',
       unknown: 'Ask',
       columns: [],
